@@ -43,7 +43,6 @@ import com.sun.tools.javac.tree.JCTree.JCCompilationUnit;
 import com.sun.tools.javac.tree.JCTree.JCFieldAccess;
 import com.sun.tools.javac.tree.JCTree.JCIdent;
 import com.sun.tools.javac.util.Context;
-import com.sun.tools.javac.util.Options;
 import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -183,20 +182,21 @@ public class RemoveUnusedImports {
     }
 
     public static String removeUnusedImports(final String contents) throws FormatterException {
-        Context context = new Context();
-        JCCompilationUnit unit = parse(context, contents);
-        if (unit == null) {
-            // error handling is done during formatting
-            return contents;
-        }
-        UnusedImportScanner scanner = new UnusedImportScanner(JavacTrees.instance(context));
-        scanner.scan(unit, null);
-        return applyReplacements(contents, buildReplacements(contents, unit, scanner.usedNames, scanner.usedInJavadoc));
+        return removeUnusedImportsKeepingTree(contents).text();
     }
 
-    private static JCCompilationUnit parse(Context context, String javaInput) throws FormatterException {
-        Options.instance(context).put("allowStringFolding", "false");
-        return Formatter.parseJcCompilationUnit(context, javaInput);
+    /**
+     * Removes unused imports as {@link #removeUnusedImports} does, and keeps the tree it parsed. When nothing is
+     * removed, the tree is still the tree of the text, and formatting reuses it.
+     */
+    static Formatter.ParsedSource removeUnusedImportsKeepingTree(String contents) throws FormatterException {
+        Context context = new Context();
+        JCCompilationUnit unit = Formatter.parse(context, contents);
+        UnusedImportScanner scanner = new UnusedImportScanner(JavacTrees.instance(context));
+        scanner.scan(unit, null);
+        String result = applyReplacements(
+                contents, buildReplacements(contents, unit, scanner.usedNames, scanner.usedInJavadoc));
+        return new Formatter.ParsedSource(result, result.equals(contents) ? unit : null);
     }
 
     /** Construct replacements to fix unused imports. */
