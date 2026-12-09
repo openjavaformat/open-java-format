@@ -173,7 +173,7 @@ jobs:
           java-version: '21'
 
       - name: Install GraalVM 25 for the image
-        uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
           java-version: '25'
           distribution: 'graalvm-community'
@@ -325,7 +325,7 @@ jobs:
 
       # Pinned to the patch: Web Image is experimental, and its options and output change between releases.
       - name: Install Oracle GraalVM 25 for the module
-        uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
           java-version: '25.0.4'
           distribution: 'graalvm'
