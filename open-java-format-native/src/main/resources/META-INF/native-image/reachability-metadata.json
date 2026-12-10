@@ -33,34 +33,6 @@
       ]
     },
     {
-      "type": "com.google.common.collect.ImmutableCollection",
-      "allDeclaredFields": true
-    },
-    {
-      "type": "com.google.common.collect.ImmutableList",
-      "allDeclaredFields": true
-    },
-    {
-      "type": "com.google.common.collect.RegularImmutableList",
-      "allDeclaredFields": true
-    },
-    {
-      "type": "java.util.ImmutableCollections$AbstractImmutableList",
-      "allDeclaredFields": true
-    },
-    {
-      "type": "java.util.ImmutableCollections$AbstractImmutableCollection",
-      "allDeclaredFields": true
-    },
-    {
-      "type": "java.util.ImmutableCollections$List12",
-      "allDeclaredFields": true
-    },
-    {
-      "type": "com.google.common.collect.SingletonImmutableList",
-      "allDeclaredFields": true
-    },
-    {
       "type": "com.palantir.javaformat.java.Replacement",
       "allDeclaredFields": true,
       "methods": [
@@ -140,25 +112,6 @@
           "name": "endPositions"
         }
       ]
-    },
-    {
-      "type": "java.io.Serializable"
-    },
-    {
-      "type": "java.lang.Iterable"
-    },
-    {
-      "type": "java.util.AbstractCollection",
-      "allDeclaredFields": true
-    },
-    {
-      "type": "java.util.Collection"
-    },
-    {
-      "type": "java.util.List"
-    },
-    {
-      "type": "java.util.RandomAccess"
     }
   ],
   "resources": [

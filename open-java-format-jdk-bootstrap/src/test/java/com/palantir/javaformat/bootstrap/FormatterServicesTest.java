@@ -172,6 +172,63 @@ final class FormatterServicesTest {
         assertThat(formatterService.getFormatReplacements(input, List.of())).isEmpty();
     }
 
+    // The native image writes the replacements with Jackson, which looks into the class of the list it writes, and
+    // List.copyOf gives a list of one or two in a class of its own and every other in another one: #326.
+    @ParameterizedTest
+    @MethodSource("getFormattersAndTheInProcessOne")
+    void formats_three_ranges_apart(FormatterService formatterService) throws FormatterException {
+        String input = """
+            class A {
+                void a() {
+                    int  a  =  1;
+                }
+
+                void b() {
+                    int  b  =  2;
+                }
+
+                void c() {
+                    int  c  =  3;
+                }
+            }
+            """;
+        List<Range<Integer>> ranges = Stream.of("int  a", "int  b", "int  c")
+                .map(statement -> {
+                    int start = input.indexOf(statement);
+                    return Range.closedOpen(start, input.indexOf('\n', start));
+                })
+                .toList();
+
+        List<Replacement> replacements = formatterService.getFormatReplacements(input, ranges);
+
+        assertThat(replacements).hasSize(3);
+        assertThat(Utils.applyReplacements(input, replacements)).isEqualTo("""
+            class A {
+                void a() {
+                    int a = 1;
+                }
+
+                void b() {
+                    int b = 2;
+                }
+
+                void c() {
+                    int c = 3;
+                }
+            }
+            """);
+    }
+
+    @ParameterizedTest
+    @MethodSource("getFormattersAndTheInProcessOne")
+    void no_replacements_for_a_range_of_whitespace(FormatterService formatterService) throws FormatterException {
+        String input = "class A {\n    int a;\n}\n";
+        int newline = input.indexOf('\n');
+
+        assertThat(formatterService.getFormatReplacements(input, List.of(Range.closedOpen(newline, newline + 1))))
+                .isEmpty();
+    }
+
     private static Stream<FormatterService> getFormatters() {
         return Stream.of(
                 new BootstrappingFormatterService(

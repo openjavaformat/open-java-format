@@ -20,14 +20,22 @@ import com.google.common.collect.TreeRangeSet;
 import com.palantir.javaformat.Utils;
 import java.util.List;
 import java.util.concurrent.Callable;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectWriter;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.datatype.guava.GuavaModule;
 
 /** Encapsulates information about a file to be formatted, including which parts of the file to format. */
 class FormatFileCallable implements Callable<String> {
-    private static final ObjectMapper MAPPER =
-            JsonMapper.builder().addModule(new GuavaModule()).build();
+    /**
+     * Writes the replacements as a {@code List<Replacement>}, whatever the list's class. Jackson looks into the class
+     * of what it writes, and the native image lets it look only into the classes its reachability metadata names:
+     * {@code List.copyOf} gives a list of one or two in one class and any other list in another one.
+     */
+    private static final ObjectWriter REPLACEMENTS_WRITER = JsonMapper.builder()
+            .addModule(new GuavaModule())
+            .build()
+            .writerFor(new TypeReference<List<Replacement>>() {});
 
     private final String input;
     private final CommandLineOptions parameters;
@@ -79,7 +87,7 @@ class FormatFileCallable implements Callable<String> {
     }
 
     String writeFormatReplacements(List<Replacement> replacements) {
-        return MAPPER.writeValueAsString(replacements);
+        return REPLACEMENTS_WRITER.writeValueAsString(replacements);
     }
 
     private String formatFile(Formatter formatter) throws FormatterException {
