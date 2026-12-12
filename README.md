@@ -43,27 +43,25 @@ Each page is short and every command on it was run against the published artifac
 Lines are up to 120 characters wide. A lambda stays on the line where it starts, and a long call
 chain breaks into one call per line.
 
-google-java-format:
+google-java-format 2.0.0, in its default style of 100 columns and 2 spaces:
 
 ```java
 private static void configureResolvedVersionsWithVersionMapping(Project project) {
-    project.getPluginManager()
-            .withPlugin(
-                    "maven-publish",
-                    plugin -> {
-                        project.getExtensions()
-                                .getByType(PublishingExtension.class)
-                                .getPublications()
-                                .withType(MavenPublication.class)
-                                .configureEach(
-                                        publication ->
-                                                publication.versionMapping(
-                                                        mapping -> {
-                                                            mapping.allVariants(
-                                                                    VariantVersionMappingStrategy
-                                                                            ::fromResolutionResult);
-                                                        }));
-                    });
+  project
+      .getPluginManager()
+      .withPlugin(
+          "maven-publish",
+          plugin -> {
+            project
+                .getExtensions()
+                .getByType(PublishingExtension.class)
+                .getPublications()
+                .withType(MavenPublication.class)
+                .configureEach(publication ->
+                    publication.versionMapping(mapping -> {
+                      mapping.allVariants(VariantVersionMappingStrategy::fromResolutionResult);
+                    }));
+          });
 }
 ```
 
@@ -82,6 +80,11 @@ private static void configureResolvedVersionsWithVersionMapping(Project project)
     });
 }
 ```
+
+Since 2.0.0 google-java-format also keeps a lambda on the line of its call, but only when the lambda
+is the call's only argument, as in `configureEach`. open-java-format keeps it there after other
+arguments too, as in `withPlugin`, and does not break the chain between `project` and
+`.getPluginManager()`.
 
 ## Coming from palantir-java-format
 
