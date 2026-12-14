@@ -75,7 +75,7 @@ A place is a run of changed lines. No variant makes a file longer.
 
 For scale: #335 changed 8 of the same JDK files. Since 21.0.0 joining and wrapping strings reformatted 1,023 of the 15,620 files of a larger JDK set (Migrate), 6.5%; dropping this limit is 6.7%.
 
-What a limit of 80 still does that no limit would not, among the changes:
+What a limit of 80 does that no limit would not. First the example of [issue 69](https://github.com/palantir/palantir-java-format/issues/69), which made palantir-java-format add the rule, as the variant without the limit lays it out; it is not from the measured sets. Then two of the measured changes in the JDK:
 
 ```diff
 -        return new Response.Builder()
