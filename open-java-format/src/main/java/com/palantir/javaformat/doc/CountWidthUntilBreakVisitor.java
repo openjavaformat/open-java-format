@@ -21,21 +21,37 @@ import com.palantir.javaformat.PartialInlineability;
 import com.palantir.javaformat.doc.StartsWithBreakVisitor.Result;
 import java.util.List;
 import java.util.OptionalInt;
+import org.jspecify.annotations.Nullable;
 
 /** Count the width of code we definitely want to try fitting on a single line. */
 class CountWidthUntilBreakVisitor implements DocVisitor<Float> {
     private final int availableWidth;
-    private final int widthOnOwnLine;
+    private final int maxWidth;
+    private final @Nullable State stateOnOwnLine;
 
     /**
      * @param availableWidth the max width we will accept a suffix can take before ignoring it / trying to split it
      *     anyway.
-     * @param widthOnOwnLine the width left on the line where the level starts if it is not inlined, after the indent it
-     *     gets there.
      */
-    public CountWidthUntilBreakVisitor(int availableWidth, int widthOnOwnLine) {
+    public CountWidthUntilBreakVisitor(int availableWidth) {
         this.availableWidth = availableWidth;
-        this.widthOnOwnLine = widthOnOwnLine;
+        this.maxWidth = 0;
+        this.stateOnOwnLine = null;
+    }
+
+    /**
+     * Also counts the arguments of a prefix that ends in a method call, when they would fit on the line where the
+     * level goes if it is not inlined.
+     *
+     * @param availableWidth the max width we will accept a suffix can take before ignoring it / trying to split it
+     *     anyway.
+     * @param maxWidth the column limit.
+     * @param stateOnOwnLine the state where the level starts if it is not inlined.
+     */
+    public CountWidthUntilBreakVisitor(int availableWidth, int maxWidth, State stateOnOwnLine) {
+        this.availableWidth = availableWidth;
+        this.maxWidth = maxWidth;
+        this.stateOnOwnLine = stateOnOwnLine;
     }
 
     @Override
@@ -68,12 +84,12 @@ class CountWidthUntilBreakVisitor implements DocVisitor<Float> {
             // name, and inlining it without the arguments that come after it breaks inside them (issue #334). Arguments
             // that end the level, as in `Foo.of(arg)`, are the part that is meant to break, so they don't count.
             int nextBreak = Iterables.indexOf(docs, doc -> doc instanceof Break);
-            if (nextBreak > 0) {
-                float prefixWithArgumentsWidth = prefixWidth + Level.getWidth(docs.subList(1, nextBreak));
-                // Arguments that would not fit on the level's own line either break wherever the prefix goes, and then
-                // only the first level must fit.
-                if (prefixWithArgumentsWidth <= widthOnOwnLine) {
-                    return prefixWithArgumentsWidth;
+            // Arguments that would not fit on the level's own line either, its column limit included, break wherever
+            // the prefix goes, and then only the first level must fit.
+            if (stateOnOwnLine != null && nextBreak > 0) {
+                List<Doc> prefixWithArguments = docs.subList(0, nextBreak);
+                if (level.fitsOnOneLine(maxWidth, stateOnOwnLine, prefixWithArguments)) {
+                    return Level.getWidth(prefixWithArguments);
                 }
             }
             // If this prefix wouldn't fit on a new line (within the availableWidth), then don't
