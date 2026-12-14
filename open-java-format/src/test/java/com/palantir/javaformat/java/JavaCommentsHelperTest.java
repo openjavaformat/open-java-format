@@ -129,7 +129,7 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
-    void aShellLineAndItsRunComeOutAsOnATokPerLine() throws Exception {
+    void aShellLineAndItsRunComeOutAsWithATokPerLine() throws Exception {
         // The shell line is longer than the limit and is not wrapped; the line after it is wrapped, and the indented
         // one is moved to the column of the run, as each would be as a tok of its own before JDK 23.
         var lines = List.of(
