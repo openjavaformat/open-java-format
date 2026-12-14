@@ -1,5 +1,5 @@
 # Issue #340 at the limit: a chain with 80 characters before its last dot stays on the line, and with 81 it breaks:
-# below the = after an assignment, with a cast in front of the chain or without, and one call per line after return.
+# below the = after a local variable, with a cast in front of the chain or without, and one call per line after return.
 ----------
 class Boundary {
     void assign() {
