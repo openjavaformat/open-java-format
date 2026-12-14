@@ -1,0 +1,13 @@
+# The shell runs the first line as written, and the `///` lines after it are formatted like any other.
+# From JDK 23 on, javac hands them over with the shell line, as one comment.
+----------
+///usr/bin/env jbang "$0" "$@" ; exit $?
+///Prints a greeting.
+/// It is said to everyone who runs the script, and this line goes on until it is longer than the limit of a line in this file.
+class Hello {}
+----------
+///usr/bin/env jbang "$0" "$@" ; exit $?
+/// Prints a greeting.
+/// It is said to everyone who runs the script, and this line goes on until it is longer than the limit of a line in
+/// this file.
+class Hello {}

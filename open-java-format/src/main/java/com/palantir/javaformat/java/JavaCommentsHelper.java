@@ -62,7 +62,14 @@ public final class JavaCommentsHelper implements CommentsHelper {
         }
         if (tok.isSlashSlashComment()) {
             if (isJBangHeaderLine(tok)) {
-                return lines.get(0);
+                // From JDK 23 on, javac hands a shell line such as `///usr/bin/env jbang` over in one tok with the
+                // `///` lines after it. Only the shell line stays as written: the rest is formatted as it is before
+                // JDK 23, where each of these lines is a tok of its own.
+                var rest = lines.subList(1, lines.size());
+                if (rest.isEmpty()) {
+                    return lines.get(0);
+                }
+                return lines.get(0) + lineSeparator + " ".repeat(column0) + indentLineComments(rest, column0);
             }
             return indentLineComments(lines, column0);
         } else if (javadocShaped(lines)) {
@@ -120,6 +127,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
     // JBang reads the directives of a script, such as `//DEPS info.picocli:picocli:4.7.6`, from the line comments
     // before its first line of code, and a shell runs the first line, `///usr/bin/env jbang "$0" "$@" ; exit $?`, when
     // the file is executed. A space after the slashes or a wrapped line breaks both, so these lines stay as written.
+    // Only the first line of the tok counts: a `///` line is never a directive, and the shell runs the first line only.
     // https://www.jbang.dev/documentation/jbang/latest/script-directives.html
     private boolean isJBangHeaderLine(Tok tok) {
         if (tok.getIndex() >= firstTokenIndex) {
