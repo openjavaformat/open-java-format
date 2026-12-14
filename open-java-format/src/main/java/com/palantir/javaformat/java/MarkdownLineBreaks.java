@@ -38,13 +38,15 @@ final class MarkdownLineBreaks {
     /** The slashes of a Markdown doc comment line; four or more make an ordinary line comment. */
     static final String PREFIX = "///";
 
+    /** The markers of the block quotes and list items that a line starts with, and the whitespace around them. */
+    private static final Pattern CONTAINER_MARKERS = Pattern.compile("\\s*(?:(?:>|[-+*]\\s|\\d{1,9}[.)]\\s)\\s*)*");
+
     /**
-     * A line that ends its block where it ends, so that a wrap moves the rest of it out of the block: an ATX heading,
-     * a table row (in the usual style, starting with a pipe) and a code fence, whose info string would become the
-     * first line of code. The line may start with the markers of block quotes and list items it sits in.
+     * A block that ends where its line ends, so that a wrap moves the rest of the line out of it: an ATX heading, a
+     * table row (in the usual style, starting with a pipe) and a code fence, whose info string would become the first
+     * line of code.
      */
-    private static final Pattern SINGLE_LINE_BLOCK =
-            Pattern.compile("\\s*(?:(?:>|[-+*]\\s|\\d{1,9}[.)]\\s)\\s*)*(?:#{1,6}(?:\\s|$)|```|~~~|\\|)");
+    private static final Pattern SINGLE_LINE_BLOCK = Pattern.compile("#{1,6}(?:\\s|$)|```|~~~|\\|");
 
     /**
      * A word made of what a table delimiter row is made of: a bullet list item ({@code -}), a setext heading
@@ -60,25 +62,42 @@ final class MarkdownLineBreaks {
         | `{3,}[^`]*     # a code fence, which cannot have a backtick in its info string
         """, COMMENTS);
 
+    /** The start of an HTML block of type 1, such as {@code <pre>}, which keeps its text as written. */
+    private static final String RAW_HTML_BLOCK_START = "<(?:script|pre|style|textarea)(?:>|$)";
+
+    private static final Pattern RAW_HTML_BLOCK = Pattern.compile(RAW_HTML_BLOCK_START, CASE_INSENSITIVE);
+
     /** The start of an HTML block of the types 1 to 6, which, unlike type 7, can interrupt a paragraph. */
-    private static final Pattern HTML_BLOCK_START = Pattern.compile("""
-        <(?:script|pre|style|textarea)(?:>|$)
-        | <!-- | <\\? | <![a-z] | <!\\[CDATA\\[
-        | </?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup
-          |dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset
-          |h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes
-          |ol|optgroup|option|p|param|search|section|summary
-          |table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:/?>|$)
-        """, CASE_INSENSITIVE | COMMENTS);
+    private static final Pattern HTML_BLOCK_START =
+            Pattern.compile(RAW_HTML_BLOCK_START + """
+                | <!-- | <\\? | <![a-z] | <!\\[CDATA\\[
+                | </?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup
+                  |dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset
+                  |h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes
+                  |ol|optgroup|option|p|param|search|section|summary
+                  |table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:/?>|$)
+                """, CASE_INSENSITIVE | COMMENTS);
 
     private MarkdownLineBreaks() {}
 
     /**
      * Whether {@code content}, the text of a {@code ///} line after its slashes, can be wrapped at all. A heading, a
-     * table row or a code fence is left as long as it is.
+     * table row or a code fence is left as long as it is, and so is a line that starts an HTML block in a list item or
+     * a block quote: an HTML block has no lazy continuation lines, so the wrapped words would leave the container.
+     * Nor is the line of a {@code <pre>} wrapped, whose text is kept as written. The lines after it, like those of a
+     * code block, cannot be told from text one line at a time.
      */
     static boolean mayWrap(String content) {
-        return !SINGLE_LINE_BLOCK.matcher(content).lookingAt();
+        var containers = CONTAINER_MARKERS.matcher(content);
+        containers.lookingAt();
+        var start = containers.end();
+        if (SINGLE_LINE_BLOCK.matcher(content).region(start, content.length()).lookingAt()) {
+            return false;
+        }
+        var word = content.substring(start, wordEnd(content, start));
+        var inContainer = !containers.group().isBlank();
+        return !RAW_HTML_BLOCK.matcher(word).lookingAt()
+                && !(inContainer && HTML_BLOCK_START.matcher(word).lookingAt());
     }
 
     /**

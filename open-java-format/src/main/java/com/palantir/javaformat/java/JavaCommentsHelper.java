@@ -237,7 +237,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
     /**
      * The first index at which {@code line} can be wrapped: after its slashes and its first word, and on a
      * {@code ///} line after the first word that does not start a Markdown block. Past the end of the line if a
-     * {@code ///} line is a heading, a table row or a code fence, which are never wrapped.
+     * {@code ///} line is never wrapped, as a heading is not, see {@link MarkdownLineBreaks#mayWrap}.
      */
     private static int firstBreak(String line, String prefix) {
         if (!prefix.equals(MarkdownLineBreaks.PREFIX)) {

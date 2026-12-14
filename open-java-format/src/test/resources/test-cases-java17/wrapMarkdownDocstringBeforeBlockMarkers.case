@@ -2,7 +2,8 @@
 # start with `-`, `>`, `#`, `1.`, `---`, a code fence or `<div>`, and javadoc would read a list, a block quote, a
 # heading, a thematic break, a code block or an HTML block there; a line that starts with `|` reads as a table row.
 # So the line breaks a word earlier. A list item keeps its text on its line, and a heading or a table row is not
-# wrapped at all, since either ends with its line. The cases follow google-java-format#1543.
+# wrapped at all, since either ends with its line; nor is an HTML block in a list item, which the wrapped words would
+# leave. The cases follow google-java-format#1543.
 ----------
 class T {
   /// Returns the number of elements in the given range of the array, which is by design equal to the difference `end - start`.
@@ -40,6 +41,9 @@ class T {
 
   /// | Option | What it does when it is set, which takes more words to explain than the line can hold at all | Default |
   void table() {}
+
+  /// - <p>Returns the cached value when there is one, and otherwise computes it once and keeps it for the next call.
+  void htmlInListItem() {}
 }
 ----------
 class T {
@@ -87,4 +91,7 @@ class T {
 
     /// | Option | What it does when it is set, which takes more words to explain than the line can hold at all | Default |
     void table() {}
+
+    /// - <p>Returns the cached value when there is one, and otherwise computes it once and keeps it for the next call.
+    void htmlInListItem() {}
 }

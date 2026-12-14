@@ -215,6 +215,22 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aMarkdownLineThatStartsAnHtmlBlockInAListItemOrBlockQuoteIsNotWrapped() throws Exception {
+        // An HTML block has no lazy continuation lines, so the wrapped words would leave the list item or the block
+        // quote. The text of a <pre> is kept as written wherever it is.
+        var words = wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        for (var start : List.of("- <p>", "> <div>", "1. <table>", "> - <!--", "<pre>", "<PRE>", "- <textarea")) {
+            var line = "/// " + start + " " + words;
+
+            assertThat(rewrite(line, Style.OJF)).as(start).isEqualTo(line);
+        }
+        for (var start : List.of("<p>", "<div>", "- <b>", "> <span>", "-<p>")) {
+            assertThat(rewrittenLines("/// " + start + " " + words)).as(start).hasSize(2);
+        }
+    }
+
+    @Test
     void aMarkdownLineThatOnlyLooksLikeAHeadingOrTableRowIsWrapped() throws Exception {
         var words = wordsOfLength(Style.OJF.maxLineLength());
 
