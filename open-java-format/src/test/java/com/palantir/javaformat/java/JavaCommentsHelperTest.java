@@ -402,6 +402,15 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void theRunIsReadWithTheSpaceTheWrapperAddsAfterTheSlashes() throws Exception {
+        // Written `/// Summary.`, the first line shares a blank with the others, so the last line is indented by three
+        // blanks only and is text, which is wrapped, as it is on the next run.
+        var text = "///    " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        assertThat(rewrittenRun("///Summary.", "///", text)).hasSize(4);
+    }
+
+    @Test
     void aWrappedMarkdownLineKeepsItsIndentation() throws Exception {
         // Javadoc removes the indentation all lines of the comment share, here five blanks. A continuation right after
         // the slashes would lower it to one, and the other lines would become code.

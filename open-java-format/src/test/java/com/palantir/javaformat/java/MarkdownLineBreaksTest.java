@@ -146,6 +146,13 @@ final class MarkdownLineBreaksTest {
             /// ```
             /// Text.
             """)).containsExactly(1, 2, 3, 4);
+        assertThat(verbatimLines("""
+            /// > ```
+            /// ````
+            /// > code
+            /// > ```
+            /// > Text.
+            """)).containsExactly(1, 2, 3, 4);
     }
 
     @Test
@@ -463,9 +470,10 @@ final class MarkdownLineBreaksTest {
             /// > <!DOCTYPE
             /// > html>
             /// > <![CDATA[
+            /// > a > b
             /// > ]]>
             /// > text
-            """)).containsExactly(1, 2, 3, 4, 5, 6);
+            """)).containsExactly(1, 2, 3, 4, 5, 6, 7);
     }
 
     @Test
@@ -537,6 +545,17 @@ final class MarkdownLineBreaksTest {
             /// > code
             /// > ```
             """)).containsExactly(1, 3, 4, 5);
+    }
+
+    @Test
+    void aBlankLineDoesNotEndAnHtmlCommentInAListItem() {
+        // The comment goes on up to its end marker, and the indented line in it is HTML, not code.
+        assertThat(verbatimLines("""
+            /// - <!--
+            ///
+            ///       hidden
+            ///   -->
+            """)).isEmpty();
     }
 
     @Test
@@ -653,11 +672,35 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void aSnippetInAnIndentedCodeBlockIsNoTag() {
+        assertThat(verbatimLines("""
+            /// Text.
+            ///
+            ///     {@snippet :
+            /// Text.
+            """)).containsExactly(3);
+    }
+
+    @Test
+    void aCodeSpanEndsOnlyAtARunOfAsManyBackticks() {
+        // As in javadoc, the two backticks do not close the span of one, so the snippet after the one is a tag.
+        assertThat(verbatimLines("""
+            /// Text ` and {@snippet : ``
+            /// code
+            /// }
+            """)).containsExactly(2, 3);
+    }
+
+    @Test
     void theTagNameOfASnippetEndsAtWhitespaceOrABrace() {
         assertThat(verbatimLines("""
             /// {@snippets :
             /// Text.
             """)).isEmpty();
+        assertThat(verbatimLines("""
+            /// Text {@snippet}
+            ///     code
+            """)).containsExactly(2);
         assertThat(verbatimLines("""
             /// {@snippet
             /// code}
