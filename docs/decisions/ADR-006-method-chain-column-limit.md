@@ -138,7 +138,7 @@ Only 5 JDK files have a chain of six calls or more that the limit breaks, all of
 ## Consequences
 
 - **Output.** Nothing formats differently, so the version does not move and the site stays as it is: the Style page already describes the rule.
-- **Tests.** `ojf-issue-340-chain-past-column-80` holds #340's examples in their present layout: below the `=` after an assignment, a field and a cast, one call per line after `return` and in an argument. `ojf-issue-340-boundary` puts the last dot of a chain after 80 characters, where the chain stays on the line, and after 81, where it breaks, after an assignment and after `return`. A change to the limit fails both.
+- **Tests.** `ojf-issue-340-chain-past-column-80` holds #340's examples in their present layout: below the `=` after an assignment, a field and a cast, one call per line after `return` and in an argument. `ojf-issue-340-boundary` puts the last dot of a chain after 80 characters, where the chain stays on the line, and after 81, where it breaks, after an assignment and after `return`. Dropping the limit fails both; moving it by one column fails the boundary case.
 - **#340** is closed as not planned, with these measurements in a comment.
 - The limit keeps breaking statements around short chains, as in Context. Changing it later changes the output, and with it the minor version.
 
