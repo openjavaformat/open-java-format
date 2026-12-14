@@ -62,8 +62,8 @@ final class JavaCommentsHelperTest {
      * that.
      */
     private static String lineReachingTheLimitAt(String prefix, String word) {
-        int budget = Style.OJF.maxLineLength() - COLUMN;
-        StringBuilder line = new StringBuilder(prefix + " " + wordsOfLength(budget - prefix.length() - 2));
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var line = new StringBuilder(prefix + " " + wordsOfLength(budget - prefix.length() - 2));
         // The word before `word` must end right before its blank.
         line.setCharAt(line.length() - 1, 'x');
         return line.append(' ').append(word).append(" tail").toString();

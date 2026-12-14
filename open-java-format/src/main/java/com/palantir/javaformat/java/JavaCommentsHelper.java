@@ -277,7 +277,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
             // Preserve the original slash prefix (e.g. `///` for markdown docstrings) on wrapped lines.
             String prefix = lineCommentPrefix(line);
             while (line.length() + column0 > options.maxLineLength()) {
-                int idx = lastBreak(line, prefix, options.maxLineLength() - column0);
+                var idx = lastBreak(line, prefix, options.maxLineLength() - column0);
                 if (idx < 0) {
                     break;
                 }
