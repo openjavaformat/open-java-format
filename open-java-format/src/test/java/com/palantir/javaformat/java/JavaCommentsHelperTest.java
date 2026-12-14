@@ -277,6 +277,36 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aMarkdownLineIsNotWrappedInsideACodeSpan() throws Exception {
+        // The code span reaches past the limit, so the line breaks before it rather than at a blank inside it.
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var words = new StringBuilder("/// " + wordsOfLength(budget - "/// ".length() - 7));
+        words.setCharAt(words.length() - 1, 'x');
+        var line = words + " `a b c d e f` tail";
+
+        var lines = rewrittenLines(line);
+
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(1)).isEqualTo("/// `a b c d e f` tail");
+    }
+
+    @Test
+    void aCodeSpanBeforeASnippetIsNotSplitSoTheNextRunGivesTheSameLines() throws Exception {
+        // The first two fences of the first line make a code span that reaches past the limit, so the snippet after it
+        // is a tag and its body is kept. Split inside the span, the second fence would pair with the third on the next
+        // run and hide the tag, and the body would be wrapped.
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var span = new StringBuilder("/// Fences: ``` ");
+        while (span.length() < budget - 2) {
+            span.append("x ");
+        }
+        var first = rewrittenRun(span + "``` see {@snippet : ```", "/// " + CODE, "/// }");
+
+        assertThat(first).contains("/// " + CODE);
+        assertThat(rewrittenRun(first.toArray(String[]::new))).isEqualTo(first);
+    }
+
+    @Test
     void aMarkdownLineCanBreakRightAfterAOneLetterFirstWord() throws Exception {
         var url = "https://example.com/" + "a".repeat(Style.OJF.maxLineLength());
 

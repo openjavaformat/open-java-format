@@ -572,36 +572,6 @@ final class MarkdownLineBreaks {
         private static boolean isTagNameEnd(String line, int index) {
             return index == line.length() || line.charAt(index) == '}' || Character.isWhitespace(line.charAt(index));
         }
-
-        /**
-         * The end of the code span that starts at {@code start}: right after the next run of as many backticks on the
-         * line. Without one, the backticks are text.
-         */
-        private static int codeSpanEnd(String line, int start) {
-            var end = runEnd(line, start);
-            var length = end - start;
-            var i = end;
-            while (i < line.length()) {
-                if (line.charAt(i) == '`') {
-                    var run = runEnd(line, i);
-                    if (run - i == length) {
-                        return run;
-                    }
-                    i = run;
-                } else {
-                    i++;
-                }
-            }
-            return end;
-        }
-
-        private static int runEnd(String line, int start) {
-            var end = start;
-            while (end < line.length() && line.charAt(end) == line.charAt(start)) {
-                end++;
-            }
-            return end;
-        }
     }
 
     /**
@@ -645,7 +615,64 @@ final class MarkdownLineBreaks {
      */
     static boolean mayBreakAt(String line, int index) {
         var next = skipWhitespace(line, index);
-        return !startsBlock(line, next) && !line.startsWith("@", next) && !endsInBackslash(line, index);
+        return !startsBlock(line, next)
+                && !line.startsWith("@", next)
+                && !endsInBackslash(line, index)
+                && !inCodeSpan(line, index);
+    }
+
+    /**
+     * Whether {@code index} is inside a code span of {@code line}, paired on the line as {@link #verbatimLines} pairs
+     * them. A line break in a code span reads as a blank, but split over two lines, a code span could pair differently
+     * on the next run, and a {@code {@snippet}} after it could become a tag or stop being one.
+     */
+    private static boolean inCodeSpan(String line, int index) {
+        var i = 0;
+        while (i < index) {
+            var c = line.charAt(i);
+            if (c == '\\') {
+                i += 2;
+            } else if (c == '`') {
+                var end = codeSpanEnd(line, i);
+                if (end > index && end > runEnd(line, i)) {
+                    return true;
+                }
+                i = end;
+            } else {
+                i++;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The end of the code span that starts at {@code start}: right after the next run of as many backticks on the
+     * line. Without one, the backticks are text.
+     */
+    private static int codeSpanEnd(String line, int start) {
+        var end = runEnd(line, start);
+        var length = end - start;
+        var i = end;
+        while (i < line.length()) {
+            if (line.charAt(i) == '`') {
+                var run = runEnd(line, i);
+                if (run - i == length) {
+                    return run;
+                }
+                i = run;
+            } else {
+                i++;
+            }
+        }
+        return end;
+    }
+
+    private static int runEnd(String line, int start) {
+        var end = start;
+        while (end < line.length() && line.charAt(end) == line.charAt(start)) {
+            end++;
+        }
+        return end;
     }
 
     /** Whether the word at {@code start} would start a block as the first word of a line. */
