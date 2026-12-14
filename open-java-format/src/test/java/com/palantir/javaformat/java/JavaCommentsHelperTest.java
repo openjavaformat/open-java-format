@@ -384,6 +384,24 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aLineWithMoreSlashesInAMarkdownCommentIsNotWrapped() throws Exception {
+        // Javadoc reads it as Markdown with a slash in front; continued with four slashes, the text would show a slash.
+        var line = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        assertThat(rewrittenRun("/// Summary.", line)).containsExactly("/// Summary.", line);
+    }
+
+    @Test
+    void aCommentOfLinesWithMoreSlashesOnlyStillWraps() throws Exception {
+        var line = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        var lines = rewrittenRun(line, "//// More.");
+
+        assertThat(lines).hasSize(3);
+        assertThat(lines).allSatisfy(wrapped -> assertThat(wrapped).startsWith("//// "));
+    }
+
+    @Test
     void aWrappedMarkdownLineKeepsItsIndentation() throws Exception {
         // Javadoc removes the indentation all lines of the comment share, here five blanks. A continuation right after
         // the slashes would lower it to one, and the other lines would become code.

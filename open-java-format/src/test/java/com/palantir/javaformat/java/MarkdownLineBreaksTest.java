@@ -244,13 +244,15 @@ final class MarkdownLineBreaksTest {
 
     @Test
     void aLineWithMoreSlashesBelongsToTheComment() {
-        // javac reads `////` as `///` followed by a slash, which lowers the shared indentation to nothing.
+        // javac reads `////` as `///` followed by a slash, which lowers the shared indentation to nothing. The line
+        // itself
+        // is kept as written: a wrap would continue it with four slashes, which javadoc shows as a slash in the text.
         assertThat(verbatimLines("""
             /// Text.
             ////
             ///
             ///    code
-            """)).containsExactly(4);
+            """)).containsExactly(2, 4);
     }
 
     @Test

@@ -165,10 +165,18 @@ final class MarkdownLineBreaks {
         for (var line : run) {
             contents.add(expandTabs(line.length() > start ? line.substring(start) : ""));
         }
+        // Javadoc reads a line with more slashes as Markdown with a slash in front, and a wrap would continue it with
+        // all its slashes, which javadoc shows as a slash in the text. A comment of such lines only is not taken for
+        // Markdown, though, see JavaCommentsHelper.
+        var markdown = false;
+        for (var line : run) {
+            markdown |= !line.startsWith("/", PREFIX.length());
+        }
         var blocks = new BlockScanner();
         var verbatim = new boolean[run.size()];
         for (var i = 0; i < run.size(); i++) {
-            verbatim[i] = blocks.isVerbatim(contents.get(i), i + 1 < run.size() ? contents.get(i + 1) : "");
+            verbatim[i] = blocks.isVerbatim(contents.get(i), i + 1 < run.size() ? contents.get(i + 1) : "")
+                    || (markdown && run.get(i).startsWith("/", PREFIX.length()));
         }
         return verbatim;
     }
