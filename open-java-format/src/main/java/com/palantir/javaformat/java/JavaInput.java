@@ -18,6 +18,7 @@ import static com.google.common.base.Preconditions.checkNotNull;
 import static com.google.common.collect.Iterables.getLast;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.MoreObjects;
 import com.google.common.base.Suppliers;
 import com.google.common.base.Verify;
@@ -52,6 +53,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
@@ -352,6 +354,16 @@ public final class JavaInput extends Input {
      *     will include tokens up to but not including that token.
      */
     static List<Tok> buildToks(String text, Set<TokenKind> stopTokens) throws FormatterException {
+        return buildToks(text, stopTokens, rawToks -> rawToks);
+    }
+
+    /**
+     * As {@link #buildToks(String, Set)}, with the tokens that javac lexes {@code text} into passed through
+     * {@code lexed} first, so that a test can give them the shape another JDK lexes them into.
+     */
+    @VisibleForTesting
+    static List<Tok> buildToks(String text, Set<TokenKind> stopTokens, UnaryOperator<List<RawTok>> lexed)
+            throws FormatterException {
         var stopAt = new HashSet<>(stopTokens);
         stopAt.add(TokenKind.EOF);
         Context context = new Context();
@@ -375,7 +387,7 @@ public final class JavaInput extends Input {
         List<Tok> toks = new ArrayList<>();
         int charI = 0;
         int columnI = 0;
-        for (RawTok t : rawToks) {
+        for (RawTok t : splitTrailingLineComments(text, lexed.apply(rawToks))) {
             if (stopAt.contains(t.kind())) {
                 break;
             }
@@ -620,8 +632,7 @@ public final class JavaInput extends Input {
         // What comes before the trailing comment on its line: code there makes the comment a trailing one, and its
         // length is the comment's column.
         var position = trailing.getPosition();
-        var lineStart = Math.max(text.lastIndexOf('\n', position), text.lastIndexOf('\r', position)) + 1;
-        var beforeComment = text.substring(lineStart, position);
+        var beforeComment = lineBefore(text, position);
         if (beforeComment.isBlank()
                 || beforeComment.length() != indentation.length()
                 || !JavaCommentsHelper.lineCommentPrefix(trailing.getOriginalText())
@@ -641,6 +652,58 @@ public final class JavaInput extends Input {
 
     private static boolean isSpaces(Tok tok) {
         return !tok.isToken() && !tok.isNewline() && !tok.isComment();
+    }
+
+    /**
+     * Splits each line comment in {@code rawToks} that follows code on its line and spans lines into one comment per
+     * line, with the line break and the indentation between them, as javac lexes it before JDK 23. From JDK 23 on,
+     * javac hands a {@code ///} line over together with the {@code ///} lines right below it, as one comment, and the
+     * formatter wrote all of them in the column of the first. Split, a line continues the trailing comment only where
+     * {@link #continueTrailingComment} joins it, whatever the JDK. A run that starts a line of its own stays one
+     * comment.
+     */
+    private static List<RawTok> splitTrailingLineComments(String text, List<RawTok> rawToks) {
+        var result = new ArrayList<RawTok>(rawToks.size());
+        for (var rawTok : rawToks) {
+            var start = rawTok.pos();
+            var end = rawTok.endPos();
+            if (rawTok.kind() != null
+                    || !text.startsWith("//", start)
+                    || lineBefore(text, start).isBlank()) {
+                result.add(rawTok);
+                continue;
+            }
+            var lineStart = start;
+            var i = start;
+            while (i < end) {
+                var lineBreak = Newlines.hasNewlineAt(text, i);
+                if (lineBreak == -1) {
+                    i++;
+                    continue;
+                }
+                // The next line's slashes, after the blanks, tabs and form feeds that javac skips there.
+                var next = i + lineBreak;
+                while (next < end && " \t\f".indexOf(text.charAt(next)) != -1) {
+                    next++;
+                }
+                if (next >= end) {
+                    // A line break that ends the comment stays with it, as with a comment of one line.
+                    break;
+                }
+                result.add(new RawTok(null, lineStart, i));
+                result.add(new RawTok(null, i, next));
+                lineStart = next;
+                i = next;
+            }
+            result.add(new RawTok(null, lineStart, end));
+        }
+        return result;
+    }
+
+    /** The text before {@code position} on its line. */
+    private static String lineBefore(String text, int position) {
+        var lineStart = Math.max(text.lastIndexOf('\n', position), text.lastIndexOf('\r', position)) + 1;
+        return text.substring(lineStart, position);
     }
 
     private static int updateColumn(int columnI, String originalTokText) {
