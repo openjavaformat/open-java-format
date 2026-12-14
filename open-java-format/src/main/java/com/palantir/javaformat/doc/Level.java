@@ -399,14 +399,16 @@ public final class Level extends Doc {
         // have avoided doing so.
         // If the prefix isn't inlined, this level breaks normally (see breakNormally), and the lastLevel starts on a
         // new line after the leading docs that follow their last break, such as the `=` of an assignment.
-        int ownLineStart = leadingDocs.size();
+        var ownLineStart = leadingDocs.size();
         while (ownLineStart > 0 && !(leadingDocs.get(ownLineStart - 1) instanceof Break)) {
             ownLineStart--;
         }
-        List<Doc> leadingDocsOnOwnLine = leadingDocs.subList(ownLineStart, leadingDocs.size());
-        State indented = state.withIndentIncrementedBy(getPlusIndent());
-        State lastLevelOnOwnLine = indented.withColumn(indented.indent() + (int) getWidth(leadingDocsOnOwnLine));
-        leadingWidth += new CountWidthUntilBreakVisitor(maxWidth - state.indent(), maxWidth, lastLevelOnOwnLine)
+        var leadingDocsOnOwnLine = leadingDocs.subList(ownLineStart, leadingDocs.size());
+        var indented = state.withIndentIncrementedBy(getPlusIndent());
+        var lastLevelOnOwnLine = indented.withColumn(indented.indent() + (int) getWidth(leadingDocsOnOwnLine));
+        leadingWidth += new CountWidthUntilBreakVisitor(
+                        maxWidth - state.indent(),
+                        new CountWidthUntilBreakVisitor.OwnLine(maxWidth, lastLevelOnOwnLine))
                 .visit(lastLevel);
 
         boolean fits = !Float.isInfinite(leadingWidth) && state.column() + leadingWidth <= maxWidth;
