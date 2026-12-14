@@ -203,17 +203,57 @@ public final class JavaCommentsHelper implements CommentsHelper {
     }
 
     /**
-     * The length of the slashes and the first word of a line comment, which stay on its line however it is wrapped:
-     * {@link #wrapLineComments} breaks a line only at whitespace after them.
+     * The length of what stays on the first line of a line comment however it is wrapped: the slashes and the first
+     * word, and of a {@code ///} line whatever else {@link MarkdownLineBreaks} keeps with them. It is where
+     * {@link #wrapLineComments} would break the line first.
      */
     public static int firstWordLength(String line) {
-        var prefixLength = lineCommentPrefix(line).length();
-        for (var i = prefixLength + 1; i < line.length(); i++) {
-            if (CharMatcher.breakingWhitespace().matches(line.charAt(i))) {
+        var prefix = lineCommentPrefix(line);
+        for (var i = firstBreak(line, prefix); i < line.length(); i++) {
+            if (mayBreakAt(line, prefix, i)) {
                 return i;
             }
         }
         return line.length();
+    }
+
+    /**
+     * The index of the last whitespace up to {@code limit} at which {@code line} can be wrapped, or -1 if there is
+     * none.
+     */
+    private static int lastBreak(String line, String prefix, int limit) {
+        var first = firstBreak(line, prefix);
+        for (var i = limit; i >= first; i--) {
+            if (mayBreakAt(line, prefix, i)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The first index at which {@code line} can be wrapped: after its slashes and its first word, and on a
+     * {@code ///} line after the first word that does not start a Markdown block. Past the end of the line if a
+     * {@code ///} line is a heading, a table row or a code fence, which are never wrapped.
+     */
+    private static int firstBreak(String line, String prefix) {
+        if (!prefix.equals(MarkdownLineBreaks.PREFIX)) {
+            return prefix.length() + 1;
+        }
+        if (!MarkdownLineBreaks.mayWrap(line.substring(prefix.length()))) {
+            return line.length();
+        }
+        return MarkdownLineBreaks.contentStart(line, prefix.length()) + 1;
+    }
+
+    /**
+     * Whether {@code line} can be wrapped at {@code index}: at whitespace, but not at a no-break space such as U+00A0,
+     * which is there to keep the words on either side of it on one line. A {@code ///} line is Markdown, and the
+     * continuation line must not start a block there, see {@link MarkdownLineBreaks}.
+     */
+    private static boolean mayBreakAt(String line, String prefix, int index) {
+        return CharMatcher.breakingWhitespace().matches(line.charAt(index))
+                && (!prefix.equals(MarkdownLineBreaks.PREFIX) || MarkdownLineBreaks.mayBreakAt(line, index));
     }
 
     private List<String> wrapLineComments(List<String> lines, int column0) {
@@ -234,14 +274,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
             // Preserve the original slash prefix (e.g. `///` for markdown docstrings) on wrapped lines.
             String prefix = lineCommentPrefix(line);
             while (line.length() + column0 > options.maxLineLength()) {
-                int idx = options.maxLineLength() - column0;
-                // only break on whitespace characters, and ignore the leading `// `. Not on a no-break space
-                // such as U+00A0, which is there to keep the words on either side of it on one line.
-                while (idx >= prefix.length()
-                        && !CharMatcher.breakingWhitespace().matches(line.charAt(idx))) {
-                    idx--;
-                }
-                if (idx <= prefix.length()) {
+                int idx = lastBreak(line, prefix, options.maxLineLength() - column0);
+                if (idx < 0) {
                     break;
                 }
                 result.add(line.substring(0, idx));

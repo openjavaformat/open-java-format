@@ -56,6 +56,24 @@ final class JavaCommentsHelperTest {
         return sb.substring(0, length);
     }
 
+    /**
+     * A line comment that is too long by {@code word} and the word {@code tail} after it: {@code word} starts where
+     * the line reaches the limit, right after a blank, so the line is wrapped just before it unless something forbids
+     * that.
+     */
+    private static String lineReachingTheLimitAt(String prefix, String word) {
+        int budget = Style.OJF.maxLineLength() - COLUMN;
+        StringBuilder line = new StringBuilder(prefix + " " + wordsOfLength(budget - prefix.length() - 2));
+        // The word before `word` must end right before its blank.
+        line.setCharAt(line.length() - 1, 'x');
+        return line.append(' ').append(word).append(" tail").toString();
+    }
+
+    /** The lines of a comment tok that sits at column {@link #COLUMN}, without their indentation. */
+    private static List<String> rewrittenLines(String commentText) throws FormatterException {
+        return rewrite(commentText, Style.OJF).lines().map(String::trim).toList();
+    }
+
     @Test
     void everyWrappedLineKeepsTheSlashPrefix() throws Exception {
         // Before the fix the prefix was read from the untrimmed continuation line, came back empty, and the
@@ -104,6 +122,127 @@ final class JavaCommentsHelperTest {
         String rewritten = rewrite("///Summary line.\n" + " ".repeat(COLUMN) + "///More text.", Style.OJF);
 
         assertThat(rewritten).isEqualTo("/// Summary line.\n" + " ".repeat(COLUMN) + "/// More text.");
+    }
+
+    @Test
+    void aMarkdownLineIsNotWrappedBeforeAWordThatStartsABlock() throws Exception {
+        // First on a line, CommonMark reads these as a list item, a block quote, a heading, a thematic break or a
+        // setext heading underline, a table delimiter row, a code fence or an HTML block; a leading pipe reads as a
+        // table row.
+        var words = ("- + * > >= >b # ###### 1. 1) 01. 2. 10) = == --- *** ___ | |-| :-- --: ``` ```java ```` ~~~"
+                        + " <div> <div </div> <p> <li> <UL> <pre> <script> <!-- <?xml <!DOCTYPE <![CDATA[")
+                .split(" ", -1);
+
+        for (var word : words) {
+            var lines = rewrittenLines(lineReachingTheLimitAt("///", word));
+
+            assertThat(lines).as(word).hasSize(2);
+            assertThat(lines.get(1))
+                    .as(word)
+                    .startsWith("/// ")
+                    .doesNotStartWith("/// " + word)
+                    .endsWith(" " + word + " tail");
+        }
+    }
+
+    @Test
+    void aMarkdownLineStillBreaksBeforeAWordThatOnlyLooksLikeAMarker() throws Exception {
+        // A list marker or a heading needs a blank after it, a thematic break and a fence their characters alone, and
+        // an HTML tag that is not one of CommonMark's block tags does not break a paragraph.
+        var words = "-b -> +1 *b* #1 ####### 2.0 : => `` `code` ~~ <span> <b> <divx> {@link".split(" ", -1);
+
+        for (var word : words) {
+            assertThat(rewrittenLines(lineReachingTheLimitAt("///", word)))
+                    .as(word)
+                    .last()
+                    .isEqualTo("/// " + word + " tail");
+        }
+    }
+
+    @Test
+    void onlyAMarkdownLineIsKeptFromBreakingBeforeAMarker() throws Exception {
+        // `//` is an ordinary comment, and four or more slashes are not a doc comment either.
+        for (var prefix : List.of("//", "////")) {
+            assertThat(rewrittenLines(lineReachingTheLimitAt(prefix, "-")))
+                    .as(prefix)
+                    .last()
+                    .isEqualTo(prefix + " - tail");
+        }
+    }
+
+    @Test
+    void theMarkdownRulesApplyToEveryLineOfTheRun() throws Exception {
+        var line = lineReachingTheLimitAt("///", "-");
+
+        var lines = rewrittenLines(markdownRun(line.substring("/// ".length())));
+
+        assertThat(lines).hasSize(3);
+        assertThat(lines.get(2)).doesNotStartWith("/// -").endsWith(" - tail");
+    }
+
+    @Test
+    void aMarkdownLineKeepsItsFirstWordAfterItsBlockMarkers() throws Exception {
+        // Wrapped right after its `-`, a list item would be empty and its text a paragraph after the list; a line
+        // wrapped right after a leading `***` would be a thematic break. Here there is nowhere else to break.
+        var url = "https://example.com/" + "a".repeat(Style.OJF.maxLineLength());
+
+        for (var markers : List.of("-", "+", "1.", ">", "> -", "***")) {
+            var line = "/// " + markers + " " + url + " tail";
+
+            assertThat(rewrite(line, Style.OJF)).as(markers).isEqualTo(line);
+        }
+    }
+
+    @Test
+    void aMarkdownLineBreaksAfterTheFirstWordOfAListItem() throws Exception {
+        var lines = rewrittenLines("/// - " + wordsOfLength(Style.OJF.maxLineLength()));
+
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0)).startsWith("/// - word word");
+    }
+
+    @Test
+    void aMarkdownHeadingTableRowOrCodeFenceIsNotWrapped() throws Exception {
+        // A heading and a table row end with their line, so the wrapped words would fall out of them, and the words
+        // after a code fence are its info string, which the wrap would turn into code.
+        var words = wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        for (var start : List.of("#", "###", "| a |", "```java", "~~~", "> #", "- | a |", "1. ```")) {
+            var line = "/// " + start + " " + words;
+
+            assertThat(rewrite(line, Style.OJF)).as(start).isEqualTo(line);
+        }
+    }
+
+    @Test
+    void aMarkdownLineThatOnlyLooksLikeAHeadingOrTableRowIsWrapped() throws Exception {
+        var words = wordsOfLength(Style.OJF.maxLineLength());
+
+        for (var start : List.of("#hashtag", "#######", "a | b", "`a`")) {
+            assertThat(rewrittenLines("/// " + start + " " + words)).as(start).hasSize(2);
+        }
+    }
+
+    @Test
+    void aMarkdownLineIsNotWrappedAfterABackslash() throws Exception {
+        // A backslash at the end of a line is a hard line break.
+        var line = lineReachingTheLimitAt("///", "next");
+        var backslash = line.indexOf(" next") - 1;
+        line = line.substring(0, backslash) + "\\" + line.substring(backslash + 1);
+
+        var lines = rewrittenLines(line);
+
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0)).doesNotEndWith("\\");
+        assertThat(lines.get(1)).endsWith("\\ next tail");
+    }
+
+    @Test
+    void firstWordLengthCountsWhatAMarkdownWrapKeepsOnTheLine() {
+        assertThat(JavaCommentsHelper.firstWordLength("// - foo bar")).isEqualTo("// -".length());
+        assertThat(JavaCommentsHelper.firstWordLength("/// - foo bar")).isEqualTo("/// - foo".length());
+        assertThat(JavaCommentsHelper.firstWordLength("/// foo - bar baz")).isEqualTo("/// foo -".length());
+        assertThat(JavaCommentsHelper.firstWordLength("/// # Heading text")).isEqualTo("/// # Heading text".length());
     }
 
     @Test
