@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
  * Where a line of a {@code ///} doc comment can be wrapped without changing what javadoc makes of it. Javadoc reads
  * such a comment as CommonMark (JEP 467), so a word that can start a block, such as {@code -}, {@code >}, {@code #},
  * {@code 1.} or {@code <div>}, turns the continuation line into a list, a block quote, a heading or an HTML block
- * when a wrap puts it first on that line.
+ * when a wrap puts it first on that line. A word that starts with {@code @} turns it into a block tag, as in a
+ * classic doc comment.
  *
  * <p>The rules look at one line at a time: before JDK 23 javac hands every {@code ///} line over as a comment of its
  * own, so nothing else of the comment is known. Where a word may or may not start a block, it is taken to start one,
@@ -96,12 +97,12 @@ final class MarkdownLineBreaks {
 
     /**
      * Whether {@code line} can be wrapped at the whitespace at {@code index}: the continuation line does not start
-     * with a word that starts a block, and the line does not end in a backslash, which makes a hard line break of the
-     * wrap.
+     * with a word that starts a block or a block tag, and the line does not end in a backslash, which makes a hard line
+     * break of the wrap.
      */
     static boolean mayBreakAt(String line, int index) {
         var next = skipWhitespace(line, index);
-        return !startsBlock(line, next) && !endsInBackslash(line, index);
+        return !startsBlock(line, next) && !line.startsWith("@", next) && !endsInBackslash(line, index);
     }
 
     /** Whether the word at {@code start} would start a block as the first word of a line. */

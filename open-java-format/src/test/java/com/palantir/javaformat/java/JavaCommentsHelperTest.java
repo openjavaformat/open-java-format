@@ -224,6 +224,21 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aMarkdownLineIsNotWrappedBeforeABlockTag() throws Exception {
+        // First on a line, `@deprecated` is the block tag and deprecates the method; `{@code` stays an inline tag.
+        var lines = rewrittenLines(lineReachingTheLimitAt("///", "@deprecated"));
+
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(1)).doesNotStartWith("/// @").endsWith(" @deprecated tail");
+        assertThat(rewrittenLines(lineReachingTheLimitAt("///", "{@code")))
+                .last()
+                .isEqualTo("/// {@code tail");
+        assertThat(rewrittenLines(lineReachingTheLimitAt("//", "@deprecated")))
+                .last()
+                .isEqualTo("// @deprecated tail");
+    }
+
+    @Test
     void aMarkdownLineIsNotWrappedAfterABackslash() throws Exception {
         // A backslash at the end of a line is a hard line break.
         var line = lineReachingTheLimitAt("///", "next");
