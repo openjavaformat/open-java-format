@@ -220,9 +220,8 @@ public class RemoveUnusedImports {
             if (!isUnused(unit, importTree, unusedNames)) {
                 continue;
             }
-            // delete the import
-            int endPosition = Trees.getEndPosition(importDecl, unit);
-            endPosition = Math.max(CharMatcher.isNot(' ').indexIn(contents, endPosition), endPosition);
+            // delete the import, and the comments on the rest of its line, which are about it
+            int endPosition = endOfTrailingComments(contents, Trees.getEndPosition(importDecl, unit));
             if (endPosition + sep.length() < contents.length()
                     && contents.subSequence(endPosition, endPosition + sep.length())
                             .toString()
@@ -237,6 +236,44 @@ public class RemoveUnusedImports {
         // followed it (package, blank, imports, blank, type). Collapse one of them, so a single formatting pass leaves
         // one blank line, as the second one did.
         return collapseBlankLinesAroundDeletedImports(contents, replacements, sep);
+    }
+
+    private static final CharMatcher SPACES = CharMatcher.anyOf(" \t\f");
+
+    private static final CharMatcher LINE_TERMINATORS = CharMatcher.anyOf("\r\n");
+
+    /**
+     * Returns where the comments that trail an import on its own line end, given the end of the import: the block
+     * comments there, and a {@code //} comment at the end of the line, which {@link ImportOrderer} keeps with the import
+     * too. Javadoc and a Markdown doc comment ({@code ///}) document what is below, so they end the trailing comments.
+     * The spaces before the next thing on the line are skipped, so the result is where that thing or the line
+     * terminator starts.
+     */
+    private static int endOfTrailingComments(String contents, int pos) {
+        while (true) {
+            pos = SPACES.negate().indexIn(contents, pos);
+            if (pos < 0) {
+                return contents.length();
+            }
+            if (!contents.startsWith("/*", pos)) {
+                break;
+            }
+            int close = contents.indexOf("*/", pos + 2);
+            if (close < 0 || isJavadoc(contents.substring(pos, close + 2))) {
+                return pos;
+            }
+            pos = close + 2;
+        }
+        if (contents.startsWith("//", pos) && !contents.startsWith("///", pos)) {
+            int lineEnd = LINE_TERMINATORS.indexIn(contents, pos);
+            return lineEnd < 0 ? contents.length() : lineEnd;
+        }
+        return pos;
+    }
+
+    /** True if the {@code /* *}{@code /} comment is javadoc, as {@link JavaInput} takes it. */
+    private static boolean isJavadoc(String comment) {
+        return comment.startsWith("/**") && comment.charAt("/**".length()) != '*' && comment.length() > 4;
     }
 
     /**

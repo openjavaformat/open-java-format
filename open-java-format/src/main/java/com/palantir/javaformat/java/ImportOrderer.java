@@ -274,10 +274,10 @@ public final class ImportOrderer {
         }
 
         /**
-         * A block comment on the import's own line and the {@code //} comment lines after the final {@code ;}, up to
-         * and including the line terminator of the last one. Note: In case two imports were separated by a space
-         * (which is disallowed by the style guide), the trailing whitespace of the first import does not include a
-         * line terminator.
+         * The rest of the import's own line after the final {@code ;}: its block comments and a {@code //} comment at
+         * its end, up to and including the line terminator. Note: In case two imports were separated by a space (which
+         * is disallowed by the style guide), the trailing whitespace of the first import does not include a line
+         * terminator.
          */
         String trailing() {
             return trailing;
@@ -365,15 +365,16 @@ public final class ImportOrderer {
      * <imports> -> (<end-of-line> | <import>)*
      * <import> -> <comments-and-line-breaks>? "import" <ignorable> (("static" | "module") <ignorable>)?
      *    <identifier> ("." <identifier>)* ("." "*")? <ignorable>? ";"
-     *    (<whitespace> | <block-comment>)* <end-of-line>? (<line-comment> <end-of-line>)*
+     *    (<whitespace> | <block-comment>)* <line-comment>? <end-of-line>?
      * <ignorable> -> (<whitespace> | <end-of-line> | <comment>)+
      * }</pre>
      *
-     * A {@code <line-comment>} after the {@code ;} is a {@code //} comment that is not a Markdown doc comment
+     * The {@code <line-comment>} after the {@code ;} is a {@code //} comment that is not a Markdown doc comment
      * ({@code ///}).
      *
      * The comments before an import are the ones between it and the previous import, so the first import has none: the
-     * text before it is left where it is.
+     * text before it is left where it is. The comments on the lines after the last import, as a Markdown doc comment on
+     * its line, belong to whatever follows it.
      *
      * @param i the index to start parsing at.
      * @return the result of parsing the imports.
@@ -419,28 +420,21 @@ public final class ImportOrderer {
                 i++;
             }
             StringBuilder trailing = new StringBuilder();
-            // A block comment on the same line as the `;` trails this import and stays with it, as a line comment
-            // there does; one on a later line goes with whatever follows, so only same-line toks are absorbed here.
-            // Javadoc is excluded: the formatter moves a javadoc comment onto a line of its own, so it is taken as
-            // one of the comments below the import from the start.
+            // The comments on the same line as the `;` trail this import and stay with it: block comments, and a line
+            // comment at the end of the line. A comment on a later line goes with what is below it, so only same-line
+            // toks are absorbed here. Javadoc is excluded: the formatter moves a javadoc comment onto a line of its
+            // own, so it is taken as one of the comments below the import from the start. So is a Markdown doc comment.
             while (isSpaceToken(i) || isBlockCommentToken(i)) {
+                trailing.append(tokenAt(i));
+                i++;
+            }
+            if (isSlashSlashCommentToken(i) && !isMarkdownDocCommentToken(i)) {
                 trailing.append(tokenAt(i));
                 i++;
             }
             if (isNewlineToken(i)) {
                 trailing.append(tokenAt(i));
                 i++;
-            }
-            // Gather (if any) all single line comments and accompanied line terminators following this
-            // import. A Markdown doc comment documents the declaration below it, so it stops them, and it and what
-            // follows stay with that declaration.
-            while (isSlashSlashCommentToken(i) && !isMarkdownDocCommentToken(i)) {
-                trailing.append(tokenAt(i));
-                i++;
-                if (isNewlineToken(i)) {
-                    trailing.append(tokenAt(i));
-                    i++;
-                }
             }
             imports.add(
                     new Import(importedName, leading, trailing.toString(), isStatic, isModule, declaration.toString()));
@@ -623,9 +617,9 @@ public final class ImportOrderer {
     }
 
     /**
-     * True if the tok is a Markdown doc comment, {@code ///}. From JDK 23 on javac reads a run of them as one, the doc
-     * comment of the declaration below; before, each line is a {@code //} comment of its own, and it is taken the same
-     * way, so the imports come out the same on every JDK.
+     * True if the tok is a Markdown doc comment, {@code ///}. From JDK 23 on javac reads it and the {@code ///} lines
+     * under it as one comment, the doc comment of the declaration below; before, each line is a {@code //} comment of
+     * its own. Taking the first line with what is below, as the others are, sorts the imports the same on every JDK.
      */
     private boolean isMarkdownDocCommentToken(int i) {
         return tokenAt(i).startsWith("///");
