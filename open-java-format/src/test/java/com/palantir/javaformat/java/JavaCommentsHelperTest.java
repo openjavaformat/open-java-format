@@ -277,16 +277,13 @@ final class JavaCommentsHelperTest {
                     .last()
                     .isEqualTo("/// " + tag + " value} tail");
         }
-        // A tag can start inside a word, and the content after more than one blank.
-        for (var before : List.of("x{@code", "({@code")) {
+        // A tag can start inside a word, and its content can follow more than one blank, a tab among them.
+        for (var before : List.of("x{@code", "({@code", "{@code ", "{@code\t")) {
             assertThat(rewrittenLines(lineReachingTheLimitAfter("///", before, "value}")))
                     .as(before)
                     .last()
                     .isEqualTo("/// " + before + " value} tail");
         }
-        assertThat(rewrittenLines(lineReachingTheLimitAfter("///", "{@code", " value}")))
-                .last()
-                .isEqualTo("/// {@code  value} tail");
     }
 
     @Test
@@ -307,16 +304,16 @@ final class JavaCommentsHelperTest {
     @Test
     void aMarkdownLineIsNotWrappedAfterABackslash() throws Exception {
         // A backslash at the end of a line is a hard line break, also when the blanks after it are trimmed away.
-        for (var blanks : List.of(" ", "  ")) {
+        for (var blanks : List.of(" ", "  ", "\t ")) {
             var line = lineReachingTheLimitAt("///", "next");
             var next = line.indexOf(" next");
-            line = line.substring(0, next - blanks.length()) + "\\" + blanks.substring(1) + line.substring(next);
+            line = line.substring(0, next - blanks.length()) + "\\" + blanks + line.substring(next + 1);
 
             var lines = rewrittenLines(line);
 
-            assertThat(lines).as("%d blanks", blanks.length()).hasSize(2);
-            assertThat(lines.get(0)).as("%d blanks", blanks.length()).doesNotEndWith("\\");
-            assertThat(lines.get(1)).as("%d blanks", blanks.length()).endsWith("\\" + blanks + "next tail");
+            assertThat(lines).as("blanks [%s]", blanks).hasSize(2);
+            assertThat(lines.get(0)).as("blanks [%s]", blanks).doesNotEndWith("\\");
+            assertThat(lines.get(1)).as("blanks [%s]", blanks).endsWith("\\" + blanks + "next tail");
         }
     }
 
