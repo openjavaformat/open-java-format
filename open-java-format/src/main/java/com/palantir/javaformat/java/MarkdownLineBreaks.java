@@ -138,7 +138,7 @@ final class MarkdownLineBreaks {
         return !startsBlock(line, next)
                 && !line.startsWith("@", next)
                 && !endsInBackslash(line, end)
-                && !INLINE_TAG_NAME.matcher(line).region(0, end).find();
+                && !endsInInlineTagName(line, end);
     }
 
     /** Whether the word at {@code start} would start a block as the first word of a line. */
@@ -160,6 +160,15 @@ final class MarkdownLineBreaks {
 
     private static boolean endsInBackslash(String line, int end) {
         return end > 0 && line.charAt(end - 1) == '\\';
+    }
+
+    /** Whether the word that ends at {@code end} ends in the name of an inline tag. */
+    private static boolean endsInInlineTagName(String line, int end) {
+        var start = end;
+        while (start > 0 && !CharMatcher.whitespace().matches(line.charAt(start - 1))) {
+            start--;
+        }
+        return INLINE_TAG_NAME.matcher(line).region(start, end).find();
     }
 
     /** The end of the last word before {@code index}, or 0 if there is none. */
