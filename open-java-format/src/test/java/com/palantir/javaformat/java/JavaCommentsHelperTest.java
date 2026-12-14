@@ -19,6 +19,7 @@ package com.palantir.javaformat.java;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.palantir.javaformat.java.JavaFormatterOptions.Style;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -295,6 +296,45 @@ final class JavaCommentsHelperTest {
             assertThat(JavaCommentsHelper.firstWordLength("/// # H" + lineBreak + "    /// x"))
                     .isEqualTo("/// # H".length());
         }
+    }
+
+    /**
+     * Rewrites {@code lines}, a run of {@code ///} lines at column {@link #COLUMN} of a class, as one comment tok, as
+     * javac 23 and later hand it over, and as one tok per line, as earlier javac does. Both must come out the same,
+     * whichever JDK lexes the class for the helper.
+     */
+    private static List<String> rewrittenRun(String... lines) throws FormatterException {
+        var indentation = " ".repeat(COLUMN);
+        var run = String.join("\n" + indentation, lines);
+        var source = "class T {\n" + indentation + run + "\n" + indentation + "void m() {}\n}\n";
+        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
+        var helper = new JavaCommentsHelper(new JavaInput(source), options);
+        var position = source.indexOf("///");
+
+        var oneTok = helper.rewrite(
+                new JavaInput.Tok(0, run, run, position, COLUMN, false, null), options.maxLineLength(), COLUMN);
+        var tokPerLine = new ArrayList<String>();
+        for (var line : lines) {
+            var tok = new JavaInput.Tok(0, line, line, position, COLUMN, false, null);
+            tokPerLine.add(helper.rewrite(tok, options.maxLineLength(), COLUMN));
+            position += line.length() + 1 + COLUMN;
+        }
+
+        assertThat(String.join("\n" + indentation, tokPerLine)).isEqualTo(oneTok);
+        return oneTok.lines().map(String::strip).toList();
+    }
+
+    @Test
+    void aWrappedMarkdownLineKeepsItsIndentation() throws Exception {
+        // Javadoc removes the indentation all lines of the comment share, here five blanks. A continuation right after
+        // the slashes would lower it to one, and the other lines would become code.
+        var text = "///     " + wordsOfLength(Style.OJF.maxLineLength() - COLUMN - "///     ".length() + 5);
+
+        var lines = rewrittenRun(text, "///     Second line.");
+
+        assertThat(lines).hasSize(3);
+        assertThat(lines.get(1)).startsWith("///     word");
+        assertThat(lines.get(2)).isEqualTo("///     Second line.");
     }
 
     @Test

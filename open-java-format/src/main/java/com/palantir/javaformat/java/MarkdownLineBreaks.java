@@ -34,6 +34,8 @@ import java.util.regex.Pattern;
  * differences. Any ordered list number counts, not only 1: inside a list item, {@code 2.} starts the next item. And no
  * word that starts with a pipe goes first on a line: javadoc reads such a line as text unless a delimiter row follows,
  * but {@link #mayWrap} takes it for a table row and leaves it long.
+ *
+ * <p>A wrapped line keeps its indentation, see {@link #continuation}.
  */
 final class MarkdownLineBreaks {
 
@@ -81,6 +83,17 @@ final class MarkdownLineBreaks {
                 """, CASE_INSENSITIVE | COMMENTS);
 
     private MarkdownLineBreaks() {}
+
+    /**
+     * The line that continues {@code line}, a {@code ///} line, when it is wrapped at the whitespace at {@code index}:
+     * the slashes and the indentation of {@code line}, then the words after the break. Javadoc removes only the
+     * indentation that all lines of the comment share, so a continuation with a single blank after its slashes would
+     * lower it for the whole comment, and the other lines could become code.
+     */
+    static String continuation(String line, int index) {
+        var indentation = CharMatcher.whitespace().negate().indexIn(line, PREFIX.length());
+        return line.substring(0, indentation) + CharMatcher.breakingWhitespace().trimLeadingFrom(line.substring(index));
+    }
 
     /**
      * Whether {@code content}, the text of a {@code ///} line after its slashes, can be wrapped at all. A heading, a

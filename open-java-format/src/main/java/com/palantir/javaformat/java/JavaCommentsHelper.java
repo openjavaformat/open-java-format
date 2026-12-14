@@ -282,7 +282,9 @@ public final class JavaCommentsHelper implements CommentsHelper {
                     break;
                 }
                 result.add(line.substring(0, idx));
-                line = prefix + line.substring(idx);
+                line = prefix.equals(MarkdownLineBreaks.PREFIX)
+                        ? MarkdownLineBreaks.continuation(line, idx)
+                        : prefix + line.substring(idx);
             }
             result.add(line);
         }

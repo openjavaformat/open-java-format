@@ -1,0 +1,25 @@
+# Javadoc removes the indentation that all lines of a `///` comment share. A wrapped line used to continue a single
+# blank after the slashes, which lowered the shared indentation from five blanks to one, and the other lines became
+# an indented code block. The continuation keeps the indentation of the line it comes from. #344
+----------
+class T {
+  ///     Every line of this comment is indented by five blanks, so javadoc strips them all and reads it as plain text, as a paragraph.
+  ///     Second line.
+  void m() {}
+
+  /// - A list item.
+  ///   - A nested list item whose text goes on long enough that it has to be wrapped at the limit like any other text.
+  void nested() {}
+}
+----------
+class T {
+    ///     Every line of this comment is indented by five blanks, so javadoc strips them all and reads it as plain
+    ///     text, as a paragraph.
+    ///     Second line.
+    void m() {}
+
+    /// - A list item.
+    ///   - A nested list item whose text goes on long enough that it has to be wrapped at the limit like any other
+    ///   text.
+    void nested() {}
+}
