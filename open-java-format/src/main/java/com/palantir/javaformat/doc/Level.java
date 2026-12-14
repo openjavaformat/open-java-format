@@ -392,7 +392,10 @@ public final class Level extends Doc {
         // Potentially add the width of prefixes we want to consider as part of the width that
         // must fit on the same line, so that we don't accidentally break prefixes when we could
         // have avoided doing so.
-        leadingWidth += new CountWidthUntilBreakVisitor(maxWidth - state.indent()).visit(lastLevel);
+        // If the prefix isn't inlined, this level breaks normally, see breakNormally.
+        int indentOnOwnLine = state.withIndentIncrementedBy(getPlusIndent()).indent();
+        leadingWidth +=
+                new CountWidthUntilBreakVisitor(maxWidth - state.indent(), maxWidth - indentOnOwnLine).visit(lastLevel);
 
         boolean fits = !Float.isInfinite(leadingWidth) && state.column() + leadingWidth <= maxWidth;
 
@@ -536,7 +539,10 @@ public final class Level extends Doc {
             State state) {
         // Ok then, we are allowed to break here, but first verify that we have enough room to inline this last
         // level's prefix.
-        float extraWidth = new CountWidthUntilBreakVisitor(maxWidth - state.indent()).visit(lastLevel);
+        int indentOnOwnLine =
+                state.withIndentIncrementedBy(lastLevel.getPlusIndent()).indent();
+        float extraWidth =
+                new CountWidthUntilBreakVisitor(maxWidth - state.indent(), maxWidth - indentOnOwnLine).visit(lastLevel);
         boolean stillFits = !Float.isInfinite(extraWidth) && state.column() + extraWidth <= maxWidth;
         if (!stillFits) {
             return Optional.empty();
