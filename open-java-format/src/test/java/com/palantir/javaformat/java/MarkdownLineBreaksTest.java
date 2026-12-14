@@ -264,6 +264,32 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void aLineInMoreBlockQuotesThanTheParagraphOpensAQuote() {
+        // A paragraph cannot continue into a block quote that starts after it, so the indented line there is code.
+        assertThat(verbatimLines("""
+            /// The client is built like this:
+            /// >     code
+            """)).containsExactly(2);
+        assertThat(verbatimLines("""
+            /// > Text.
+            /// > >     code
+            /// > > > Text.
+            /// > > >     More text.
+            """)).containsExactly(2);
+    }
+
+    @Test
+    void aLineInFewerBlockQuotesContinuesTheParagraph() {
+        assertThat(verbatimLines("""
+            /// > > Text.
+            /// > More text.
+            /// > >     More text.
+            /// Lazy text.
+            /// >     More text.
+            """)).isEmpty();
+    }
+
+    @Test
     void aListItemWhoseTextStartsFiveBlanksAfterItsMarkerStartsWithCode() {
         assertThat(verbatimLines("""
             /// -     code

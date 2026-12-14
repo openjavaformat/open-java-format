@@ -205,6 +205,9 @@ final class MarkdownLineBreaks {
 
         private Leaf leaf = Leaf.NONE;
 
+        /** The number of block quotes the open paragraph is in. */
+        private int paragraphQuotes;
+
         /**
          * The opening fence of the open fenced code block, the number of block quotes it is in, and its indentation in
          * the innermost of them.
@@ -274,11 +277,16 @@ final class MarkdownLineBreaks {
             containers.lookingAt();
             var rest = line.substring(containers.end());
             var word = rest.substring(0, wordEnd(rest, 0));
+            // A line in more block quotes than the open paragraph opens a quote, which the paragraph cannot continue
+            // into; in fewer, it is a lazy continuation of the paragraph.
+            var quoteDepth = count(quotes.group(), '>');
+            var continuesParagraph = leaf == Leaf.PARAGRAPH && quoteDepth <= paragraphQuotes;
             if (BLOCK_TAG.matcher(line).lookingAt()
                     && !(indentation(line) >= CODE_INDENT && (leaf == Leaf.NONE || leaf == Leaf.INDENTED_CODE))) {
                 // Javadoc reads the text of a block tag as Markdown of its own, which starts with a paragraph: the
                 // blocks open before the tag end there. In an indented code block the line is code, not a tag.
                 leaf = Leaf.PARAGRAPH;
+                paragraphQuotes = quoteDepth;
                 return false;
             }
             if (leaf == Leaf.HTML) {
@@ -304,7 +312,7 @@ final class MarkdownLineBreaks {
                 return false;
             }
             // An indented code block cannot interrupt a paragraph, so an indented line after text continues it.
-            if ((indentation(quoted) >= CODE_INDENT && leaf != Leaf.PARAGRAPH)
+            if ((indentation(quoted) >= CODE_INDENT && !continuesParagraph)
                     || LIST_ITEM_STARTING_WITH_CODE.matcher(quoted).lookingAt()) {
                 leaf = Leaf.INDENTED_CODE;
                 return true;
@@ -323,7 +331,7 @@ final class MarkdownLineBreaks {
                 return true;
             }
             if (HTML_BLOCK_START.matcher(word).lookingAt()
-                    || (leaf != Leaf.PARAGRAPH && HTML_TAG_LINE.matcher(rest).matches())) {
+                    || (!continuesParagraph && HTML_TAG_LINE.matcher(rest).matches())) {
                 // Up to its end, the lines of an HTML block are HTML, also where they are indented. In a block quote,
                 // a wrap would move the words after the break out of the quote.
                 htmlEnd = htmlBlockEnd(word);
@@ -335,10 +343,15 @@ final class MarkdownLineBreaks {
                 leaf = endsOnItsLine ? Leaf.NONE : Leaf.HTML;
                 return htmlQuoted || (endsOnItsLine && goesOnAfter(rest, htmlEnd, 2));
             }
-            leaf = SINGLE_LINE_BLOCK.matcher(rest).lookingAt()
-                            || RULE.matcher(rest).matches()
-                    ? Leaf.NONE
-                    : Leaf.PARAGRAPH;
+            if (SINGLE_LINE_BLOCK.matcher(rest).lookingAt()
+                    || RULE.matcher(rest).matches()) {
+                leaf = Leaf.NONE;
+            } else {
+                if (!continuesParagraph) {
+                    paragraphQuotes = quoteDepth;
+                }
+                leaf = Leaf.PARAGRAPH;
+            }
             return false;
         }
 
@@ -412,6 +425,16 @@ final class MarkdownLineBreaks {
             }
             var text = line.startsWith(" ", quote + 1) ? quote + 2 : quote + 1;
             return Math.max(0, index - text);
+        }
+
+        private static int count(String text, char c) {
+            var count = 0;
+            for (var i = 0; i < text.length(); i++) {
+                if (text.charAt(i) == c) {
+                    count++;
+                }
+            }
+            return count;
         }
 
         private static int indentation(String line) {
