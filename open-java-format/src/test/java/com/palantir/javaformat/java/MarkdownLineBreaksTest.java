@@ -16,10 +16,366 @@ package com.palantir.javaformat.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Tests the Markdown rules of {@link MarkdownLineBreaks} that the tests of the wrapper do not reach. */
 final class MarkdownLineBreaksTest {
+
+    /** The numbers of the lines of {@code run}, a {@code ///} comment, that javadoc keeps as written, from 1. */
+    private static List<Integer> verbatimLines(String run) {
+        var verbatim = MarkdownLineBreaks.verbatimLines(run.lines().toList());
+        var numbers = new ArrayList<Integer>();
+        for (var i = 0; i < verbatim.length; i++) {
+            if (verbatim[i]) {
+                numbers.add(i + 1);
+            }
+        }
+        return numbers;
+    }
+
+    @Test
+    void aFencedCodeBlockIsVerbatimFromFenceToFence() {
+        assertThat(verbatimLines("""
+            /// Text.
+            /// ```java
+            /// code
+            ///
+            /// code
+            /// ```
+            /// Text.
+            """)).containsExactly(2, 3, 4, 5, 6);
+        assertThat(verbatimLines("""
+            /// ~~~
+            /// code
+            /// ~~~
+            /// Text.
+            """)).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void aFenceIsClosedOnlyByAFenceOfItsCharacterThatIsAtLeastAsLong() {
+        assertThat(verbatimLines("""
+            /// ````
+            /// ```
+            /// ~~~~
+            /// ```` not a fence: words after it
+            /// `````
+            /// Text.
+            """)).containsExactly(1, 2, 3, 4, 5);
+    }
+
+    @Test
+    void anUnclosedFenceRunsToTheEndOfTheComment() {
+        assertThat(verbatimLines("""
+            /// Text.
+            /// ```
+            /// code
+            /// code
+            """)).containsExactly(2, 3, 4);
+    }
+
+    @Test
+    void aBacktickFenceCannotHaveABacktickInItsInfoString() {
+        assertThat(verbatimLines("""
+            /// ```a ` b```
+            /// Text.
+            """)).isEmpty();
+    }
+
+    @Test
+    void aFenceInAListItemOrABlockQuoteIsAFence() {
+        assertThat(verbatimLines("""
+            /// - Item:
+            ///   ```
+            ///   code
+            ///   ```
+            ///   - Nested item:
+            ///     ```
+            ///     code
+            ///     ```
+            /// - ```
+            ///   code
+            ///   ```
+            /// Text.
+            """)).containsExactly(2, 3, 4, 6, 7, 8, 9, 10, 11);
+    }
+
+    @Test
+    void aFenceInABlockQuoteIsClosedByAFenceInTheBlockQuote() {
+        assertThat(verbatimLines("""
+            /// > ```
+            /// ```
+            /// > code
+            /// > ```
+            /// > Text.
+            """)).containsExactly(1, 2, 3, 4);
+        assertThat(verbatimLines("""
+            /// ```
+            /// > ```
+            /// code
+            /// ```
+            /// Text.
+            """)).containsExactly(1, 2, 3, 4);
+    }
+
+    @Test
+    void anIndentedLineAfterABlankLineIsCode() {
+        // A blank line has nothing to wrap, so it does not count, but it does not end the code block either.
+        assertThat(verbatimLines("""
+            /// Text.
+            ///
+            ///     code
+            ///
+            ///     code
+            ///   Text.
+            """)).containsExactly(3, 5);
+    }
+
+    @Test
+    void anIndentedLineAfterALineOfTextContinuesIt() {
+        // An indented code block cannot interrupt a paragraph, also not in a list item or a block quote.
+        assertThat(verbatimLines("""
+            /// Text.
+            ///     More text.
+            /// - Item.
+            ///       More text.
+            /// > Quote.
+            /// >     More text.
+            """)).isEmpty();
+    }
+
+    @Test
+    void anIndentedLineAfterALineThatEndsItsBlockIsCode() {
+        assertThat(verbatimLines("""
+            /// # Heading
+            ///     code
+            """)).containsExactly(2);
+        assertThat(verbatimLines("""
+            /// ---
+            ///     code
+            """)).containsExactly(2);
+        assertThat(verbatimLines("""
+            /// | a | b |
+            ///     code
+            """)).containsExactly(2);
+        assertThat(verbatimLines("""
+            /// ```
+            /// ```
+            ///     code
+            """)).containsExactly(1, 2, 3);
+        assertThat(verbatimLines("""
+            /// <div>
+            ///     code
+            """)).containsExactly(2);
+    }
+
+    @Test
+    void anIndentedFirstLineIsCode() {
+        assertThat(verbatimLines("""
+            ///     code
+            /// Text.
+            """)).containsExactly(1);
+    }
+
+    @Test
+    void theIndentationAllLinesShareDoesNotCount() {
+        // Javadoc removes it first, as javac does when it reads the comment.
+        assertThat(verbatimLines("""
+            ///     Text.
+            ///     Text.
+            ///
+            ///     Text.
+            """)).isEmpty();
+        assertThat(verbatimLines("""
+            ///      Text.
+            ///
+            ///          code
+            """)).containsExactly(3);
+        assertThat(verbatimLines("""
+            ///\tText.
+            ///
+            ///\t\t\tcode
+            """)).containsExactly(3);
+    }
+
+    @Test
+    void aTabIndentsToTheNextMultipleOfFourColumns() {
+        assertThat(verbatimLines("""
+            /// Text.
+            ///
+            ///  \tcode
+            """)).containsExactly(3);
+        assertThat(verbatimLines("""
+            ///\tText.
+            ///
+            ///\t \tcode
+            """)).containsExactly(3);
+    }
+
+    @Test
+    void aLineWithMoreSlashesBelongsToTheComment() {
+        // javac reads `////` as `///` followed by a slash, which lowers the shared indentation to nothing.
+        assertThat(verbatimLines("""
+            /// Text.
+            ////
+            ///
+            ///    code
+            """)).containsExactly(4);
+    }
+
+    @Test
+    void anIndentedLineInABlockQuoteIsCodeAfterABlankLineOfTheQuote() {
+        assertThat(verbatimLines("""
+            /// > Quote.
+            /// >
+            /// >     code
+            /// > Quote.
+            """)).containsExactly(3);
+    }
+
+    @Test
+    void aListItemWhoseTextStartsFiveBlanksAfterItsMarkerStartsWithCode() {
+        assertThat(verbatimLines("""
+            /// -     code
+            /// 1.     code
+            /// - text
+            """)).containsExactly(1, 2);
+    }
+
+    @Test
+    void aPreBlockIsVerbatimUpToTheLineOfItsEndTag() {
+        assertThat(verbatimLines("""
+            /// Text.
+            /// <pre>
+            /// code
+            /// code</pre> text
+            /// Text.
+            """)).containsExactly(2, 3, 4);
+        assertThat(verbatimLines("""
+            /// <PRE class="x">
+            /// code
+            /// </PRE>
+            /// <textarea>
+            /// text
+            /// </script>
+            /// Text.
+            """)).containsExactly(1, 2, 3, 4, 5, 6);
+    }
+
+    @Test
+    void aPreBlockThatEndsOnItsFirstLineLeavesTheNextLineAlone() {
+        assertThat(verbatimLines("""
+            /// <pre>code</pre>
+            /// Text.
+            """)).containsExactly(1);
+    }
+
+    @Test
+    void aTagThatOnlyLooksLikePreStartsNoBlock() {
+        assertThat(verbatimLines("""
+            /// <prefix>
+            /// Text.
+            /// Text <pre>
+            /// Text.
+            """)).isEmpty();
+    }
+
+    @Test
+    void theBodyOfASnippetIsVerbatimUpToTheBraceThatClosesTheTag() {
+        assertThat(verbatimLines("""
+            /// Example: {@snippet lang=java :
+            /// if (a) {
+            ///     b();
+            /// }
+            /// } and text.
+            /// Text.
+            """)).containsExactly(2, 3, 4, 5);
+    }
+
+    @Test
+    void aSnippetWithoutABodyLeavesTheNextLineAlone() {
+        assertThat(verbatimLines("""
+            /// {@snippet file="Example.java" region=a} and {@snippet class=Example}
+            /// Text.
+            """)).isEmpty();
+    }
+
+    @Test
+    void aSnippetHeaderOnTwoLinesKeepsTheSecondAsWritten() {
+        assertThat(verbatimLines("""
+            /// {@snippet lang=java
+            /// :
+            /// code
+            /// }
+            /// Text.
+            """)).containsExactly(2, 3, 4);
+    }
+
+    @Test
+    void aSnippetInCodeOrEscapedIsNoTag() {
+        assertThat(verbatimLines("""
+            /// Write `{@snippet :` and ``{@snippet`` in code spans, or \\{@snippet escaped.
+            /// Text.
+            /// ```
+            /// {@snippet :
+            /// ```
+            /// Text.
+            """)).containsExactly(3, 4, 5);
+        assertThat(verbatimLines("""
+            /// An unclosed ` backtick, then {@snippet :
+            /// code
+            /// }
+            """)).containsExactly(2, 3);
+    }
+
+    @Test
+    void theTagNameOfASnippetEndsAtWhitespaceOrABrace() {
+        assertThat(verbatimLines("""
+            /// {@snippets :
+            /// Text.
+            """)).isEmpty();
+        assertThat(verbatimLines("""
+            /// {@snippet
+            /// code}
+            /// Text.
+            """)).containsExactly(2);
+    }
+
+    @Test
+    void aSnippetBodyHidesTheBlocksInIt() {
+        // Javadoc takes the body out of the Markdown: a fence in it opens no code block.
+        assertThat(verbatimLines("""
+            /// {@snippet :
+            /// ```
+            /// }
+            /// Text.
+            ///     More text.
+            """)).containsExactly(2, 3);
+    }
+
+    @Test
+    void aSnippetEndsTheParagraph() {
+        // Javadoc shows a snippet as a block of its own, with or without a body, so an indented line after it is code.
+        assertThat(verbatimLines("""
+            /// Text {@snippet :
+            /// x
+            /// } and text
+            ///     code
+            """)).containsExactly(2, 3, 4);
+        assertThat(verbatimLines("""
+            /// Text {@snippet file="Example.java"} and text
+            ///     code
+            """)).containsExactly(2);
+        assertThat(verbatimLines("""
+            /// Text {@snippet :
+            /// x
+            /// }
+            /// Text.
+            ///     More text.
+            """)).containsExactly(2, 3);
+    }
 
     @Test
     void aContinuationKeepsTheIndentationOfItsLine() {

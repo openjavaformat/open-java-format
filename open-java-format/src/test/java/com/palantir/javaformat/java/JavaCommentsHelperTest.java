@@ -33,6 +33,11 @@ final class JavaCommentsHelperTest {
 
     private static final int COLUMN = 4;
 
+    /** A line of code longer than the limit. */
+    private static final String CODE =
+            "var client = Client.builder().endpoint(URI.create(\"https://example.com/api/v2\"))"
+                    + ".timeout(Duration.ofSeconds(30)).build();";
+
     /** Rewrites a comment tok that sits at column {@link #COLUMN}, as javac 23 or later would report it. */
     private static String rewrite(String commentText, Style style) throws FormatterException {
         JavaFormatterOptions options =
@@ -322,6 +327,30 @@ final class JavaCommentsHelperTest {
 
         assertThat(String.join("\n" + indentation, tokPerLine)).isEqualTo(oneTok);
         return oneTok.lines().map(String::strip).toList();
+    }
+
+    @Test
+    void aCodeLineOfARunIsNotWrapped() throws Exception {
+        // Javadoc shows code as it is written, so a wrap would change the example, and the continuation of an indented
+        // code line would not even be code.
+        var text = lineReachingTheLimitAt("///", "next");
+        var wrapped = rewrittenLines(text);
+
+        assertThat(rewrittenRun("/// ```java", "/// " + CODE, "/// ```", text))
+                .containsExactly("/// ```java", "/// " + CODE, "/// ```", wrapped.get(0), wrapped.get(1));
+        assertThat(rewrittenRun("/// Builds the client:", "///", "///     " + CODE, "///", text))
+                .containsExactly(
+                        "/// Builds the client:", "///", "///     " + CODE, "///", wrapped.get(0), wrapped.get(1));
+        assertThat(rewrittenRun("/// {@snippet :", "/// " + CODE, "/// }", "/// <pre>", "/// " + CODE, "/// </pre>"))
+                .containsExactly("/// {@snippet :", "/// " + CODE, "/// }", "/// <pre>", "/// " + CODE, "/// </pre>");
+    }
+
+    @Test
+    void aLineWithMoreSlashesInACodeBlockIsNotWrappedEither() throws Exception {
+        // javac makes it a line of the `///` comment, which javadoc reads with a slash in front.
+        var code = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        assertThat(rewrittenRun("/// ```", code, "/// ```")).containsExactly("/// ```", code, "/// ```");
     }
 
     @Test
