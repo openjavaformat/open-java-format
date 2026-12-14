@@ -16,14 +16,18 @@
 
 package com.palantir.javaformat.doc;
 
+import com.google.common.collect.Iterables;
 import com.palantir.javaformat.PartialInlineability;
 import com.palantir.javaformat.doc.StartsWithBreakVisitor.Result;
 import java.util.List;
 import java.util.OptionalInt;
+import org.jspecify.annotations.Nullable;
 
 /** Count the width of code we definitely want to try fitting on a single line. */
 class CountWidthUntilBreakVisitor implements DocVisitor<Float> {
     private final int availableWidth;
+    private final int maxWidth;
+    private final @Nullable State stateOnOwnLine;
 
     /**
      * @param availableWidth the max width we will accept a suffix can take before ignoring it / trying to split it
@@ -31,6 +35,23 @@ class CountWidthUntilBreakVisitor implements DocVisitor<Float> {
      */
     public CountWidthUntilBreakVisitor(int availableWidth) {
         this.availableWidth = availableWidth;
+        this.maxWidth = 0;
+        this.stateOnOwnLine = null;
+    }
+
+    /**
+     * Also counts the arguments of a prefix that ends in a method call, when they would fit on the line where the
+     * level goes if it is not inlined.
+     *
+     * @param availableWidth the max width we will accept a suffix can take before ignoring it / trying to split it
+     *     anyway.
+     * @param maxWidth the column limit.
+     * @param stateOnOwnLine the state where the level starts if it is not inlined.
+     */
+    public CountWidthUntilBreakVisitor(int availableWidth, int maxWidth, State stateOnOwnLine) {
+        this.availableWidth = availableWidth;
+        this.maxWidth = maxWidth;
+        this.stateOnOwnLine = stateOnOwnLine;
     }
 
     @Override
@@ -55,12 +76,27 @@ class CountWidthUntilBreakVisitor implements DocVisitor<Float> {
 
     @Override
     public Float visitLevel(Level level) {
-        if (level.partialInlineability() == PartialInlineability.IF_FIRST_LEVEL_FITS
-                // If this prefix wouldn't fit on a new line (within the availableWidth), then don't
-                // consider it at all, because there's no point, it would always be broken.
-                && level.getDocs().get(0).getWidth() <= availableWidth) {
-            // We will incorporate only the length of this prefix, which is the first level.
-            return level.getDocs().get(0).getWidth();
+        if (level.partialInlineability() == PartialInlineability.IF_FIRST_LEVEL_FITS) {
+            List<Doc> docs = level.getDocs();
+            float prefixWidth = docs.get(0).getWidth();
+            // When more of this level follows, the prefix runs up to its next break. The first level of a method chain
+            // whose prefix ends in a call, such as `Foo.builder(arg)` in `Foo.builder(arg).bar()`, stops at the method
+            // name, and inlining it without the arguments that come after it breaks inside them (issue #334). Arguments
+            // that end the level, as in `Foo.of(arg)`, are the part that is meant to break, so they don't count.
+            int nextBreak = Iterables.indexOf(docs, doc -> doc instanceof Break);
+            // Arguments that would not fit on the level's own line either, its column limit included, break wherever
+            // the prefix goes, and then only the first level must fit.
+            if (stateOnOwnLine != null && nextBreak > 0) {
+                List<Doc> prefixWithArguments = docs.subList(0, nextBreak);
+                if (level.fitsOnOneLine(maxWidth, stateOnOwnLine, prefixWithArguments)) {
+                    return Level.getWidth(prefixWithArguments);
+                }
+            }
+            // If this prefix wouldn't fit on a new line (within the availableWidth), then don't
+            // consider it at all, because there's no point, it would always be broken.
+            if (prefixWidth <= availableWidth) {
+                return prefixWidth;
+            }
         }
         // Otherwise, try to drill down into the first level that's not empty.
         OptionalInt found = getFirstNonEmptyLevel(level.getDocs());

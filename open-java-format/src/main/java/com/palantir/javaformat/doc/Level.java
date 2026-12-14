@@ -169,6 +169,11 @@ public final class Level extends Doc {
         return hasCommentByFirstWord;
     }
 
+    /** Whether {@code docs} of this level fit on the line from {@code state}, see {@link #tryToFitOnOneLine}. */
+    boolean fitsOnOneLine(int maxWidth, State state, Iterable<Doc> docs) {
+        return tryToFitOnOneLine(maxWidth, state, docs).isPresent();
+    }
+
     /**
      * Try to fit these docs belonging to the current level onto one line, returning empty if we couldn't. This takes
      * into account the level's {@link #getColumnLimitBeforeLastBreak()}.
@@ -392,7 +397,17 @@ public final class Level extends Doc {
         // Potentially add the width of prefixes we want to consider as part of the width that
         // must fit on the same line, so that we don't accidentally break prefixes when we could
         // have avoided doing so.
-        leadingWidth += new CountWidthUntilBreakVisitor(maxWidth - state.indent()).visit(lastLevel);
+        // If the prefix isn't inlined, this level breaks normally (see breakNormally), and the lastLevel starts on a
+        // new line after the leading docs that follow their last break, such as the `=` of an assignment.
+        int ownLineStart = leadingDocs.size();
+        while (ownLineStart > 0 && !(leadingDocs.get(ownLineStart - 1) instanceof Break)) {
+            ownLineStart--;
+        }
+        List<Doc> leadingDocsOnOwnLine = leadingDocs.subList(ownLineStart, leadingDocs.size());
+        State indented = state.withIndentIncrementedBy(getPlusIndent());
+        State lastLevelOnOwnLine = indented.withColumn(indented.indent() + (int) getWidth(leadingDocsOnOwnLine));
+        leadingWidth += new CountWidthUntilBreakVisitor(maxWidth - state.indent(), maxWidth, lastLevelOnOwnLine)
+                .visit(lastLevel);
 
         boolean fits = !Float.isInfinite(leadingWidth) && state.column() + leadingWidth <= maxWidth;
 

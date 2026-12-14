@@ -1,0 +1,42 @@
+# The prefix of a method chain, a static factory call, must fit on the line with its arguments. If it does not, the
+# chain moves to the next line instead of breaking inside the arguments of the factory call.
+----------
+public class ExampleConfigYaml extends ExampleConfig {
+
+    @Comment("This is a section object list")
+    private SectionObjectList<SectionObject> sectionObjectList = SectionObjectList.newBuilderForType(SectionObject.class)
+            .defaultValue("asdfp", new SectionObject(1, "lorem"))
+            .defaultValue("pepepepepe", new SectionObject(2, "ipsum"))
+            .build();
+
+    private SectionObjectList<SectionObject> list = SectionObjectList.newBuilderForType(SectionObject.class)
+            .defaultValue("asdfp", new SectionObject(1, "lorem"))
+            .build();
+
+    void method() {
+        SectionObjectList<SectionObject> localSectionObjectList = SectionObjectList.newBuilderForType(SectionObject.class)
+                .defaultValue("asdfp", new SectionObject(1, "lorem"))
+                .build();
+    }
+}
+----------
+public class ExampleConfigYaml extends ExampleConfig {
+
+    @Comment("This is a section object list")
+    private SectionObjectList<SectionObject> sectionObjectList =
+            SectionObjectList.newBuilderForType(SectionObject.class)
+                    .defaultValue("asdfp", new SectionObject(1, "lorem"))
+                    .defaultValue("pepepepepe", new SectionObject(2, "ipsum"))
+                    .build();
+
+    private SectionObjectList<SectionObject> list = SectionObjectList.newBuilderForType(SectionObject.class)
+            .defaultValue("asdfp", new SectionObject(1, "lorem"))
+            .build();
+
+    void method() {
+        SectionObjectList<SectionObject> localSectionObjectList =
+                SectionObjectList.newBuilderForType(SectionObject.class)
+                        .defaultValue("asdfp", new SectionObject(1, "lorem"))
+                        .build();
+    }
+}

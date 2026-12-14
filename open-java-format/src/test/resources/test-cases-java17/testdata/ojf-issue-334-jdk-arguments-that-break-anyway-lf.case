@@ -1,0 +1,100 @@
+# Issue #334 on the JDK's own sources (java.base, jdk.compiler): arguments that would break below the = as well, by
+# the column limit of a chain inside them, after a cast, or in a nested call, keep the chain on the line.
+----------
+class Configuration {
+    Configuration load(String finalClass) {
+        return AccessController.doPrivileged(new PrivilegedExceptionAction<>() {
+            public Configuration run() throws ClassNotFoundException, InstantiationException, IllegalAccessException {
+                if (finalClass != null) {
+                    if (trusted) {
+                        Class<? extends Configuration> implClass = Class.forName(
+                                        finalClass,
+                                        false,
+                                        Thread.currentThread().getContextClassLoader())
+                                .asSubclass(Configuration.class);
+                        return implClass.newInstance();
+                    }
+                }
+                return null;
+            }
+        });
+    }
+
+    MagicAccessorImpl define() {
+        return AccessController.doPrivileged(new PrivilegedAction<>() {
+            public MagicAccessorImpl run() {
+                try {
+                    return (MagicAccessorImpl) ClassDefiner.defineClass(
+                                    generatedName, bytes, 0, bytes.length, declaringClass.getClassLoader())
+                            .newInstance();
+                } catch (InstantiationException | IllegalAccessException e) {
+                    throw new InternalError(e);
+                }
+            }
+        });
+    }
+
+    void lower() {
+        if (a) {
+            if (b) {
+                for (String caseLabel : stringsWithHashCode) {
+                    elsepart = make.If(
+                            stringEqualsCall,
+                            make.Exec(make.Assign(
+                                            make.Ident(dollar_tmp), make.Literal(caseLabelToPosition.get(caseLabel)))
+                                    .setType(dollar_tmp.type)),
+                            elsepart);
+                }
+            }
+        }
+    }
+}
+----------
+class Configuration {
+    Configuration load(String finalClass) {
+        return AccessController.doPrivileged(new PrivilegedExceptionAction<>() {
+            public Configuration run() throws ClassNotFoundException, InstantiationException, IllegalAccessException {
+                if (finalClass != null) {
+                    if (trusted) {
+                        Class<? extends Configuration> implClass = Class.forName(
+                                        finalClass,
+                                        false,
+                                        Thread.currentThread().getContextClassLoader())
+                                .asSubclass(Configuration.class);
+                        return implClass.newInstance();
+                    }
+                }
+                return null;
+            }
+        });
+    }
+
+    MagicAccessorImpl define() {
+        return AccessController.doPrivileged(new PrivilegedAction<>() {
+            public MagicAccessorImpl run() {
+                try {
+                    return (MagicAccessorImpl) ClassDefiner.defineClass(
+                                    generatedName, bytes, 0, bytes.length, declaringClass.getClassLoader())
+                            .newInstance();
+                } catch (InstantiationException | IllegalAccessException e) {
+                    throw new InternalError(e);
+                }
+            }
+        });
+    }
+
+    void lower() {
+        if (a) {
+            if (b) {
+                for (String caseLabel : stringsWithHashCode) {
+                    elsepart = make.If(
+                            stringEqualsCall,
+                            make.Exec(make.Assign(
+                                            make.Ident(dollar_tmp), make.Literal(caseLabelToPosition.get(caseLabel)))
+                                    .setType(dollar_tmp.type)),
+                            elsepart);
+                }
+            }
+        }
+    }
+}
