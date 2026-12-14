@@ -1,0 +1,19 @@
+# A // comment right after the last import trails it and moves with it when the imports are sorted, while the Markdown
+# doc comment (///) below it stays with the class.
+----------
+import java.util.Map;
+import java.util.ArrayList;
+// the rows
+/// A list of maps.
+class Test {
+  ArrayList<Map<String, String>> maps;
+}
+----------
+import java.util.ArrayList;
+// the rows
+import java.util.Map;
+
+/// A list of maps.
+class Test {
+    ArrayList<Map<String, String>> maps;
+}

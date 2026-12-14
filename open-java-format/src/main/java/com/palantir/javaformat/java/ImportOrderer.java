@@ -369,6 +369,9 @@ public final class ImportOrderer {
      * <ignorable> -> (<whitespace> | <end-of-line> | <comment>)+
      * }</pre>
      *
+     * A {@code <line-comment>} after the {@code ;} is a {@code //} comment that is not a Markdown doc comment
+     * ({@code ///}).
+     *
      * The comments before an import are the ones between it and the previous import, so the first import has none: the
      * text before it is left where it is.
      *
@@ -429,8 +432,9 @@ public final class ImportOrderer {
                 i++;
             }
             // Gather (if any) all single line comments and accompanied line terminators following this
-            // import
-            while (isSlashSlashCommentToken(i)) {
+            // import. A Markdown doc comment documents the declaration below it, so it stops them, and it and what
+            // follows stay with that declaration.
+            while (isSlashSlashCommentToken(i) && !isMarkdownDocCommentToken(i)) {
                 trailing.append(tokenAt(i));
                 i++;
                 if (isNewlineToken(i)) {
@@ -616,6 +620,15 @@ public final class ImportOrderer {
 
     private boolean isSlashSlashCommentToken(int i) {
         return toks.get(i).isSlashSlashComment();
+    }
+
+    /**
+     * True if the tok is a Markdown doc comment, {@code ///}. From JDK 23 on javac reads a run of them as one, the doc
+     * comment of the declaration below; before, each line is a {@code //} comment of its own, and it is taken the same
+     * way, so the imports come out the same on every JDK.
+     */
+    private boolean isMarkdownDocCommentToken(int i) {
+        return tokenAt(i).startsWith("///");
     }
 
     /** True if the tok is a {@code /* *}{@code /} comment that is not javadoc. */
