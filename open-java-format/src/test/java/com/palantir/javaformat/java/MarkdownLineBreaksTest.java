@@ -16,7 +16,6 @@ package com.palantir.javaformat.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -25,14 +24,9 @@ final class MarkdownLineBreaksTest {
 
     /** The numbers of the lines of {@code run}, a {@code ///} comment, that javadoc keeps as written, from 1. */
     private static List<Integer> verbatimLines(String run) {
-        var verbatim = MarkdownLineBreaks.verbatimLines(run.lines().toList());
-        var numbers = new ArrayList<Integer>();
-        for (var i = 0; i < verbatim.length; i++) {
-            if (verbatim[i]) {
-                numbers.add(i + 1);
-            }
-        }
-        return numbers;
+        return MarkdownLineBreaks.verbatimLines(run.lines().toList()).stream()
+                .mapToObj(i -> i + 1)
+                .toList();
     }
 
     @Test
@@ -252,8 +246,7 @@ final class MarkdownLineBreaksTest {
     @Test
     void aLineWithMoreSlashesBelongsToTheComment() {
         // javac reads `////` as `///` followed by a slash, which lowers the shared indentation to nothing. The line
-        // itself
-        // is kept as written: a wrap would continue it with four slashes, which javadoc shows as a slash in the text.
+        // itself is kept as written: a wrap would continue it with four slashes, which javadoc shows as a slash.
         assertThat(verbatimLines("""
             /// Text.
             ////

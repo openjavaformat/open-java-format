@@ -49,7 +49,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
         this.options = options;
         this.firstTokenIndex = javaInput.getTokens().get(0).getTok().getIndex();
         this.javadocFormatter = options.formatJavadoc() ? new JavadocFormatter(options.maxLineLength()) : null;
-        this.verbatimLineStarts = verbatimLineStarts(javaInput);
+        this.verbatimLineStarts = findVerbatimLineStarts(javaInput);
     }
 
     @Override
@@ -304,7 +304,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
      * code block, for one, see {@link MarkdownLineBreaks#verbatimLines}. Whether a line is code depends on the lines
      * before it. From JDK 23 on, javac hands over a run of {@code ///} lines as one comment tok, and before that as one
      * tok per line, so the runs are put together from all comment toks of the input at once, by
-     * {@link #verbatimLineStarts}, and a line is looked up by where it starts, which is the same either way.
+     * {@link #findVerbatimLineStarts}, and a line is looked up by where it starts, which is the same either way.
      */
     private BitSet verbatimLines(Tok tok) {
         var verbatim = new BitSet();
@@ -320,7 +320,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
         return verbatim;
     }
 
-    /** What separates two lines of one {@code ///} comment for javac: a line break and the blanks before the slashes. */
+    /** Between two lines of one {@code ///} comment, javac allows a line break and blanks before the slashes. */
     private static final Pattern MARKDOWN_LINE_BREAK = Pattern.compile("(?:\\r\\n|\\r|\\n)[ \\t\\f]*");
 
     /**
@@ -328,7 +328,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
      * comment to javac 23 and later: the lines that follow one another, with only blanks before their slashes, as in
      * {@code JavaTokenizer}. A line with more slashes belongs to the run too.
      */
-    private static Set<Integer> verbatimLineStarts(JavaInput input) {
+    private static Set<Integer> findVerbatimLineStarts(JavaInput input) {
         var text = input.getText();
         var starts = new HashSet<Integer>();
         var run = new ArrayList<CommentLine>();
@@ -339,7 +339,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
                         continue;
                     }
                     for (var line : commentLines(tok)) {
-                        if (!run.isEmpty() && !continuesRun(text, run, line)) {
+                        // A line that is not a `///` line is not added, and the next one no longer follows the run.
+                        if (!run.isEmpty() && !followsRun(text, run, line)) {
                             addVerbatimLineStarts(run, starts);
                             run.clear();
                         }
@@ -354,12 +355,11 @@ public final class JavaCommentsHelper implements CommentsHelper {
         return starts;
     }
 
-    /** Whether {@code line} continues {@code run}: a {@code ///} line on the next line of the input. */
-    private static boolean continuesRun(String text, List<CommentLine> run, CommentLine line) {
+    /** Whether {@code line} starts on the line after the last line of {@code run}, with only blanks before it. */
+    private static boolean followsRun(String text, List<CommentLine> run, CommentLine line) {
         var gapStart = run.get(run.size() - 1).end();
         var gapEnd = line.start();
-        return line.text().startsWith(MarkdownLineBreaks.PREFIX)
-                && MARKDOWN_LINE_BREAK.matcher(text).region(gapStart, gapEnd).matches();
+        return MARKDOWN_LINE_BREAK.matcher(text).region(gapStart, gapEnd).matches();
     }
 
     private static void addVerbatimLineStarts(List<CommentLine> run, Set<Integer> starts) {
@@ -369,10 +369,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
             lines.add(addMissingSpace(CharMatcher.whitespace().trimTrailingFrom(line.text())));
         }
         var verbatim = MarkdownLineBreaks.verbatimLines(lines);
-        for (var i = 0; i < verbatim.length; i++) {
-            if (verbatim[i]) {
-                starts.add(run.get(i).start());
-            }
+        for (var i = verbatim.nextSetBit(0); i >= 0; i = verbatim.nextSetBit(i + 1)) {
+            starts.add(run.get(i).start());
         }
     }
 
@@ -387,7 +385,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
         var lineStart = tok.getPosition();
         for (var it = Newlines.lineIterator(tok.getOriginalText()); it.hasNext(); ) {
             var line = it.next();
-            var withoutBreak = CharMatcher.anyOf("\r\n").trimTrailingFrom(line);
+            var lineBreak = Newlines.getLineEnding(line);
+            var withoutBreak = lineBreak == null ? line : line.substring(0, line.length() - lineBreak.length());
             var indentation = Math.max(0, CharMatcher.whitespace().negate().indexIn(withoutBreak));
             lines.add(new CommentLine(
                     lineStart + indentation, lineStart + withoutBreak.length(), withoutBreak.substring(indentation)));

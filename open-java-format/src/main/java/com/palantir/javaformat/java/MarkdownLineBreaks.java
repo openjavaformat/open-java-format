@@ -19,6 +19,7 @@ import static java.util.regex.Pattern.COMMENTS;
 
 import com.google.common.base.CharMatcher;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -118,7 +119,7 @@ final class MarkdownLineBreaks {
 
     private static final String SNIPPET_TAG = "{@snippet";
 
-    /** The delimiter row of a table, the line after its header row: cells of hyphens, with a colon for the alignment. */
+    /** The delimiter row under the header row of a table: cells of hyphens, with colons for the alignment. */
     private static final Pattern TABLE_DELIMITER_ROW =
             Pattern.compile("\\|?\\s*:?-+:?\\s*(?:\\|\\s*:?-+:?\\s*)*\\|?\\s*");
 
@@ -137,26 +138,30 @@ final class MarkdownLineBreaks {
     /**
      * Which lines of {@code run}, the lines of one {@code ///} comment from their slashes on, javadoc keeps as written:
      * the lines of a fenced or an indented code block, those of the body of a {@code {@snippet :}} tag, and those of an
-     * HTML block that starts with {@code <pre>}, {@code <textarea>}, {@code <script>} or {@code <style>}, up to the line
-     * of its end tag. A wrap there would change the example the docs show, and in an indented code block the
+     * HTML block that starts with {@code <pre>}, {@code <textarea>}, {@code <script>} or {@code <style>}, up to the
+     * line of its end tag. A wrap there would change the example the docs show, and in an indented code block the
      * continuation would not even be code. In a block quote, the lines of any HTML block are kept as well: the
      * continuation does not repeat the {@code >}, and an HTML block has no lazy continuation lines, so the words after
      * the break would leave the quote.
      *
      * <p>A line is code by the lines before it: an indented line after a blank line is code, after a line of text it is
-     * text, after a snippet, which javadoc shows as a block of its own, code again, and in an HTML block, HTML. And the indentation that counts is what is left after javadoc removes the indentation that all lines of the
-     * comment share. So it takes the whole run, which javac reads as one comment from JDK 23 on (JEP 467).
+     * text, after a snippet, which javadoc shows as a block of its own, code again, and in an HTML block, HTML. And the
+     * indentation that counts is what is left after javadoc removes the indentation that all lines of the comment
+     * share. So it takes the whole run, which javac reads as one comment from JDK 23 on (JEP 467).
      *
      * <p>This is not a CommonMark parser. Where it cannot tell, it takes a line for code, which then stays as long as
      * it is. It does not follow the indentation of list items, for one: a line indented by four blanks after a blank
      * line is taken for code also where it continues a list item.
      */
-    static boolean[] verbatimLines(List<String> run) {
+    static BitSet verbatimLines(List<String> run) {
         // javac counts the blanks, tabs and form feeds after the slashes of each line that has text.
         var shared = Integer.MAX_VALUE;
         for (var line : run) {
-            var text = CharMatcher.anyOf(" \t\f").negate().indexIn(line, PREFIX.length());
-            if (text >= 0) {
+            var text = PREFIX.length();
+            while (text < line.length() && " \t\f".indexOf(line.charAt(text)) >= 0) {
+                text++;
+            }
+            if (text < line.length()) {
                 shared = Math.min(shared, text - PREFIX.length());
             }
         }
@@ -173,10 +178,12 @@ final class MarkdownLineBreaks {
             markdown |= !line.startsWith("/", PREFIX.length());
         }
         var blocks = new BlockScanner();
-        var verbatim = new boolean[run.size()];
+        var verbatim = new BitSet();
         for (var i = 0; i < run.size(); i++) {
-            verbatim[i] = blocks.isVerbatim(contents.get(i), i + 1 < run.size() ? contents.get(i + 1) : "")
-                    || (markdown && run.get(i).startsWith("/", PREFIX.length()));
+            if (blocks.isVerbatim(contents.get(i), i + 1 < run.size() ? contents.get(i + 1) : "")
+                    || (markdown && run.get(i).startsWith("/", PREFIX.length()))) {
+                verbatim.set(i);
+            }
         }
         return verbatim;
     }
@@ -192,7 +199,7 @@ final class MarkdownLineBreaks {
         return line.substring(0, indentation) + CharMatcher.breakingWhitespace().trimLeadingFrom(line.substring(index));
     }
 
-    /** Replaces the tabs of {@code text} with blanks up to the next multiple of four columns, as CommonMark reads them. */
+    /** Replaces the tabs of {@code text} with blanks up to the next multiple of four columns, as CommonMark does. */
     private static String expandTabs(String text) {
         if (text.indexOf('\t') < 0) {
             return text;
@@ -321,8 +328,7 @@ final class MarkdownLineBreaks {
             if (leaf == Leaf.HTML) {
                 if ((htmlQuoted && quotes.end() == 0) || (!quoted.isBlank() && indentation(quoted) < htmlIndent)) {
                     // A line without the quote marker ends the quote, and a line indented less than the text of the
-                    // list
-                    // item ends the item: an HTML block has no lazy continuation lines, so it ends with them.
+                    // list item ends the item: an HTML block has no lazy continuation lines, so it ends with them.
                     leaf = Leaf.NONE;
                 } else {
                     var content = htmlQuoted ? quoted : line;
@@ -335,9 +341,8 @@ final class MarkdownLineBreaks {
                 }
             }
             if (quoted.isBlank()) {
-                if (leaf != Leaf.INDENTED_CODE) {
-                    leaf = Leaf.NONE;
-                }
+                // A blank line ends any block but code, and after it, an indented line is code all the same.
+                leaf = Leaf.NONE;
                 return false;
             }
             // An indented code block cannot interrupt a paragraph, so an indented line after text continues it.
@@ -351,7 +356,7 @@ final class MarkdownLineBreaks {
             var fenceMatcher = CODE_FENCE.matcher(rest);
             if (fenceMatcher.matches()) {
                 fence = fenceMatcher.group(1) != null ? fenceMatcher.group(1) : fenceMatcher.group(2);
-                fenceQuotes = CharMatcher.is('>').countIn(containers.group());
+                fenceQuotes = count(containers.group(), '>');
                 fenceIndent = indentInQuote(line, containers.end());
                 leaf = Leaf.FENCED_CODE;
                 return true;
@@ -406,7 +411,7 @@ final class MarkdownLineBreaks {
             return index >= 0 && !text.substring(index + end.length()).isBlank();
         }
 
-        /** Whether {@code word}, the first word of {@code rest}, starts an HTML block of type 1, such as a {@code <pre>}. */
+        /** Whether {@code word}, the first word of {@code rest}, starts a raw HTML block, such as {@code <pre>}. */
         private boolean startsRawHtmlBlock(String rest, String word) {
             if (!RAW_HTML_BLOCK.matcher(word).lookingAt()) {
                 return false;
@@ -416,8 +421,9 @@ final class MarkdownLineBreaks {
         }
 
         /**
-         * What ends the HTML block that starts with {@code word}: the end marker of a comment, a processing instruction,
-         * a declaration or a CDATA section, the types 2 to 5, and nothing for the others, which end at a blank line.
+         * What ends the HTML block that starts with {@code word}: the end marker of a comment, a processing
+         * instruction, a declaration or a CDATA section, the types 2 to 5, and nothing for the others, which end at a
+         * blank line.
          */
         private static String htmlBlockEnd(String word) {
             if (word.startsWith("<!--")) {
@@ -433,10 +439,10 @@ final class MarkdownLineBreaks {
         }
 
         /**
-         * Whether {@code line} closes the open fenced code block: in as many block quotes, a fence at least as long, and
-         * indented by at most three blanks more than the opening fence. CommonMark allows three blanks in the container
-         * of the block, whose indentation the opening fence stands for: a fence indented further is code, such as a
-         * fence in a text block of the example.
+         * Whether {@code line} closes the open fenced code block: in as many block quotes, a fence at least as long,
+         * and indented by at most three blanks more than the opening fence. CommonMark allows three blanks in the
+         * container of the block, whose indentation the opening fence stands for: a fence indented further is code,
+         * such as a fence in a text block of the example.
          */
         private boolean closesFence(String line) {
             var start = skipWhitespace(line, 0);
@@ -456,8 +462,8 @@ final class MarkdownLineBreaks {
         }
 
         /**
-         * The column of {@code index} in {@code line} counted from the text of the innermost block quote: after the last
-         * {@code >} before it and the blank after that, or from the start of the line.
+         * The column of {@code index} in {@code line} counted from the text of the innermost block quote: after the
+         * last {@code >} before it and the blank after that, or from the start of the line.
          */
         private static int indentInQuote(String line, int index) {
             var quote = line.lastIndexOf('>', index - 1);
@@ -470,8 +476,8 @@ final class MarkdownLineBreaks {
 
         /**
          * Whether {@code rest}, a line without its container markers, is the header row of a table: {@code next} is a
-         * delimiter row with as many cells. Both need a pipe; a row of hyphens alone is a heading underline. Javadoc does
-         * not let a table interrupt a paragraph.
+         * delimiter row with as many cells. Both need a pipe; a row of hyphens alone is a heading underline. Javadoc
+         * does not let a table interrupt a paragraph.
          */
         private static boolean startsTable(String rest, String next) {
             var containers = CONTAINER_MARKERS.matcher(next);
@@ -522,9 +528,9 @@ final class MarkdownLineBreaks {
         }
 
         /**
-         * Reads the tags of a {@code <pre>} and the other three raw elements in {@code line}, also where they do not start
-         * it, and returns whether part of the line is their text: javadoc passes the tags through, and the browser shows
-         * that text as written. A tag in a code span is text.
+         * Reads the tags of a {@code <pre>} and the other three raw elements in {@code line}, also where they do not
+         * start it, and returns whether part of the line is their text: javadoc passes the tags through, and the
+         * browser shows that text as written. A tag in a code span is text.
          */
         private boolean readRawElements(String line) {
             var rawText = false;
@@ -547,9 +553,8 @@ final class MarkdownLineBreaks {
 
         /**
          * Reads the {@code {@snippet}} tags of {@code line}, and returns where the first one that ended on it ends, or
-         * -1 if none did. Javadoc ends a tag at
-         * the brace that matches its first, counting every brace of the body. Outside a tag, a code span and a backslash
-         * escape keep a {@code {@snippet}} from being one.
+         * -1 if none did. Javadoc ends a tag at the brace that matches its first, counting every brace of the body.
+         * Outside a tag, a code span and a backslash escape keep a {@code {@snippet}} from being one.
          */
         private int readSnippets(String line) {
             var end = -1;
