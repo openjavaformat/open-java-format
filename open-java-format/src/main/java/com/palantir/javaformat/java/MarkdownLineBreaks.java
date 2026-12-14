@@ -18,6 +18,7 @@ import static java.util.regex.Pattern.CASE_INSENSITIVE;
 import static java.util.regex.Pattern.COMMENTS;
 
 import com.google.common.base.CharMatcher;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -117,6 +118,13 @@ final class MarkdownLineBreaks {
 
     private static final String SNIPPET_TAG = "{@snippet";
 
+    /** The delimiter row of a table, the line after its header row: cells of hyphens, with a colon for the alignment. */
+    private static final Pattern TABLE_DELIMITER_ROW =
+            Pattern.compile("\\|?\\s*:?-+:?\\s*(?:\\|\\s*:?-+:?\\s*)*\\|?\\s*");
+
+    /** An ATX heading, which ends a table. */
+    private static final Pattern ATX_HEADING = Pattern.compile("#{1,6}(?:\\s|$)");
+
     /** A block tag, such as {@code @param}, which javadoc reads where a line starts with it. */
     private static final Pattern BLOCK_TAG = Pattern.compile("\\s*@[A-Za-z]");
 
@@ -149,11 +157,14 @@ final class MarkdownLineBreaks {
             }
         }
         var start = PREFIX.length() + (shared == Integer.MAX_VALUE ? 0 : shared);
+        var contents = new ArrayList<String>();
+        for (var line : run) {
+            contents.add(expandTabs(line.length() > start ? line.substring(start) : ""));
+        }
         var blocks = new BlockScanner();
         var verbatim = new boolean[run.size()];
         for (var i = 0; i < run.size(); i++) {
-            var line = run.get(i);
-            verbatim[i] = blocks.isVerbatim(expandTabs(line.length() > start ? line.substring(start) : ""));
+            verbatim[i] = blocks.isVerbatim(contents.get(i), i + 1 < run.size() ? contents.get(i + 1) : "");
         }
         return verbatim;
     }
@@ -200,7 +211,9 @@ final class MarkdownLineBreaks {
             /** An HTML block of type 1, which ends with the line of its end tag. */
             RAW_HTML,
             /** Another HTML block, which ends with its end marker or at a blank line. */
-            HTML
+            HTML,
+            /** A table, whose rows go on up to a blank line or another block. */
+            TABLE
         }
 
         private Leaf leaf = Leaf.NONE;
@@ -230,13 +243,13 @@ final class MarkdownLineBreaks {
         private int snippetBraces;
 
         /** Reads the next line, and returns whether javadoc keeps it as written. */
-        boolean isVerbatim(String line) {
+        boolean isVerbatim(String line, String next) {
             boolean verbatim;
             if (snippetBraces > 0) {
                 // Javadoc takes the body of a snippet out of the Markdown, so the body leaves the blocks as they were.
                 verbatim = true;
             } else {
-                verbatim = readBlock(line);
+                verbatim = readBlock(line, next);
                 if (leaf == Leaf.FENCED_CODE || leaf == Leaf.INDENTED_CODE) {
                     return verbatim;
                 }
@@ -254,7 +267,7 @@ final class MarkdownLineBreaks {
             return verbatim;
         }
 
-        private boolean readBlock(String line) {
+        private boolean readBlock(String line, String next) {
             switch (leaf) {
                 case FENCED_CODE -> {
                     if (closesFence(line)) {
@@ -343,6 +356,18 @@ final class MarkdownLineBreaks {
                 leaf = endsOnItsLine ? Leaf.NONE : Leaf.HTML;
                 return htmlQuoted || (endsOnItsLine && goesOnAfter(rest, htmlEnd, 2));
             }
+            // A row of a table ends with its line, and the words after a break would make a row of their own: javadoc
+            // reads tables as GitHub does. A row that starts with a pipe is never wrapped anyway, see mayWrap, but one
+            // without is.
+            if (leaf == Leaf.TABLE
+                    && !ATX_HEADING.matcher(rest).lookingAt()
+                    && !RULE.matcher(rest).matches()) {
+                return true;
+            }
+            if (!continuesParagraph && startsTable(rest, next)) {
+                leaf = Leaf.TABLE;
+                return true;
+            }
             if (SINGLE_LINE_BLOCK.matcher(rest).lookingAt()
                     || RULE.matcher(rest).matches()) {
                 leaf = Leaf.NONE;
@@ -425,6 +450,41 @@ final class MarkdownLineBreaks {
             }
             var text = line.startsWith(" ", quote + 1) ? quote + 2 : quote + 1;
             return Math.max(0, index - text);
+        }
+
+        /**
+         * Whether {@code rest}, a line without its container markers, is the header row of a table: {@code next} is a
+         * delimiter row with as many cells. Both need a pipe; a row of hyphens alone is a heading underline. Javadoc does
+         * not let a table interrupt a paragraph.
+         */
+        private static boolean startsTable(String rest, String next) {
+            var containers = CONTAINER_MARKERS.matcher(next);
+            containers.lookingAt();
+            var delimiterRow = next.substring(containers.end());
+            return rest.indexOf('|') >= 0
+                    && delimiterRow.indexOf('|') >= 0
+                    && TABLE_DELIMITER_ROW.matcher(delimiterRow).matches()
+                    && cells(rest) == cells(delimiterRow);
+        }
+
+        /** The number of cells of a table row: the pipes that are not escaped, but not a leading or trailing one. */
+        private static int cells(String row) {
+            var cells = row.strip();
+            if (cells.startsWith("|")) {
+                cells = cells.substring(1);
+            }
+            if (cells.endsWith("|") && !cells.endsWith("\\|")) {
+                cells = cells.substring(0, cells.length() - 1);
+            }
+            var count = 1;
+            for (var i = 0; i < cells.length(); i++) {
+                if (cells.charAt(i) == '\\') {
+                    i++;
+                } else if (cells.charAt(i) == '|') {
+                    count++;
+                }
+            }
+            return count;
         }
 
         private static int count(String text, char c) {

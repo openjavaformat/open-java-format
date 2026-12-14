@@ -299,6 +299,59 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void theRowsOfATableAreVerbatim() {
+        // A wrapped row would make a row of its own. The table goes on up to a blank line or another block, and an
+        // indented line right after a row is code.
+        assertThat(verbatimLines("""
+            /// Name | Value
+            /// --- | ---
+            /// a | 1
+            /// b
+            ///     code
+            ///
+            /// Text.
+            """)).containsExactly(1, 2, 3, 4, 5);
+        assertThat(verbatimLines("""
+            /// Text.
+            ///
+            /// | a | b |
+            /// |:--|--:|
+            /// row without pipes
+            /// # Heading
+            /// Text.
+            /// > a | b
+            /// > --- | ---
+            /// > c | d
+            """)).containsExactly(3, 4, 5, 8, 9, 10);
+    }
+
+    @Test
+    void aTableCannotInterruptAParagraph() {
+        // Javadoc reads these lines as text.
+        assertThat(verbatimLines("""
+            /// Text.
+            /// a | b
+            /// --- | ---
+            /// c | d
+            ///     More text.
+            """)).isEmpty();
+    }
+
+    @Test
+    void aTableNeedsAPipeAndAsManyCellsInItsDelimiterRow() {
+        assertThat(verbatimLines("""
+            /// a | b | c
+            /// --- | ---
+            /// a \\| b
+            /// --- | ---
+            /// Text
+            /// ---
+            /// a | b
+            /// ---
+            """)).isEmpty();
+    }
+
+    @Test
     void aPreBlockIsVerbatimUpToTheLineOfItsEndTag() {
         assertThat(verbatimLines("""
             /// Text.
