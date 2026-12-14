@@ -276,7 +276,7 @@ final class MarkdownLineBreaks {
                     var content = htmlQuoted ? quoted : line;
                     if (htmlEnd.isEmpty() ? content.isBlank() : content.contains(htmlEnd)) {
                         leaf = Leaf.NONE;
-                        return htmlQuoted && !content.isBlank();
+                        return (htmlQuoted && !content.isBlank()) || goesOnAfter(content, htmlEnd, 0);
                     }
                     // The text of a <pre> in the HTML block is kept as written all the same.
                     return startsRawHtmlBlock(rest, word) || (htmlQuoted && !content.isBlank());
@@ -315,14 +315,25 @@ final class MarkdownLineBreaks {
                 // A list item in the quote, if any; a quote in a list item ends at a line without its marker.
                 var listItem = containers.group().substring(quotes.end());
                 htmlIndent = listItem.isBlank() || listItem.indexOf('>') >= 0 ? 0 : listItem.length();
-                leaf = !htmlEnd.isEmpty() && rest.indexOf(htmlEnd, 2) >= 0 ? Leaf.NONE : Leaf.HTML;
-                return htmlQuoted;
+                var endsOnItsLine = !htmlEnd.isEmpty() && rest.indexOf(htmlEnd, 2) >= 0;
+                leaf = endsOnItsLine ? Leaf.NONE : Leaf.HTML;
+                return htmlQuoted || (endsOnItsLine && goesOnAfter(rest, htmlEnd, 2));
             }
             leaf = SINGLE_LINE_BLOCK.matcher(rest).lookingAt()
                             || RULE.matcher(rest).matches()
                     ? Leaf.NONE
                     : Leaf.PARAGRAPH;
             return false;
+        }
+
+        /**
+         * Whether {@code text} goes on after the end marker {@code end} of an HTML block of the types 2 to 5. That text
+         * belongs to the block, but wrapped onto a line of its own it would start a paragraph, which an indented line
+         * after it would continue instead of being code.
+         */
+        private static boolean goesOnAfter(String text, String end, int from) {
+            var index = end.isEmpty() ? -1 : text.indexOf(end, from);
+            return index >= 0 && !text.substring(index + end.length()).isBlank();
         }
 
         /** Whether {@code word}, the first word of {@code rest}, starts an HTML block of type 1, such as a {@code <pre>}. */

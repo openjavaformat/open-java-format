@@ -3,7 +3,8 @@
 # they are. Whether a line is code depends on the lines before it: an indented line is code after a blank line or a
 # heading, but continues the paragraph after a line of text. The text around the code is still wrapped. A comment ends
 # at a blank line, so the unclosed fence of the first comment of `fenceIsClosedByTheEndOfTheComment` leaves the second
-# alone. #344
+# alone. The text after an HTML comment on its line belongs to the comment's HTML block, so that line is not wrapped
+# either: on a line of its own the text would start a paragraph, and the code line after it would continue it. #344
 ----------
 class T {
   /// ```java
@@ -46,6 +47,10 @@ class T {
 
   /// The client keeps its connections open until it is closed, so a long-running application should create just one of them.
   void fenceIsClosedByTheEndOfTheComment() {}
+
+  /// <!-- note --> The client keeps its connections open until it is closed, so a long-running application should create one.
+  ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+  void codeAfterAnHtmlComment() {}
 }
 ----------
 class T {
@@ -93,4 +98,8 @@ class T {
     /// The client keeps its connections open until it is closed, so a long-running application should create just one
     /// of them.
     void fenceIsClosedByTheEndOfTheComment() {}
+
+    /// <!-- note --> The client keeps its connections open until it is closed, so a long-running application should create one.
+    ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+    void codeAfterAnHtmlComment() {}
 }

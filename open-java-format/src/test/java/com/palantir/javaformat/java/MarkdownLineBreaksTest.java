@@ -332,6 +332,21 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void aLineWithTextAfterTheEndOfAnHtmlCommentIsVerbatim() {
+        // The text belongs to the HTML block; on a line of its own it would start a paragraph, which the indented line
+        // after it would continue.
+        assertThat(verbatimLines("""
+            /// <!-- note --> text
+            ///     code
+            /// <!--
+            /// hidden --> text
+            ///     code
+            /// <!-- note -->
+            /// text
+            """)).containsExactly(1, 2, 4, 5);
+    }
+
+    @Test
     void aLineThatIsATagStartsAnHtmlBlockInABlockQuoteUnlessItContinuesAParagraph() {
         assertThat(verbatimLines("""
             /// > <span class="note" data-x='1' hidden>
