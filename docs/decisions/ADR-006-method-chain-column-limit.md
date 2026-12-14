@@ -27,7 +27,7 @@ On one line these are 91 and 97 columns.
 - `Level.tryToFitOnOneLine` rejects one line when more than 80 characters would come before such a break. The check recurses, so every level around the chain, an assignment, an argument list, a `+`, fails to fit on one line as well.
 - The same mechanism, with 60, keeps the annotations of a record parameter apart (`ANNOTATION_RECORD_PARAMETER_COLUMN_LIMIT`). That use is not in question here.
 
-The site documents the rule as part of the style: Style, "Call chains", with the layout below the `=` as its second example. google-java-format has no such limit: a chain stays on one line when the line fits.
+The site documents the rule as part of the style: [Style, "Call chains"](https://openjavaformat.dev/style/#call-chains), with the layout below the `=` as its second example. google-java-format has no such limit: a chain stays on one line when the line fits.
 
 **What it does in practice.** In the measurements below, the places it changes are mostly short chains inside a longer statement, not builders:
 
@@ -73,7 +73,7 @@ Each variant was built from 5667261c with the limit made configurable, and run o
 
 A place is a run of changed lines. No variant makes a file longer.
 
-For scale: #335 changed 8 of the same JDK files. Since 21.0.0 joining and wrapping strings reformatted 1,023 of the 15,620 files of a larger JDK set (Migrate), 6.5%; dropping this limit is 6.7%.
+For scale: #335 changed 8 of the same JDK files. Since 21.0.0 joining and wrapping strings reformatted 1,023 of the 15,620 files of a larger JDK set ([Migrate](https://openjavaformat.dev/migrate/)), 6.5%; dropping this limit is 6.7%.
 
 What a limit of 80 does that no limit would not. First the example of [issue 69](https://github.com/palantir/palantir-java-format/issues/69), which made palantir-java-format add the rule, as the variant without the limit lays it out; it is not from the measured sets. Then two of the measured changes in the JDK:
 
@@ -109,7 +109,7 @@ Only 5 JDK files have a chain of six calls or more that the limit breaks, all of
 
 **A: the limit stays at 80**, as palantir-java-format has it (`JavaInputAstVisitor.METHOD_CHAIN_COLUMN_LIMIT`). The layouts of #340 are the style's, not a bug, and #340 is closed as not planned.
 
-- The rule is a documented part of the style: the site's Style page describes it under "Call chains", with the layout below the `=` as one of its examples, and open-java-format keeps palantir-java-format's style apart from bug fixes.
+- The rule is a documented part of the style: the site's Style page describes it under ["Call chains"](https://openjavaformat.dev/style/#call-chains), with the layout below the `=` as one of its examples, and open-java-format keeps palantir-java-format's style apart from bug fixes.
 - Every other option reformats code that 21.1.x formatted: 467 to 630 of the 9,340 JDK files, and 75 to 104 of this repository's 213 (Measurements).
 
 ## Alternatives Considered
