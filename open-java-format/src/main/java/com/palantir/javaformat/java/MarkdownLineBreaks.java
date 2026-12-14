@@ -404,10 +404,11 @@ final class MarkdownLineBreaks {
         /**
          * Whether {@code text} goes on after the end marker {@code end} of an HTML block of the types 2 to 5. That text
          * belongs to the block, but wrapped onto a line of its own it would start a paragraph, which an indented line
-         * after it would continue instead of being code.
+         * after it would continue instead of being code. Called only where the block has an end marker or the line is
+         * blank.
          */
         private static boolean goesOnAfter(String text, String end, int from) {
-            var index = end.isEmpty() ? -1 : text.indexOf(end, from);
+            var index = text.indexOf(end, from);
             return index >= 0 && !text.substring(index + end.length()).isBlank();
         }
 
@@ -495,7 +496,8 @@ final class MarkdownLineBreaks {
             if (cells.startsWith("|")) {
                 cells = cells.substring(1);
             }
-            if (cells.endsWith("|") && !cells.endsWith("\\|")) {
+            // An escaped trailing pipe is no cell either way: the loop below skips it.
+            if (cells.endsWith("|")) {
                 cells = cells.substring(0, cells.length() - 1);
             }
             var count = 1;
@@ -647,7 +649,8 @@ final class MarkdownLineBreaks {
                 i += 2;
             } else if (c == '`') {
                 var end = codeSpanEnd(line, i);
-                if (end > index && end > runEnd(line, i)) {
+                // A run that pairs with none ends at its last backtick, before index, which is whitespace.
+                if (end > index) {
                     return true;
                 }
                 i = end;
