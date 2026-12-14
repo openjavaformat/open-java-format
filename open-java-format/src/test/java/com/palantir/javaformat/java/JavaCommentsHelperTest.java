@@ -69,6 +69,16 @@ final class JavaCommentsHelperTest {
         return line.append(' ').append(word).append(" tail").toString();
     }
 
+    /**
+     * A line like {@link #lineReachingTheLimitAt}'s whose last word before {@code word} is {@code before}: the line is
+     * wrapped right after {@code before} unless something forbids that.
+     */
+    private static String lineReachingTheLimitAfter(String prefix, String before, String word) {
+        var line = lineReachingTheLimitAt(prefix, word);
+        var blank = line.length() - (" " + word + " tail").length();
+        return line.substring(0, blank - before.length() - 1) + " " + before + line.substring(blank);
+    }
+
     /** The lines of a comment tok that sits at column {@link #COLUMN}, without their indentation. */
     private static List<String> rewrittenLines(String commentText) throws FormatterException {
         return rewrite(commentText, Style.OJF).lines().map(String::trim).toList();
@@ -255,6 +265,46 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aMarkdownLineIsNotWrappedBetweenAnInlineTagNameAndItsContent() throws Exception {
+        // Javadoc keeps a line break after `{@code` or `{@literal` in the rendered code, so the line breaks before the
+        // tag instead. The names of the other tags, a custom one with javac's `.`, `-` and `:` among them, stay with
+        // their content too.
+        var tags = List.of("{@code", "{@literal", "{@link", "{@linkplain", "{@value", "{@index", "{@a.b-c:d", "{@é");
+        for (var tag : tags) {
+            assertThat(rewrittenLines(lineReachingTheLimitAfter("///", tag, "value}")))
+                    .as(tag)
+                    .hasSize(2)
+                    .last()
+                    .isEqualTo("/// " + tag + " value} tail");
+        }
+        // A tag can start inside a word, and the content after more than one blank.
+        for (var before : List.of("x{@code", "({@code")) {
+            assertThat(rewrittenLines(lineReachingTheLimitAfter("///", before, "value}")))
+                    .as(before)
+                    .last()
+                    .isEqualTo("/// " + before + " value} tail");
+        }
+        assertThat(rewrittenLines(lineReachingTheLimitAfter("///", "{@code", " value}")))
+                .last()
+                .isEqualTo("/// {@code  value} tail");
+    }
+
+    @Test
+    void aMarkdownLineStillBreaksAfterWhatIsNotAnInlineTagName() throws Exception {
+        // A closed tag, a brace and an at sign without a name, a name that starts with a digit, a name that ends
+        // before the word does, and an ordinary comment.
+        for (var before : List.of("{@code}", "{@", "{@1", "{@code(x", "{@code}x", "@code", "{code")) {
+            assertThat(rewrittenLines(lineReachingTheLimitAfter("///", before, "value}")))
+                    .as(before)
+                    .last()
+                    .isEqualTo("/// value} tail");
+        }
+        assertThat(rewrittenLines(lineReachingTheLimitAfter("//", "{@code", "value}")))
+                .last()
+                .isEqualTo("// value} tail");
+    }
+
+    @Test
     void aMarkdownLineIsNotWrappedAfterABackslash() throws Exception {
         // A backslash at the end of a line is a hard line break, also when the blanks after it are trimmed away.
         for (var blanks : List.of(" ", "  ")) {
@@ -283,6 +333,9 @@ final class JavaCommentsHelperTest {
         assertThat(JavaCommentsHelper.firstWordLength("/// - foo bar")).isEqualTo("/// - foo".length());
         assertThat(JavaCommentsHelper.firstWordLength("/// foo - bar baz")).isEqualTo("/// foo -".length());
         assertThat(JavaCommentsHelper.firstWordLength("/// # Heading text")).isEqualTo("/// # Heading text".length());
+        assertThat(JavaCommentsHelper.firstWordLength("/// {@code a} b")).isEqualTo("/// {@code a}".length());
+        assertThat(JavaCommentsHelper.firstWordLength("/// - {@link A b} c")).isEqualTo("/// - {@link A".length());
+        assertThat(JavaCommentsHelper.firstWordLength("// {@code a} b")).isEqualTo("// {@code".length());
     }
 
     @Test
