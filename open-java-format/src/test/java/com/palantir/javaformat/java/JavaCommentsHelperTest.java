@@ -261,6 +261,18 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void firstWordLengthCountsOnlyTheFirstLineOfARun() {
+        // From JDK 23 on, a run of `///` lines after code is one comment; before, its first line is a comment of its
+        // own. The code before it has to be laid out the same either way.
+        for (var lineBreak : List.of("\n", "\r\n", "\r")) {
+            assertThat(JavaCommentsHelper.firstWordLength("/// -" + lineBreak + "    /// more"))
+                    .isEqualTo("/// -".length());
+            assertThat(JavaCommentsHelper.firstWordLength("/// # H" + lineBreak + "    /// x"))
+                    .isEqualTo("/// # H".length());
+        }
+    }
+
+    @Test
     void anOrdinaryLineCommentStillWraps() throws Exception {
         String rewritten = rewrite("// " + wordsOfLength(140), Style.OJF);
 
