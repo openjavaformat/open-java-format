@@ -143,5 +143,5 @@ Only 5 JDK files have a chain of six calls or more that the limit breaks, all of
 
 ## Checks
 
-- With `METHOD_CHAIN_COLUMN_LIMIT = Integer.MAX_VALUE` both new cases fail, in all three line endings, and with 79 or 81 the boundary case does; with 80 they pass.
-- `./gradlew check` passes, `FormatterCasesTest` included.
+- With `METHOD_CHAIN_COLUMN_LIMIT = Integer.MAX_VALUE` both new cases fail, in all three line endings, in `FormatterCasesJava17Test` and `FormatterCasesJava21Test`, and with 79 or 81 the boundary case does; with 80 they pass.
+- `./gradlew check` passes.
