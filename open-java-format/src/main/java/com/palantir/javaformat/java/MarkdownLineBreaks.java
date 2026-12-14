@@ -122,6 +122,10 @@ final class MarkdownLineBreaks {
     private static final Pattern TABLE_DELIMITER_ROW =
             Pattern.compile("\\|?\\s*:?-+:?\\s*(?:\\|\\s*:?-+:?\\s*)*\\|?\\s*");
 
+    /** An open or an end tag of the four elements whose text the browser shows as written, such as {@code <pre>}. */
+    private static final Pattern RAW_TAG =
+            Pattern.compile("<(/?)(?:script|pre|style|textarea)(?=[\\s/>]|$)[^>]*>?", CASE_INSENSITIVE);
+
     /** An ATX heading, which ends a table. */
     private static final Pattern ATX_HEADING = Pattern.compile("#{1,6}(?:\\s|$)");
 
@@ -242,6 +246,9 @@ final class MarkdownLineBreaks {
         /** The braces of a {@code {@snippet}} tag that are still open. */
         private int snippetBraces;
 
+        /** Whether a {@code <pre>} or one of the other three raw elements is open, in the text or in an HTML block. */
+        private boolean inRawElement;
+
         /** Reads the next line, and returns whether javadoc keeps it as written. */
         boolean isVerbatim(String line, String next) {
             boolean verbatim;
@@ -253,6 +260,7 @@ final class MarkdownLineBreaks {
                 if (leaf == Leaf.FENCED_CODE || leaf == Leaf.INDENTED_CODE) {
                     return verbatim;
                 }
+                verbatim |= readRawElements(line);
             }
             var snippetEnd = readSnippets(line);
             if (snippetEnd >= 0) {
@@ -503,6 +511,30 @@ final class MarkdownLineBreaks {
                 indentation++;
             }
             return indentation;
+        }
+
+        /**
+         * Reads the tags of a {@code <pre>} and the other three raw elements in {@code line}, also where they do not start
+         * it, and returns whether part of the line is their text: javadoc passes the tags through, and the browser shows
+         * that text as written. A tag in a code span is text.
+         */
+        private boolean readRawElements(String line) {
+            var rawText = false;
+            var tag = RAW_TAG.matcher(line);
+            var i = 0;
+            while (i < line.length()) {
+                var c = line.charAt(i);
+                if (c == '<' && tag.region(i, line.length()).lookingAt()) {
+                    inRawElement = tag.group(1).isEmpty();
+                    i = tag.end();
+                } else if (c == '`' && !inRawElement) {
+                    i = codeSpanEnd(line, i);
+                } else {
+                    rawText |= inRawElement && !Character.isWhitespace(c);
+                    i++;
+                }
+            }
+            return rawText;
         }
 
         /**

@@ -372,6 +372,35 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void theTextOfAPreThatDoesNotStartItsLineIsVerbatim() {
+        // Javadoc passes the tags through in a paragraph or an HTML block, and the browser shows the text as written.
+        assertThat(verbatimLines("""
+            /// <div class="example"><pre>
+            /// code
+            /// </pre></div>
+            ///
+            /// Example: <pre>
+            /// code
+            /// code</pre> text
+            /// Text.
+            /// Text <pre>x</pre> text.
+            /// Text.
+            """)).containsExactly(2, 6, 7, 9);
+    }
+
+    @Test
+    void aPreInACodeSpanOrACodeBlockIsText() {
+        assertThat(verbatimLines("""
+            /// Use `<pre>` for this.
+            /// Text.
+            /// ```
+            /// <pre>
+            /// ```
+            /// Text.
+            """)).containsExactly(3, 4, 5);
+    }
+
+    @Test
     void aPreBlockThatEndsOnItsFirstLineLeavesTheNextLineAlone() {
         assertThat(verbatimLines("""
             /// <pre>code</pre>
@@ -383,8 +412,7 @@ final class MarkdownLineBreaksTest {
     void aTagThatOnlyLooksLikePreStartsNoBlock() {
         assertThat(verbatimLines("""
             /// <prefix>
-            /// Text.
-            /// Text <pre>
+            /// Text <presentation>
             /// Text.
             """)).isEmpty();
     }
