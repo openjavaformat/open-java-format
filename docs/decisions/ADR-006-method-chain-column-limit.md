@@ -114,26 +114,25 @@ Only 5 JDK files have a chain of six calls or more that the limit breaks, all of
 
 ## Alternatives Considered
 
-### A. Keep the limit at 80, as palantir-java-format has it
-- Pros: no file changes; the output stays palantir-java-format's, which the site promises apart from bug fixes; the Style page already describes the rule.
-- Cons: #340 stays; the layout of a statement depends on the length of the variable it assigns or the cast in front of it; short chains such as `t.getClass().getName()` or `assertThat(...).isEqualTo(...)` break statements that fit.
-- Chosen, see Decision.
-
 ### B. No limit for method chains
 - Pros: a chain stays on one line whenever the line fits, as in google-java-format; the layout no longer depends on what stands before the chain; no file gets longer, the JDK 1,875 lines shorter; #335's arguments that break anyway move below the `=` instead.
 - Cons: 630 JDK files and half of this repository's change; a builder or a stream of up to 120 columns goes onto one line, the case palantir-java-format made the rule for; the output differs from palantir-java-format's in a rule, not a bug.
+- Rejected: it drops a documented rule of the style, and reformats 630 JDK files.
 
 ### C. Another column: 90, 100 or 110
 - Pros: long builders stay broken.
 - Cons: 467 to 629 JDK files change, most of B's; the boundary only moves, so #340 comes back for longer lines; still depends on the position of the chain.
+- Rejected: nearly as many files as B, and #340's layouts come back on longer lines.
 
 ### D. The limit only for chains of N calls or more
 - Pros: keeps the rule for builders, where it was meant to apply.
 - Cons: with N = 3, 507 files change and #340's own example, four calls, stays broken; with N = 5, 615 files change, almost all of B's; the count of calls is a second arbitrary number.
+- Rejected: the count that fixes #340 changes nearly as many files as B, and adds a second arbitrary number.
 
 ### E. Counting from the start of the chain instead of column 0
 - Pros: the layout no longer depends on what stands before the chain; very long chains stay broken.
 - Cons: a rough prototype, which counts from wherever `Level` starts its check, changes 626 JDK files, about the same as B: hardly any chain that fits has 80 characters before its last dot. Done properly, `Level` would need the start of the chain in every partial-inlining path, where it now gets only the column of the remaining docs.
+- Rejected: about as many files as B, for more code in `Level`.
 
 ## Consequences
 
