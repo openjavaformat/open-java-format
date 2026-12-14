@@ -436,7 +436,8 @@ final class MarkdownLineBreaksTest {
     @Test
     void aSnippetWithoutABodyLeavesTheNextLineAlone() {
         assertThat(verbatimLines("""
-            /// {@snippet file="Example.java" region=a} and {@snippet class=Example}
+            /// {@snippet file="Example.java" region=a}
+            /// {@snippet class=Example}
             /// Text.
             """)).isEmpty();
     }
@@ -504,7 +505,7 @@ final class MarkdownLineBreaksTest {
             ///     code
             """)).containsExactly(2, 3, 4);
         assertThat(verbatimLines("""
-            /// Text {@snippet file="Example.java"} and text
+            /// Text {@snippet file="Example.java"}
             ///     code
             """)).containsExactly(2);
         assertThat(verbatimLines("""
@@ -514,6 +515,19 @@ final class MarkdownLineBreaksTest {
             /// Text.
             ///     More text.
             """)).containsExactly(2, 3);
+    }
+
+    @Test
+    void aLineWithTextAfterASnippetIsVerbatim() {
+        // Javadoc shows that text after the snippet, not as a paragraph. Wrapped onto a line of its own, it would start
+        // one, which the next line would continue.
+        assertThat(verbatimLines("""
+            /// Text {@snippet file="Example.java"} and text
+            /// Text {@snippet file="Example.java"}
+            /// Text {@snippet file="Example.java"} text {@snippet file="Other.java"}
+            /// {@snippet :
+            /// }
+            """)).containsExactly(1, 3, 5);
     }
 
     @Test

@@ -230,10 +230,15 @@ final class MarkdownLineBreaks {
                     return verbatim;
                 }
             }
-            if (readSnippets(line) && leaf == Leaf.PARAGRAPH) {
+            var snippetEnd = readSnippets(line);
+            if (snippetEnd >= 0) {
                 // Javadoc shows a snippet as a block of its own, which ends the paragraph: an indented line after it is
-                // code.
-                leaf = Leaf.NONE;
+                // code. The text after it on its line starts no paragraph either, but on a line of its own it would,
+                // so a line with text after a snippet is not wrapped.
+                if (leaf == Leaf.PARAGRAPH) {
+                    leaf = Leaf.NONE;
+                }
+                verbatim |= !line.substring(snippetEnd).isBlank();
             }
             return verbatim;
         }
@@ -371,20 +376,21 @@ final class MarkdownLineBreaks {
         }
 
         /**
-         * Reads the {@code {@snippet}} tags of {@code line}, and returns whether one ended on it. Javadoc ends a tag at
+         * Reads the {@code {@snippet}} tags of {@code line}, and returns where the first one that ended on it ends, or
+         * -1 if none did. Javadoc ends a tag at
          * the brace that matches its first, counting every brace of the body. Outside a tag, a code span and a backslash
          * escape keep a {@code {@snippet}} from being one.
          */
-        private boolean readSnippets(String line) {
-            var ended = false;
+        private int readSnippets(String line) {
+            var end = -1;
             var i = 0;
             while (i < line.length()) {
                 var c = line.charAt(i);
                 if (snippetBraces > 0) {
                     if (c == '{') {
                         snippetBraces++;
-                    } else if (c == '}' && --snippetBraces == 0) {
-                        ended = true;
+                    } else if (c == '}' && --snippetBraces == 0 && end < 0) {
+                        end = i + 1;
                     }
                     i++;
                 } else if (c == '\\') {
@@ -398,7 +404,7 @@ final class MarkdownLineBreaks {
                     i++;
                 }
             }
-            return ended;
+            return end;
         }
 
         private static boolean isTagNameEnd(String line, int index) {
