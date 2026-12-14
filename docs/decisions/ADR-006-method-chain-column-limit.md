@@ -64,12 +64,13 @@ Each variant was built from 5667261c with the limit made configurable, and run o
 | Variant | JDK files | JDK places | JDK lines | Own files (of 213) | Test cases | #340's examples |
 |---|---:|---:|---:|---:|---:|---|
 | A. Keep 80 | 0 | 0 | 0 | 0 | 0 | broken |
+| B. No limit | 630 | 1,225 | −1,875 | 104 | 26 | fixed |
 | C. 90 | 467 | 823 | −1,115 | 87 | 16 | fixed; the same at 99 columns |
 | C. 100 | 591 | 1,123 | −1,621 | 100 | 21 | fixed |
 | C. 110 | 629 | 1,225 | −1,869 | 104 | 25 | fixed |
 | D. Only chains of 3 calls or more | 507 | 875 | −1,112 | 75 | 15 | broken: they have 4 calls |
 | D. Only chains of 5 calls or more | 615 | 1,195 | −1,745 | 104 | 23 | fixed |
-| B. No limit | 630 | 1,225 | −1,875 | 104 | 26 | fixed |
+| E. From the start of the chain, a rough prototype | 626 | 1,215 | −1,840 | 103 | 26 | fixed |
 
 A place is a run of changed lines. No variant makes a file longer.
 
