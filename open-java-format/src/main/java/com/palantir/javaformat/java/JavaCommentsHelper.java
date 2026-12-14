@@ -251,8 +251,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
 
     /**
      * Whether {@code line} can be wrapped at {@code index}: at whitespace, but not at a no-break space such as U+00A0,
-     * which is there to keep the words on either side of it on one line. A {@code ///} line is Markdown, and the
-     * continuation line must not start a block there, see {@link MarkdownLineBreaks}.
+     * which is there to keep the words on either side of it on one line. A {@code ///} line is Markdown, and the wrap
+     * must not change what javadoc makes of it there, see {@link MarkdownLineBreaks#mayBreakAt}.
      */
     private static boolean mayBreakAt(String line, String prefix, int index) {
         return CharMatcher.breakingWhitespace().matches(line.charAt(index))
