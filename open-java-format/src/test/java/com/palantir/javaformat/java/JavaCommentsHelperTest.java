@@ -256,16 +256,25 @@ final class JavaCommentsHelperTest {
 
     @Test
     void aMarkdownLineIsNotWrappedAfterABackslash() throws Exception {
-        // A backslash at the end of a line is a hard line break.
-        var line = lineReachingTheLimitAt("///", "next");
-        var backslash = line.indexOf(" next") - 1;
-        line = line.substring(0, backslash) + "\\" + line.substring(backslash + 1);
+        // A backslash at the end of a line is a hard line break, also when the blanks after it are trimmed away.
+        for (var blanks : List.of(" ", "  ")) {
+            var line = lineReachingTheLimitAt("///", "next");
+            var next = line.indexOf(" next");
+            line = line.substring(0, next - blanks.length()) + "\\" + blanks.substring(1) + line.substring(next);
 
-        var lines = rewrittenLines(line);
+            var lines = rewrittenLines(line);
 
-        assertThat(lines).hasSize(2);
-        assertThat(lines.get(0)).doesNotEndWith("\\");
-        assertThat(lines.get(1)).endsWith("\\ next tail");
+            assertThat(lines).as("%d blanks", blanks.length()).hasSize(2);
+            assertThat(lines.get(0)).as("%d blanks", blanks.length()).doesNotEndWith("\\");
+            assertThat(lines.get(1)).as("%d blanks", blanks.length()).endsWith("\\" + blanks + "next tail");
+        }
+    }
+
+    @Test
+    void aMarkdownLineCanBreakRightAfterAOneLetterFirstWord() throws Exception {
+        var url = "https://example.com/" + "a".repeat(Style.OJF.maxLineLength());
+
+        assertThat(rewrittenLines("/// a " + url)).containsExactly("/// a", "/// " + url);
     }
 
     @Test
