@@ -89,6 +89,17 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void theBlankAfterAQuoteMarkerIsNoIndentationOfTheClosingFence() {
+        // CommonMark takes one blank after `>` for the marker, so this closing fence is indented by three.
+        assertThat(verbatimLines("""
+            /// >```
+            /// > code
+            /// >    ```
+            /// > Text.
+            """)).containsExactly(1, 2, 3);
+    }
+
+    @Test
     void anUnclosedFenceRunsToTheEndOfTheComment() {
         assertThat(verbatimLines("""
             /// Text.
@@ -281,6 +292,24 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void aLineInABlockQuoteAfterABlockTagOpensAQuote() {
+        assertThat(verbatimLines("""
+            /// @param x text
+            /// >     code
+            """)).containsExactly(2);
+    }
+
+    @Test
+    void aLineThatIsATagInANewBlockQuoteStartsAnHtmlBlock() {
+        // The tag does not continue the paragraph before the quote, so it starts an HTML block in it.
+        assertThat(verbatimLines("""
+            /// Text.
+            /// > <span>
+            /// > text
+            """)).containsExactly(2, 3);
+    }
+
+    @Test
     void aLineInFewerBlockQuotesContinuesTheParagraph() {
         assertThat(verbatimLines("""
             /// > > Text.
@@ -341,16 +370,28 @@ final class MarkdownLineBreaksTest {
 
     @Test
     void aTableNeedsAPipeAndAsManyCellsInItsDelimiterRow() {
+        // Javadoc reads each of these as text or as a heading. A leading or trailing pipe is no cell.
+        for (var run : List.of(
+                "/// a | b | c\n/// --- | ---",
+                "/// a \\| b\n/// --- | ---",
+                "/// Title\n/// ---|",
+                "/// a |\n/// ---")) {
+            assertThat(verbatimLines(run)).as(run).isEmpty();
+        }
+        for (var run : List.of("/// | a | b\n/// --- | ---", "/// a | b |\n/// --- | ---")) {
+            assertThat(verbatimLines(run)).as(run).containsExactly(1, 2);
+        }
+    }
+
+    @Test
+    void aThematicBreakEndsATable() {
         assertThat(verbatimLines("""
-            /// a | b | c
-            /// --- | ---
-            /// a \\| b
-            /// --- | ---
-            /// Text
-            /// ---
             /// a | b
-            /// ---
-            """)).isEmpty();
+            /// --- | ---
+            /// 1 | 2
+            /// ***
+            /// Text.
+            """)).containsExactly(1, 2, 3);
     }
 
     @Test
@@ -387,6 +428,7 @@ final class MarkdownLineBreaksTest {
             /// Text.
             /// Text <pre>x</pre> text.
             /// Text.
+            /// Text <pre> </pre> text.
             """)).containsExactly(2, 6, 7, 9);
     }
 
@@ -612,6 +654,12 @@ final class MarkdownLineBreaksTest {
             ///
             ///     @Override
             ///     code
+            """)).containsExactly(3, 4);
+        assertThat(verbatimLines("""
+            /// Text.
+            ///
+            ///     code
+            ///     @Override
             """)).containsExactly(3, 4);
     }
 

@@ -291,6 +291,16 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aMarkdownLineCanBreakRightAfterACodeSpan() throws Exception {
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var words = new StringBuilder("/// " + wordsOfLength(budget - "/// ".length() - "`a b`".length() - 1));
+        words.setCharAt(words.length() - 1, 'x');
+        var line = words + " `a b` tail";
+
+        assertThat(rewrittenLines(line)).containsExactly(words + " `a b`", "/// tail");
+    }
+
+    @Test
     void aCodeSpanBeforeASnippetIsNotSplitSoTheNextRunGivesTheSameLines() throws Exception {
         // The first two fences of the first line make a code span that reaches past the limit, so the snippet after it
         // is a tag and its body is kept. Split inside the span, the second fence would pair with the third on the next
