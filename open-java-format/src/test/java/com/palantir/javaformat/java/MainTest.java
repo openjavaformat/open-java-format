@@ -27,6 +27,7 @@ import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.Writer;
 import java.lang.ProcessBuilder.Redirect;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,6 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -98,12 +100,15 @@ final class MainTest {
     // exits, but anything that runs Main in-process kept the idle threads (#40, from google/google-java-format#384).
     @Test
     void formatLeavesNoPoolThreadRunning() throws Exception {
-        Path path = Files.writeString(testFolder.resolve("A.java"), "class A {}\n");
+        var a = Files.writeString(testFolder.resolve("A.java"), "class A {}\n");
+        var b = Files.writeString(testFolder.resolve("B.java"), "class B {}\n");
+        // Two files, since a single one is formatted without a pool; they do go to one, or this test checks nothing.
+        assertThat(threadsInGroupWhenWriting(a.toString(), b.toString())).isGreaterThan(1);
         Main main = new Main(
                 new PrintWriter(new StringWriter(), true), new PrintWriter(new StringWriter(), true), System.in);
         // The pool's threads join the thread group of the thread that creates the pool.
         ThreadGroup group = new ThreadGroup("formatLeavesNoPoolThreadRunning");
-        FutureTask<Integer> format = new FutureTask<>(() -> main.format(path.toString()));
+        FutureTask<Integer> format = new FutureTask<>(() -> main.format(a.toString(), b.toString()));
         new Thread(group, format).start();
         assertThat(format.get()).isEqualTo(0);
 
@@ -115,6 +120,59 @@ final class MainTest {
                     .that(threads[i].isAlive())
                     .isFalse();
         }
+    }
+
+    // One file, as the pre-commit hook and the GitHub Action pass them, is formatted on the thread that calls format,
+    // as standard input is: no pool to start and close (#227).
+    @Test
+    void formatsOneFileOnTheCallingThread() throws Exception {
+        var path = Files.writeString(testFolder.resolve("A.java"), "class A {}\n");
+        assertThat(threadsInGroupWhenWriting(path.toString())).isEqualTo(1);
+        // A file that is not Java is skipped, and leaves one file to format.
+        assertThat(threadsInGroupWhenWriting(path.toString(), "README.md")).isEqualTo(1);
+    }
+
+    // On the calling thread too, an Error of the formatter is reported as the pool reported it, not thrown out of
+    // format: here javac, which parses by recursion, runs out of stack.
+    @Test
+    void reportsAnErrorOfTheFormatterInOneFile() throws Exception {
+        var nested = "class A { int x = " + "(".repeat(20_000) + "1" + ")".repeat(20_000) + "; }\n";
+        var path = Files.writeString(testFolder.resolve("A.java"), nested);
+        var err = new StringWriter();
+        var main = new Main(new PrintWriter(new StringWriter(), true), new PrintWriter(err, true), System.in);
+        var format = new FutureTask<Integer>(() -> main.format(path.toString()));
+        // Less stack than a thread gets by default, so that the file overflows it.
+        new Thread(null, format, "formatting", 512 * 1024).start();
+        assertThat(format.get()).isEqualTo(2);
+        assertThat(err.toString()).startsWith(path + ": error: ");
+        assertThat(err.toString()).contains(StackOverflowError.class.getName());
+    }
+
+    /**
+     * How many threads run in the group of the thread that calls format when format writes the formatted file. Main
+     * writes it once the file is formatted and before it closes a pool, so a pool's thread would still be there.
+     */
+    private static int threadsInGroupWhenWriting(String... args) throws Exception {
+        var group = new ThreadGroup("threadsInGroupWhenWriting");
+        var threads = new AtomicInteger(-1);
+        Writer out = new Writer() {
+            @Override
+            public void write(char[] buffer, int offset, int length) {
+                threads.compareAndSet(-1, group.activeCount());
+            }
+
+            @Override
+            public void flush() {}
+
+            @Override
+            public void close() {}
+        };
+        var main = new Main(new PrintWriter(out, true), new PrintWriter(new StringWriter(), true), System.in);
+        var format = new FutureTask<Integer>(() -> main.format(args));
+        new Thread(group, format).start();
+        assertThat(format.get()).isEqualTo(0);
+        assertWithMessage("format wrote nothing").that(threads.get()).isNotEqualTo(-1);
+        return threads.get();
     }
 
     @Test
