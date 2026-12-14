@@ -23,7 +23,10 @@ import org.junit.jupiter.api.condition.JRE;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
-/** {@link RemoveUnusedImports} on module imports, which are final from JDK 25 on. */
+/**
+ * {@link RemoveUnusedImports} on what JDK 21 does not parse: module imports, which are final from JDK 25 on, and
+ * Markdown doc comments, from JDK 23 on.
+ */
 @EnabledForJreRange(min = JRE.JAVA_25)
 @Execution(ExecutionMode.CONCURRENT)
 final class RemoveUnusedImportsJava25Test {
@@ -43,6 +46,29 @@ final class RemoveUnusedImportsJava25Test {
             import module java.base;
             import java.util.List;
             class T { List<String> xs; }
+            """);
+    }
+
+    // The links of a Markdown doc comment keep the imports of the types they name, in a parameter type too, and the
+    // import that nothing names goes (google/google-java-format#1566). On JDK 21 the comment is a line comment, and all
+    // four imports go.
+    @Test
+    void markdownDocCommentLinksKeepTheirImports() throws FormatterException {
+        var input = """
+            import java.util.ArrayList;
+            import java.util.Collection;
+            import java.util.Map;
+            import java.util.Set;
+            /// [ArrayList] [Map.Entry#foo(Collection\\[\\])]
+            class Test {}
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import java.util.ArrayList;
+            import java.util.Collection;
+            import java.util.Map;
+            /// [ArrayList] [Map.Entry#foo(Collection\\[\\])]
+            class Test {}
             """);
     }
 }

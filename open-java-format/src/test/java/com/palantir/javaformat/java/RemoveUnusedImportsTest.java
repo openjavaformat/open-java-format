@@ -24,7 +24,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 /**
  * {@link RemoveUnusedImports} on its own, where a case under {@code test-cases-java17/imports} cannot show it. A case
  * fixes the imports before it formats, and formatting takes a doubled blank line away by itself, while the command line
- * formats first.
+ * formats first. A case would also hide a character that the source here writes as an escape.
  */
 @Execution(ExecutionMode.CONCURRENT)
 final class RemoveUnusedImportsTest {
@@ -82,5 +82,18 @@ final class RemoveUnusedImportsTest {
         assertThat(removeUnusedImports(input)).isEqualTo("""
             public class TestBug {}
             """);
+    }
+
+    // javac leaves an identifier-ignorable character such as the zero-width space out of the name, so the reference is
+    // to ArrayList (google/google-java-format#1566).
+    @Test
+    void javadocReferenceWithAZeroWidthSpaceKeepsItsImport() throws FormatterException {
+        var input = """
+            import java.util.ArrayList;
+            /** {@link Ar\u200BrayList} */
+            class Test {}
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo(input);
     }
 }
