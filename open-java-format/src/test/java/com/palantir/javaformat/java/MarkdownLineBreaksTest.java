@@ -166,9 +166,9 @@ final class MarkdownLineBreaksTest {
             ///     code
             """)).containsExactly(1, 2, 3);
         assertThat(verbatimLines("""
-            /// <div>
+            /// <pre>x</pre>
             ///     code
-            """)).containsExactly(2);
+            """)).containsExactly(1, 2);
     }
 
     @Test
@@ -280,6 +280,145 @@ final class MarkdownLineBreaksTest {
             /// Text <pre>
             /// Text.
             """)).isEmpty();
+    }
+
+    @Test
+    void anHtmlBlockInABlockQuoteIsVerbatimUpToABlankLine() {
+        // A continuation does not repeat the `>`, and an HTML block has no lazy continuation lines.
+        assertThat(verbatimLines("""
+            /// > <div>
+            /// > text
+            /// >
+            /// > text
+            """)).containsExactly(1, 2);
+        assertThat(verbatimLines("""
+            /// - > <p> text
+            ///   > text
+            ///
+            /// text
+            """)).containsExactly(1, 2);
+    }
+
+    @Test
+    void anHtmlBlockInABlockQuoteEndsWithTheQuote() {
+        assertThat(verbatimLines("""
+            /// > <p> one
+            /// > two
+            /// three
+            ///     four
+            """)).containsExactly(1, 2);
+    }
+
+    @Test
+    void anHtmlCommentInABlockQuoteIsVerbatimUpToItsEnd() {
+        assertThat(verbatimLines("""
+            /// > <!--
+            /// > hidden
+            /// >
+            /// > hidden -->
+            /// > text
+            /// > <!-- hidden --> text
+            /// > text
+            """)).containsExactly(1, 2, 4, 6);
+        assertThat(verbatimLines("""
+            /// > <?php
+            /// > ?>
+            /// > <!DOCTYPE
+            /// > html>
+            /// > <![CDATA[
+            /// > ]]>
+            /// > text
+            """)).containsExactly(1, 2, 3, 4, 5, 6);
+    }
+
+    @Test
+    void aLineThatIsATagStartsAnHtmlBlockInABlockQuoteUnlessItContinuesAParagraph() {
+        assertThat(verbatimLines("""
+            /// > <span class="note" data-x='1' hidden>
+            /// > text
+            /// >
+            /// > </span>
+            /// > text
+            """)).containsExactly(1, 2, 4, 5);
+        assertThat(verbatimLines("""
+            /// > text
+            /// > <span>
+            /// > text
+            /// > <span> text
+            """)).isEmpty();
+    }
+
+    @Test
+    void anHtmlBlockOutsideABlockQuoteIsWrapped() {
+        // There a continuation line stays in the HTML block, and in a list item it keeps the item's indentation.
+        assertThat(verbatimLines("""
+            /// <div>
+            /// text
+            /// - <div>
+            ///   text
+            """)).isEmpty();
+    }
+
+    @Test
+    void anHtmlBlockInAListItemEndsWithTheItem() {
+        // A line indented less than the text of the item ends the item, and the HTML block with it: the fence after it
+        // is a fence.
+        assertThat(verbatimLines("""
+            /// - <p> text
+            ///   text
+            /// text
+            /// ~~~
+            /// code
+            /// ~~~
+            """)).containsExactly(4, 5, 6);
+        assertThat(verbatimLines("""
+            /// > - <p> text
+            /// >   text
+            /// > ```
+            /// > code
+            /// > ```
+            """)).containsExactly(1, 2, 3, 4, 5);
+        assertThat(verbatimLines("""
+            /// > - <p> text
+            /// > text
+            /// > ```
+            /// > code
+            /// > ```
+            """)).containsExactly(1, 3, 4, 5);
+    }
+
+    @Test
+    void anIndentedLineInAnHtmlBlockIsHtml() {
+        // So it is wrapped whether or not the line that starts the block is: a wrapped first line continues the block.
+        assertThat(verbatimLines("""
+            /// <div>
+            ///     text
+            ///
+            ///     code
+            """)).containsExactly(4);
+        assertThat(verbatimLines("""
+            /// <p> text
+            /// text
+            ///     text
+            """)).isEmpty();
+        assertThat(verbatimLines("""
+            /// <!--
+            ///
+            ///     text -->
+            ///     code
+            """)).containsExactly(4);
+    }
+
+    @Test
+    void aPreInAnHtmlBlockIsVerbatimUpToItsEndTag() {
+        assertThat(verbatimLines("""
+            /// <div>
+            /// <pre>
+            /// code
+            /// </pre>
+            /// text
+            /// </div>
+            """)).containsExactly(2, 3, 4);
     }
 
     @Test

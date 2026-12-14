@@ -100,6 +100,18 @@ final class MarkdownLineBreaks {
     /** A code fence, as javadoc reads it: a backtick fence cannot have a backtick in its info string. */
     private static final Pattern CODE_FENCE = Pattern.compile("(`{3,})[^`]*|(~{3,}).*");
 
+    /**
+     * A line that is just an open or a closing tag, which starts an HTML block of type 7 where it does not continue a
+     * paragraph.
+     */
+    private static final Pattern HTML_TAG_LINE = Pattern.compile("""
+        (?: < [A-Za-z][A-Za-z0-9-]*
+            (?: \\s+ [A-Za-z_:][A-Za-z0-9_.:-]* (?: \\s*=\\s* (?: [^\\s"'=<>`]+ | '[^']*' | "[^"]*" ) )? )*
+            \\s* /?>
+          | </ [A-Za-z][A-Za-z0-9-]* \\s* > )
+        \\s*\
+        """, COMMENTS);
+
     /** A thematic break, a setext heading underline or a lone list marker, which end with their line. */
     private static final Pattern RULE = Pattern.compile("[-_*=][-_*= ]*");
 
@@ -112,10 +124,12 @@ final class MarkdownLineBreaks {
      * the lines of a fenced or an indented code block, those of the body of a {@code {@snippet :}} tag, and those of an
      * HTML block that starts with {@code <pre>}, {@code <textarea>}, {@code <script>} or {@code <style>}, up to the line
      * of its end tag. A wrap there would change the example the docs show, and in an indented code block the
-     * continuation would not even be code.
+     * continuation would not even be code. In a block quote, the lines of any HTML block are kept as well: the
+     * continuation does not repeat the {@code >}, and an HTML block has no lazy continuation lines, so the words after
+     * the break would leave the quote.
      *
      * <p>A line is code by the lines before it: an indented line after a blank line is code, after a line of text it is
-     * text, and after a snippet, which javadoc shows as a block of its own, code again. And the indentation that counts is what is left after javadoc removes the indentation that all lines of the
+     * text, after a snippet, which javadoc shows as a block of its own, code again, and in an HTML block, HTML. And the indentation that counts is what is left after javadoc removes the indentation that all lines of the
      * comment share. So it takes the whole run, which javac reads as one comment from JDK 23 on (JEP 467).
      *
      * <p>This is not a CommonMark parser. Where it cannot tell, it takes a line for code, which then stays as long as
@@ -181,7 +195,9 @@ final class MarkdownLineBreaks {
             FENCED_CODE,
             INDENTED_CODE,
             /** An HTML block of type 1, which ends with the line of its end tag. */
-            RAW_HTML
+            RAW_HTML,
+            /** Another HTML block, which ends with its end marker or at a blank line. */
+            HTML
         }
 
         private Leaf leaf = Leaf.NONE;
@@ -190,6 +206,14 @@ final class MarkdownLineBreaks {
         private String fence = "";
 
         private int fenceQuotes;
+
+        /** What ends the open HTML block: its end marker, or nothing for a blank line. */
+        private String htmlEnd = "";
+
+        /** Whether the open HTML block is in a block quote, and the indentation of the list item it is in, if any. */
+        private boolean htmlQuoted;
+
+        private int htmlIndent;
 
         /** The braces of a {@code {@snippet}} tag that are still open. */
         private int snippetBraces;
@@ -233,6 +257,26 @@ final class MarkdownLineBreaks {
             var quotes = QUOTE_MARKERS.matcher(line);
             quotes.lookingAt();
             var quoted = line.substring(quotes.end());
+            var containers = CONTAINER_MARKERS.matcher(line);
+            containers.lookingAt();
+            var rest = line.substring(containers.end());
+            var word = rest.substring(0, wordEnd(rest, 0));
+            if (leaf == Leaf.HTML) {
+                if ((htmlQuoted && quotes.end() == 0) || (!quoted.isBlank() && indentation(quoted) < htmlIndent)) {
+                    // A line without the quote marker ends the quote, and a line indented less than the text of the
+                    // list
+                    // item ends the item: an HTML block has no lazy continuation lines, so it ends with them.
+                    leaf = Leaf.NONE;
+                } else {
+                    var content = htmlQuoted ? quoted : line;
+                    if (htmlEnd.isEmpty() ? content.isBlank() : content.contains(htmlEnd)) {
+                        leaf = Leaf.NONE;
+                        return htmlQuoted && !content.isBlank();
+                    }
+                    // The text of a <pre> in the HTML block is kept as written all the same.
+                    return startsRawHtmlBlock(rest, word) || (htmlQuoted && !content.isBlank());
+                }
+            }
             if (quoted.isBlank()) {
                 if (leaf != Leaf.INDENTED_CODE) {
                     leaf = Leaf.NONE;
@@ -245,9 +289,6 @@ final class MarkdownLineBreaks {
                 leaf = Leaf.INDENTED_CODE;
                 return true;
             }
-            var containers = CONTAINER_MARKERS.matcher(line);
-            containers.lookingAt();
-            var rest = line.substring(containers.end());
             // A fence counts however far it is indented: in a nested list item it is, and wrongly taken for code, the
             // lines after it only stay long.
             var fenceMatcher = CODE_FENCE.matcher(rest);
@@ -257,16 +298,52 @@ final class MarkdownLineBreaks {
                 leaf = Leaf.FENCED_CODE;
                 return true;
             }
-            var word = rest.substring(0, wordEnd(rest, 0));
-            if (RAW_HTML_BLOCK.matcher(word).lookingAt()) {
-                leaf = RAW_HTML_BLOCK_END.matcher(rest).find() ? Leaf.NONE : Leaf.RAW_HTML;
+            if (startsRawHtmlBlock(rest, word)) {
                 return true;
             }
-            var endsWithItsLine = SINGLE_LINE_BLOCK.matcher(rest).lookingAt()
-                    || RULE.matcher(rest).matches()
-                    || HTML_BLOCK_START.matcher(word).lookingAt();
-            leaf = endsWithItsLine ? Leaf.NONE : Leaf.PARAGRAPH;
+            if (HTML_BLOCK_START.matcher(word).lookingAt()
+                    || (leaf != Leaf.PARAGRAPH && HTML_TAG_LINE.matcher(rest).matches())) {
+                // Up to its end, the lines of an HTML block are HTML, also where they are indented. In a block quote,
+                // a wrap would move the words after the break out of the quote.
+                htmlEnd = htmlBlockEnd(word);
+                htmlQuoted = containers.group().indexOf('>') >= 0;
+                // A list item in the quote, if any; a quote in a list item ends at a line without its marker.
+                var listItem = containers.group().substring(quotes.end());
+                htmlIndent = listItem.isBlank() || listItem.indexOf('>') >= 0 ? 0 : listItem.length();
+                leaf = !htmlEnd.isEmpty() && rest.indexOf(htmlEnd, 2) >= 0 ? Leaf.NONE : Leaf.HTML;
+                return htmlQuoted;
+            }
+            leaf = SINGLE_LINE_BLOCK.matcher(rest).lookingAt()
+                            || RULE.matcher(rest).matches()
+                    ? Leaf.NONE
+                    : Leaf.PARAGRAPH;
             return false;
+        }
+
+        /** Whether {@code word}, the first word of {@code rest}, starts an HTML block of type 1, such as a {@code <pre>}. */
+        private boolean startsRawHtmlBlock(String rest, String word) {
+            if (!RAW_HTML_BLOCK.matcher(word).lookingAt()) {
+                return false;
+            }
+            leaf = RAW_HTML_BLOCK_END.matcher(rest).find() ? Leaf.NONE : Leaf.RAW_HTML;
+            return true;
+        }
+
+        /**
+         * What ends the HTML block that starts with {@code word}: the end marker of a comment, a processing instruction,
+         * a declaration or a CDATA section, the types 2 to 5, and nothing for the others, which end at a blank line.
+         */
+        private static String htmlBlockEnd(String word) {
+            if (word.startsWith("<!--")) {
+                return "-->";
+            } else if (word.startsWith("<?")) {
+                return "?>";
+            } else if (word.startsWith("<![CDATA[")) {
+                return "]]>";
+            } else if (word.startsWith("<!")) {
+                return ">";
+            }
+            return "";
         }
 
         /** Whether {@code line} closes the open fenced code block: in as many block quotes, a fence at least as long. */
