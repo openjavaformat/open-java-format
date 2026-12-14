@@ -67,6 +67,34 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void aFenceIndentedFourBlanksMoreThanTheOpeningOneIsCode() {
+        // CommonMark allows a closing fence three blanks of indentation; this one is in a text block of the example.
+        assertThat(verbatimLines("""
+            /// ```java
+            /// String markdown = \"""
+            ///     ```
+            ///     \""";
+            /// code
+            /// ```
+            /// Text.
+            """)).containsExactly(1, 2, 3, 4, 5, 6);
+        assertThat(verbatimLines("""
+            /// ```
+            /// code
+            ///    ```
+            /// Text.
+            """)).containsExactly(1, 2, 3);
+        assertThat(verbatimLines("""
+            /// > - ```
+            /// >   code
+            /// >       ```
+            /// >   code
+            /// >   ```
+            /// > Text.
+            """)).containsExactly(1, 2, 3, 4, 5);
+    }
+
+    @Test
     void anUnclosedFenceRunsToTheEndOfTheComment() {
         assertThat(verbatimLines("""
             /// Text.

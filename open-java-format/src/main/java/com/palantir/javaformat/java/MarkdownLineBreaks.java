@@ -202,10 +202,15 @@ final class MarkdownLineBreaks {
 
         private Leaf leaf = Leaf.NONE;
 
-        /** The opening fence of the open fenced code block, and the number of block quotes it is in. */
+        /**
+         * The opening fence of the open fenced code block, the number of block quotes it is in, and its indentation in
+         * the innermost of them.
+         */
         private String fence = "";
 
         private int fenceQuotes;
+
+        private int fenceIndent;
 
         /** What ends the open HTML block: its end marker, or nothing for a blank line. */
         private String htmlEnd = "";
@@ -300,6 +305,7 @@ final class MarkdownLineBreaks {
             if (fenceMatcher.matches()) {
                 fence = fenceMatcher.group(1) != null ? fenceMatcher.group(1) : fenceMatcher.group(2);
                 fenceQuotes = CharMatcher.is('>').countIn(containers.group());
+                fenceIndent = indentInQuote(line, containers.end());
                 leaf = Leaf.FENCED_CODE;
                 return true;
             }
@@ -362,7 +368,12 @@ final class MarkdownLineBreaks {
             return "";
         }
 
-        /** Whether {@code line} closes the open fenced code block: in as many block quotes, a fence at least as long. */
+        /**
+         * Whether {@code line} closes the open fenced code block: in as many block quotes, a fence at least as long, and
+         * indented by at most three blanks more than the opening fence. CommonMark allows three blanks in the container
+         * of the block, whose indentation the opening fence stands for: a fence indented further is code, such as a
+         * fence in a text block of the example.
+         */
         private boolean closesFence(String line) {
             var start = skipWhitespace(line, 0);
             for (var i = 0; i < fenceQuotes; i++) {
@@ -375,7 +386,22 @@ final class MarkdownLineBreaks {
             while (end < line.length() && line.charAt(end) == fence.charAt(0)) {
                 end++;
             }
-            return end - start >= fence.length() && line.substring(end).isBlank();
+            return end - start >= fence.length()
+                    && line.substring(end).isBlank()
+                    && indentInQuote(line, start) <= fenceIndent + 3;
+        }
+
+        /**
+         * The column of {@code index} in {@code line} counted from the text of the innermost block quote: after the last
+         * {@code >} before it and the blank after that, or from the start of the line.
+         */
+        private static int indentInQuote(String line, int index) {
+            var quote = line.lastIndexOf('>', index - 1);
+            if (quote < 0) {
+                return index;
+            }
+            var text = line.startsWith(" ", quote + 1) ? quote + 2 : quote + 1;
+            return Math.max(0, index - text);
         }
 
         private static int indentation(String line) {

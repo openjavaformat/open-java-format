@@ -4,7 +4,7 @@
 # heading, but continues the paragraph after a line of text. The text around the code is still wrapped. A comment ends
 # at a blank line, so the unclosed fence of the first comment of `fenceIsClosedByTheEndOfTheComment` leaves the second
 # alone. The text after an HTML comment on its line belongs to the comment's HTML block, so that line is not wrapped
-# either: on a line of its own the text would start a paragraph, and the code line after it would continue it. #344
+# either: on a line of its own the text would start a paragraph, and the code line after it would continue it. A fence indented four blanks more than the opening one is code. #344
 ----------
 class T {
   /// ```java
@@ -51,6 +51,14 @@ class T {
   /// <!-- note --> The client keeps its connections open until it is closed, so a long-running application should create one.
   ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
   void codeAfterAnHtmlComment() {}
+
+  /// ```java
+  /// String markdown = """
+  ///     ```
+  ///     """;
+  /// var result = someService.doSomethingVeryLongNamedWith(argumentNumberOne, argumentNumberTwo, three, four, five, six);
+  /// ```
+  void fenceInATextBlock() {}
 }
 ----------
 class T {
@@ -102,4 +110,12 @@ class T {
     /// <!-- note --> The client keeps its connections open until it is closed, so a long-running application should create one.
     ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
     void codeAfterAnHtmlComment() {}
+
+    /// ```java
+    /// String markdown = """
+    ///     ```
+    ///     """;
+    /// var result = someService.doSomethingVeryLongNamedWith(argumentNumberOne, argumentNumberTwo, three, four, five, six);
+    /// ```
+    void fenceInATextBlock() {}
 }
