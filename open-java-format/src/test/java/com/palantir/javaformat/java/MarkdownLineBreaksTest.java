@@ -465,6 +465,36 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void aBlockTagStartsTheMarkdownOver() {
+        // Javadoc reads the text of a block tag as Markdown of its own: the HTML block before it ends there.
+        assertThat(verbatimLines("""
+            /// <p>Converted from a classic doc comment.
+            /// @param x for example:
+            /// ```
+            /// code
+            /// ```
+            """)).containsExactly(3, 4, 5);
+        assertThat(verbatimLines("""
+            /// Text.
+            ///
+            ///     code
+            /// @return text
+            ///     more text
+            ///     @throws IllegalStateException more text
+            """)).containsExactly(3);
+    }
+
+    @Test
+    void aLineThatStartsWithAnAtInIndentedCodeIsCode() {
+        assertThat(verbatimLines("""
+            /// Text.
+            ///
+            ///     @Override
+            ///     code
+            """)).containsExactly(3, 4);
+    }
+
+    @Test
     void theBodyOfASnippetIsVerbatimUpToTheBraceThatClosesTheTag() {
         assertThat(verbatimLines("""
             /// Example: {@snippet lang=java :

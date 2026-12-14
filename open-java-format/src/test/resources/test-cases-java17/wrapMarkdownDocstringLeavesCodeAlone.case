@@ -4,7 +4,8 @@
 # heading, but continues the paragraph after a line of text. The text around the code is still wrapped. A comment ends
 # at a blank line, so the unclosed fence of the first comment of `fenceIsClosedByTheEndOfTheComment` leaves the second
 # alone. The text after an HTML comment on its line belongs to the comment's HTML block, so that line is not wrapped
-# either: on a line of its own the text would start a paragraph, and the code line after it would continue it. A fence indented four blanks more than the opening one is code. #344
+# either: on a line of its own the text would start a paragraph, and the code line after it would continue it. A fence indented four blanks more than the opening one is code. The HTML block of
+# `fenceInABlockTagAfterHtml` ends at the `@param`, where javadoc starts the Markdown over, so the fence is a fence. #344
 ----------
 class T {
   /// ```java
@@ -59,6 +60,13 @@ class T {
   /// var result = someService.doSomethingVeryLongNamedWith(argumentNumberOne, argumentNumberTwo, three, four, five, six);
   /// ```
   void fenceInATextBlock() {}
+
+  /// <p>Converted from a classic doc comment.
+  /// @param x for example:
+  /// ```
+  /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+  /// ```
+  void fenceInABlockTagAfterHtml(int x) {}
 }
 ----------
 class T {
@@ -118,4 +126,11 @@ class T {
     /// var result = someService.doSomethingVeryLongNamedWith(argumentNumberOne, argumentNumberTwo, three, four, five, six);
     /// ```
     void fenceInATextBlock() {}
+
+    /// <p>Converted from a classic doc comment.
+    /// @param x for example:
+    /// ```
+    /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+    /// ```
+    void fenceInABlockTagAfterHtml(int x) {}
 }

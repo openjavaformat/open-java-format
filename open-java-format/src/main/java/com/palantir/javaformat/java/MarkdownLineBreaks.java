@@ -117,6 +117,9 @@ final class MarkdownLineBreaks {
 
     private static final String SNIPPET_TAG = "{@snippet";
 
+    /** A block tag, such as {@code @param}, which javadoc reads where a line starts with it. */
+    private static final Pattern BLOCK_TAG = Pattern.compile("\\s*@[A-Za-z]");
+
     private MarkdownLineBreaks() {}
 
     /**
@@ -271,6 +274,13 @@ final class MarkdownLineBreaks {
             containers.lookingAt();
             var rest = line.substring(containers.end());
             var word = rest.substring(0, wordEnd(rest, 0));
+            if (BLOCK_TAG.matcher(line).lookingAt()
+                    && !(indentation(line) >= CODE_INDENT && (leaf == Leaf.NONE || leaf == Leaf.INDENTED_CODE))) {
+                // Javadoc reads the text of a block tag as Markdown of its own, which starts with a paragraph: the
+                // blocks open before the tag end there. In an indented code block the line is code, not a tag.
+                leaf = Leaf.PARAGRAPH;
+                return false;
+            }
             if (leaf == Leaf.HTML) {
                 if ((htmlQuoted && quotes.end() == 0) || (!quoted.isBlank() && indentation(quoted) < htmlIndent)) {
                     // A line without the quote marker ends the quote, and a line indented less than the text of the
