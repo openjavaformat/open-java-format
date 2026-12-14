@@ -28,10 +28,12 @@ import java.util.regex.Pattern;
  * classic doc comment.
  *
  * <p>The rules look at one line at a time: before JDK 23 javac hands every {@code ///} line over as a comment of its
- * own, so nothing else of the comment is known. Where a word may or may not start a block, it is taken to start one,
- * which only moves the break a word earlier. The words follow google-java-format's, see
- * <a href="https://github.com/google/google-java-format/pull/1543">google-java-format#1543</a>, except that any
- * ordered list number counts, not only 1: inside a list item, {@code 2.} starts the next item.
+ * own, so nothing else of the comment is known. Where a word may or may not start a block, it is taken to start one:
+ * the line then breaks before an earlier word, or stays long if there is none. The words follow google-java-format's,
+ * see <a href="https://github.com/google/google-java-format/pull/1543">google-java-format#1543</a>, with two
+ * differences. Any ordered list number counts, not only 1: inside a list item, {@code 2.} starts the next item. And no
+ * word that starts with a pipe goes first on a line: javadoc reads such a line as text unless a delimiter row follows,
+ * but {@link #mayWrap} takes it for a table row and leaves it long.
  */
 final class MarkdownLineBreaks {
 
@@ -131,6 +133,7 @@ final class MarkdownLineBreaks {
         }
         var word = line.substring(start, wordEnd(line, start));
         return switch (word.charAt(0)) {
+            // A block quote needs no blank after its `>`, and a line that starts with a pipe is taken for a table row.
             case '>', '|' -> true;
             case '+' -> word.equals("+");
             case '~' -> word.startsWith("~~~");

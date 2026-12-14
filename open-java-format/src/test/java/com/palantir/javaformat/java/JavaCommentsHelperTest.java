@@ -127,8 +127,8 @@ final class JavaCommentsHelperTest {
     @Test
     void aMarkdownLineIsNotWrappedBeforeAWordThatStartsABlock() throws Exception {
         // First on a line, CommonMark reads these as a list item, a block quote, a heading, a thematic break or a
-        // setext heading underline, a table delimiter row, a code fence or an HTML block; a leading pipe reads as a
-        // table row.
+        // setext heading underline, a table delimiter row, a code fence or an HTML block. A line that starts with a
+        // pipe is taken for a table row, which is never wrapped, so a wrap does not make one either.
         var words = ("- + * > >= >b # ###### 1. 1) 01. 2. 10) = == --- *** ___ | |-| :-- --: ``` ```java ```` ~~~"
                         + " <div> <div </div> <p> <li> <UL> <pre> <script> <!-- <?xml <!DOCTYPE <![CDATA[")
                 .split(" ", -1);

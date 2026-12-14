@@ -1,9 +1,10 @@
 # A `///` comment is Markdown (JEP 467). Wrapped where each of these lines reaches the limit, the continuation would
 # start with `-`, `>`, `#`, `1.`, `---`, a code fence or `<div>`, and javadoc would read a list, a block quote, a
-# heading, a thematic break, a code block or an HTML block there; a line that starts with `|` reads as a table row.
-# So the line breaks a word earlier. A list item keeps its text on its line, and a heading or a table row is not
-# wrapped at all, since either ends with its line; nor is an HTML block in a list item, which the wrapped words would
-# leave. The cases follow google-java-format#1543.
+# heading, a thematic break, a code block or an HTML block there. A line that starts with `|` is taken for a table
+# row, which is not wrapped, so a wrap does not start one either. Each line breaks before an earlier word instead.
+# A list item keeps its text on its line, and a heading or a table row is not wrapped at all, since either ends with
+# its line; nor is an HTML block in a list item, which the wrapped words would leave. The cases follow
+# google-java-format#1543.
 ----------
 class T {
   /// Returns the number of elements in the given range of the array, which is by design equal to the difference `end - start`.
