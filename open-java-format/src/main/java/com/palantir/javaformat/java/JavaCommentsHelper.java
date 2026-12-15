@@ -215,7 +215,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
     }
 
     /** Where a line comment can be wrapped: at whitespace after its slashes and its first word. */
-    private static final class LineCommentBreaks {
+    static final class LineCommentBreaks {
         private final String line;
 
         /** Where a {@code ///} line, which is Markdown, can be wrapped; {@code null} for any other line comment. */
@@ -269,7 +269,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
          * which is there to keep the words on either side of it on one line. On a {@code ///} line the continuation
          * line must not start a Markdown block either, see {@link MarkdownLineBreaks#mayBreakAt}.
          */
-        private boolean mayBreakAt(int index) {
+        boolean mayBreakAt(int index) {
             return CharMatcher.breakingWhitespace().matches(line.charAt(index))
                     && (markdown == null || markdown.mayBreakAt(index));
         }
