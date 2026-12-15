@@ -182,6 +182,7 @@ public class GoogleImportStyleTest {
                     "// BEGIN-STRIP",
                     "import com.google.testing.testsize.MediumTest;",
                     "import com.google.testing.testsize.MediumTestAttribute;",
+                    "",
                     "// END-STRIP",
                     "",
                     "class B74235047 {}"
@@ -230,11 +231,11 @@ public class GoogleImportStyleTest {
                     "class B74235047 {}"
                 },
                 {
+                    "// MOE: begin_strip",
                     "import a.A;",
                     "import b.B;",
                     "// MOE: end_strip",
                     "import c.C;",
-                    "// MOE: begin_strip",
                     "",
                     "class B74235047 {}"
                 }
