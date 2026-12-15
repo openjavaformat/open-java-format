@@ -111,17 +111,22 @@ final class JavaInputTest {
 
     @Test
     void aRunAfterCodeIsSplitAtEveryKindOfLineBreak() throws Exception {
-        for (var lineBreak : List.of("\r\n", "\r")) {
+        for (var lineBreak : List.of("\n", "\r\n", "\r")) {
             var text = """
                 class T {
                     int x; /// first line
-                    /// second line
-                           /// third line
+                           /// second line
+                    /// third line
+                           /// fourth line
                     int y;
                 }
                 """.replace("\n", lineBreak);
 
-            assertThat(comments(text)).containsExactly("/// first line", "/// second line", "/// third line");
+            assertThat(comments(text))
+                    .containsExactly(
+                            "/// first line" + lineBreak + "           /// second line",
+                            "/// third line",
+                            "/// fourth line");
         }
     }
 
