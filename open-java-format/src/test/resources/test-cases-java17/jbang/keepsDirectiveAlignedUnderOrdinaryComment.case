@@ -1,0 +1,10 @@
+# A directive can share a tok with an ordinary line comment. Only the ordinary comment gets a space.
+----------
+/* License */ //note
+              //DEPS c:d:1
+class Hello {}
+----------
+/* License */
+// note
+//DEPS c:d:1
+class Hello {}
