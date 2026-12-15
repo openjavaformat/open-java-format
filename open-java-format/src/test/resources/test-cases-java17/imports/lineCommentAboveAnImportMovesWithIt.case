@@ -1,0 +1,16 @@
+# A // comment on the line above an import is about that import: it moves with it when the imports are sorted.
+----------
+import java.util.Map;
+// the rows
+import java.util.ArrayList;
+class Test {
+  ArrayList<Map<String, String>> maps;
+}
+----------
+// the rows
+import java.util.ArrayList;
+import java.util.Map;
+
+class Test {
+    ArrayList<Map<String, String>> maps;
+}

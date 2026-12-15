@@ -96,4 +96,66 @@ final class RemoveUnusedImportsTest {
 
         assertThat(removeUnusedImports(input)).isEqualTo(input);
     }
+
+    // The comments at the end of an unused import's line are about it, as ImportOrderer takes them, and go with it.
+    @Test
+    void commentsOnTheLineOfAnUnusedImportGoWithIt() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; /* first */ // the first
+            import com.foo.Unused2; /* the second,
+               on two lines */
+            import com.foo.Used;
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used;
+
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    // A doc comment at the end of an unused import's line documents what is below it, and stays.
+    @Test
+    void javadocOnTheLineOfAnUnusedImportStays() throws FormatterException {
+        var input = """
+            import com.foo.Used;
+            import com.foo.Unused; /** Javadoc for class. */
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used;
+            /** Javadoc for class. */
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    @Test
+    void markdownDocCommentOnTheLineOfAnUnusedImportStays() throws FormatterException {
+        var input = """
+            import com.foo.Used;
+            import com.foo.Unused; /// Markdown doc for class.
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used;
+            /// Markdown doc for class.
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
 }

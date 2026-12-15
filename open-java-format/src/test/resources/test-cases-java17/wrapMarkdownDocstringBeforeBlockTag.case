@@ -1,0 +1,13 @@
+# Javadoc reads a word that starts with `@` first on a line of a `///` comment as a block tag, as it does in a classic
+# doc comment: a wrap right before `@deprecated` would deprecate the method. So the line breaks a word earlier.
+----------
+class T {
+  /// Kept for the callers that cannot move yet; the migration guide says when it goes away and replaces the old @deprecated tag.
+  void m() {}
+}
+----------
+class T {
+    /// Kept for the callers that cannot move yet; the migration guide says when it goes away and replaces the
+    /// old @deprecated tag.
+    void m() {}
+}

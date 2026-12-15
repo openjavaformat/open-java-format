@@ -1,0 +1,98 @@
+# A `///` comment is Markdown (JEP 467). Wrapped where each of these lines reaches the limit, the continuation would
+# start with `-`, `>`, `#`, `1.`, `---`, a code fence or `<div>`, and javadoc would read a list, a block quote, a
+# heading, a thematic break, a code block or an HTML block there. A line that starts with `|` is taken for a table
+# row, which is not wrapped, so a wrap does not start one either. Each line breaks before an earlier word instead.
+# A list item keeps its text on its line, and a heading or a table row is not wrapped at all, since either ends with
+# its line; nor is an HTML block in a list item, which the wrapped words would leave. The cases follow
+# google-java-format#1543.
+----------
+class T {
+  /// Returns the number of elements in the given range of the array, which is by design equal to the difference `end - start`.
+  void m1() {}
+
+  /// Throws an exception if the requested indices are out of bounds for the array, which is the case just when `start > end`.
+  void m2() {}
+
+  /// Returns the formatted identifier for the element, which is prefixed in each and every case by its section marker # 1 in the output.
+  void m3() {}
+
+  /// When validating the configured options in order, the processor always looks at and then checks the first option 1. first here.
+  void m4() {}
+
+  /// Separates the header section from the body section using a standard, well known separator marker token sequence --- in between.
+  void m5() {}
+
+  /// Returns the delimiter used for separating the fenced sections in the output, which is always written as ````a ``` b````.
+  void m6() {}
+
+  /// Use this helper method when rendering an inline element rather than what would otherwise be a standalone block <div> element.
+  void m7() {}
+
+  /// Returns the bitwise union produced by combining the first flag mask with the second flag, which is written as `a | b`.
+  void m8() {}
+
+  /// Returns the result of evaluating the sequence of operators in the given expression, which is then written as `a - + > b`.
+  void m9() {}
+
+  /// - https://example.com/a/very/long/path/that/goes/on/and/on/without/a/single/blank/in/it/until/it/reaches/the/end/of/the/line and more
+  void url() {}
+
+  /// ## A heading that has grown longer than the line can hold, and stays on one line because a heading ends with it
+  void heading() {}
+
+  /// | Option | What it does when it is set, which takes more words to explain than the line can hold at all | Default |
+  void table() {}
+
+  /// - <p>Returns the cached value when there is one, and otherwise computes it once and keeps it for the next call.
+  void htmlInListItem() {}
+}
+----------
+class T {
+    /// Returns the number of elements in the given range of the array, which is by design equal to the difference
+    /// `end - start`.
+    void m1() {}
+
+    /// Throws an exception if the requested indices are out of bounds for the array, which is the case just when
+    /// `start > end`.
+    void m2() {}
+
+    /// Returns the formatted identifier for the element, which is prefixed in each and every case by its section
+    /// marker # 1 in the output.
+    void m3() {}
+
+    /// When validating the configured options in order, the processor always looks at and then checks the first
+    /// option 1. first here.
+    void m4() {}
+
+    /// Separates the header section from the body section using a standard, well known separator marker token
+    /// sequence --- in between.
+    void m5() {}
+
+    /// Returns the delimiter used for separating the fenced sections in the output, which is always written
+    /// as ````a ``` b````.
+    void m6() {}
+
+    /// Use this helper method when rendering an inline element rather than what would otherwise be a standalone
+    /// block <div> element.
+    void m7() {}
+
+    /// Returns the bitwise union produced by combining the first flag mask with the second flag, which is written as
+    /// `a | b`.
+    void m8() {}
+
+    /// Returns the result of evaluating the sequence of operators in the given expression, which is then written as
+    /// `a - + > b`.
+    void m9() {}
+
+    /// - https://example.com/a/very/long/path/that/goes/on/and/on/without/a/single/blank/in/it/until/it/reaches/the/end/of/the/line and more
+    void url() {}
+
+    /// ## A heading that has grown longer than the line can hold, and stays on one line because a heading ends with it
+    void heading() {}
+
+    /// | Option | What it does when it is set, which takes more words to explain than the line can hold at all | Default |
+    void table() {}
+
+    /// - <p>Returns the cached value when there is one, and otherwise computes it once and keeps it for the next call.
+    void htmlInListItem() {}
+}
