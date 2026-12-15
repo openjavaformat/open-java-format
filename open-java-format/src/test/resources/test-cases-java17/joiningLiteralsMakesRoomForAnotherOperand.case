@@ -1,0 +1,16 @@
+# Joining the literals frees enough space for the key on the first line. The key used to move there only on the
+# second run (#343).
+----------
+class T {
+    void report(String prefix, String key) {
+        warn("The " + "requested property " + "in the current environment cannot be loaded because"
+                + " " + "the setting " + prefix + key + " is missing.");
+    }
+}
+----------
+class T {
+    void report(String prefix, String key) {
+        warn("The requested property in the current environment cannot be loaded because the setting " + prefix + key
+                + " is missing.");
+    }
+}
