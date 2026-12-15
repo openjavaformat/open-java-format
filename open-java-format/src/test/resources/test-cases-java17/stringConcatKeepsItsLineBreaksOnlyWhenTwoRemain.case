@@ -1,0 +1,39 @@
+# A string concatenation keeps the line breaks of its input when at least two of them remain. A break after a `+` at
+# the end of a line goes to the next `+`, and the one after the last `+` is lost, so three lines of input could keep a
+# single break and print two lines; the second run, which kept breaks only from three lines on, laid them out anew
+# (#343).
+----------
+class T {
+    void f(String key, String value, Object[] attribs, int i, String name, Class<?> holder) {
+        throw new IllegalArgumentException(
+                "Value of '" + key +
+                "' request property was '" + value +
+                "' when it must be either 'i', 'a' or 'd'");
+    }
+
+    void g() {
+        if (attributes.containsKey(oid))
+            throw new IllegalArgumentException(
+                      "PKCSAttribute " + attribs[i].getOID() +
+                      " duplicated while constructing " +
+                      "PKCS9Attributes.");
+        System.out.println("[LF_RESOLVE] " + holder.getName() + " " + name + " " +
+                shortenSignature(basicTypeSignature(type)) +
+                (resolvedMember != null ? " (success)" : " (fail)"));
+    }
+}
+----------
+class T {
+    void f(String key, String value, Object[] attribs, int i, String name, Class<?> holder) {
+        throw new IllegalArgumentException(
+                "Value of '" + key + "' request property was '" + value + "' when it must be either 'i', 'a' or 'd'");
+    }
+
+    void g() {
+        if (attributes.containsKey(oid))
+            throw new IllegalArgumentException(
+                    "PKCSAttribute " + attribs[i].getOID() + " duplicated while constructing PKCS9Attributes.");
+        System.out.println("[LF_RESOLVE] " + holder.getName() + " " + name + " "
+                + shortenSignature(basicTypeSignature(type)) + (resolvedMember != null ? " (success)" : " (fail)"));
+    }
+}
