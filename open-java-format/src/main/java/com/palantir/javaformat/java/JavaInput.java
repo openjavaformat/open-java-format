@@ -688,10 +688,6 @@ public final class JavaInput extends Input {
                 while (next < end && " \t\f".indexOf(text.charAt(next)) != -1) {
                     next++;
                 }
-                if (next >= end) {
-                    // A line break that ends the comment stays with it, as with a comment of one line.
-                    break;
-                }
                 result.add(new RawTok(null, lineStart, i));
                 result.add(new RawTok(null, i, next));
                 lineStart = next;
