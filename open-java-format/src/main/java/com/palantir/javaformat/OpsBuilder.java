@@ -622,10 +622,8 @@ public final class OpsBuilder {
 
                     for (Input.Tok tokAfter : token.getToksAfter()) {
                         if (tokAfter.isComment()) {
-                            boolean breakAfter = tokAfter.isJavadocComment()
-                                    || (tokAfter.isSlashStarComment()
-                                            && tokenOp.breakAndIndentTrailingComment()
-                                                    .isPresent());
+                            boolean breakAfter = tokAfter.isSlashStarComment()
+                                    && tokenOp.breakAndIndentTrailingComment().isPresent();
                             if (breakAfter) {
                                 tokOps.put(
                                         tokAfterPos,
