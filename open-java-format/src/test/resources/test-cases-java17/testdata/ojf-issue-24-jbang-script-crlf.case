@@ -30,8 +30,8 @@ class hello implements Runnable {
 import picocli.CommandLine;
 // SOURCES Helper.java
 import picocli.CommandLine.Command;
-// RUNTIME_OPTIONS --enable-preview
 
+// RUNTIME_OPTIONS --enable-preview
 @Command(name = "hello", mixinStandardHelpOptions = true)
 class hello implements Runnable {
     // DEPS org.example:in-class:1.0

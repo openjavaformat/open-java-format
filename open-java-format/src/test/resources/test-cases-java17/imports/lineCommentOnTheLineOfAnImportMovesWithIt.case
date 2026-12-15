@@ -1,0 +1,14 @@
+# A // comment at the end of an import's line is about that import: it moves with it when the imports are sorted.
+----------
+import java.util.Map; // the rows
+import java.util.ArrayList;
+class Test {
+  ArrayList<Map<String, String>> maps;
+}
+----------
+import java.util.ArrayList;
+import java.util.Map; // the rows
+
+class Test {
+    ArrayList<Map<String, String>> maps;
+}
