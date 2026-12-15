@@ -157,6 +157,13 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void onlyTheFirstLineOfTheFirstTokCanBeAShellCommand() throws Exception {
+        var rewritten = rewriteInHeader("///usr/bin/env jbang\n///usr/bin/env java", 0);
+
+        assertThat(rewritten).isEqualTo("///usr/bin/env jbang\n/// usr/bin/env java");
+    }
+
+    @Test
     void aShellLineAndItsRunComeOutAsWithATokPerLine() throws Exception {
         // The shell line is longer than the limit and is not wrapped; the line after it is wrapped, and the indented
         // one is moved to the column of the run, as each would be as a tok of its own before JDK 23.

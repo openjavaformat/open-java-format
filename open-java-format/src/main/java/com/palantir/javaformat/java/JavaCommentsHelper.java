@@ -61,17 +61,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
             lines.add(CharMatcher.whitespace().trimTrailingFrom(it.next()));
         }
         if (tok.isSlashSlashComment()) {
-            if (isJBangHeaderLine(tok)) {
-                // From JDK 23 on, javac hands a shell line such as `///usr/bin/env jbang` over in one tok with the
-                // `///` lines after it. Only the shell line stays as written: the rest is formatted as it is before
-                // JDK 23, where each of these lines is a tok of its own.
-                var rest = lines.subList(1, lines.size());
-                if (rest.isEmpty()) {
-                    return lines.get(0);
-                }
-                return lines.get(0) + lineSeparator + " ".repeat(column0) + indentLineComments(rest, column0);
-            }
-            return indentLineComments(lines, column0);
+            var wrapped = wrapLineComments(lines, column0, tok.getIndex());
+            return indentLineComments(wrapped, column0);
         } else if (javadocShaped(lines)) {
             return indentJavadoc(lines, column0);
         } else {
@@ -109,10 +100,9 @@ public final class JavaCommentsHelper implements CommentsHelper {
         return builder.toString();
     }
 
-    // Wraps and re-indents line comments. A line that ends where the comment was wrapped can end in a Unicode space
+    // Re-indents wrapped line comments. A line that ends where the comment was wrapped can end in a Unicode space
     // such as U+00A0, which String.trim() keeps and the next run's trimTrailingFrom drops, so it goes here already.
     private String indentLineComments(List<String> lines, int column0) {
-        lines = wrapLineComments(lines, column0);
         StringBuilder builder = new StringBuilder();
         builder.append(CharMatcher.whitespace().trimFrom(lines.get(0)));
         String indentString = " ".repeat(column0);
@@ -127,17 +117,16 @@ public final class JavaCommentsHelper implements CommentsHelper {
     // JBang reads the directives of a script, such as `//DEPS info.picocli:picocli:4.7.6`, from the line comments
     // before its first line of code, and a shell runs the first line, `///usr/bin/env jbang "$0" "$@" ; exit $?`, when
     // the file is executed. A space after the slashes or a wrapped line breaks both, so these lines stay as written.
-    // Only the first line of the tok counts, and the patterns below match within it, never across its line break: a
-    // `///` line is never a directive, and the shell runs the first line only.
+    // Check each line separately. From JDK 23 on, javac puts the shell line in one tok with the following `///`
+    // lines. On every JDK, JavaInput can join aligned line comments after a block comment into one tok.
     // https://www.jbang.dev/documentation/jbang/latest/script-directives.html
-    private boolean isJBangHeaderLine(Tok tok) {
-        if (tok.getIndex() >= firstTokenIndex) {
+    private boolean isJBangHeaderLine(String line, int tokIndex, int lineIndex) {
+        if (tokIndex >= firstTokenIndex) {
             return false;
         }
-        String text = tok.getOriginalText();
-        boolean firstLine = tok.getIndex() == 0;
-        return isJBangDirective(text)
-                || (firstLine && SHELL_COMMAND.matcher(text).lookingAt());
+        var firstLine = tokIndex == 0 && lineIndex == 0;
+        return isJBangDirective(line)
+                || (firstLine && SHELL_COMMAND.matcher(line).lookingAt());
     }
 
     // The directive names JBang knows, from dev.jbang.source.parser.Directives.Names.
@@ -285,15 +274,19 @@ public final class JavaCommentsHelper implements CommentsHelper {
         }
     }
 
-    private List<String> wrapLineComments(List<String> lines, int column0) {
+    private List<String> wrapLineComments(List<String> lines, int column0, int tokIndex) {
         List<String> result = new ArrayList<>();
-        for (String line : lines) {
+        for (var i = 0; i < lines.size(); i++) {
             // From JDK 23 on, javac returns a run of `///` markdown lines as a single comment tok, so
             // every line after the first still carries its source indentation. indentLineComments
             // trims and re-indents all of them, so both the slash prefix and the width budget have to
             // be read from the trimmed text: otherwise the prefix comes back empty and the wrapped
             // remainder is emitted as bare code.
-            line = CharMatcher.whitespace().trimLeadingFrom(line);
+            var line = CharMatcher.whitespace().trimLeadingFrom(lines.get(i));
+            if (isJBangHeaderLine(line, tokIndex, i)) {
+                result.add(line);
+                continue;
+            }
             line = addMissingSpace(line);
             if (NonNlsMarkers.isMarkersOnly(line)) {
                 // Eclipse reads the markers only on the line of their literal, so a run of them is never wrapped.
