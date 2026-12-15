@@ -367,6 +367,87 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aRunWithALineLackingTheBlankGetsOneOnEveryLineWithText() throws Exception {
+        // Javadoc removes the indentation that all lines share. A blank after `///text` alone would raise it from 0 to
+        // 1, and `code();` would be indented by three blanks instead of four, which is no longer a code block. #348
+        assertThat(rewrittenRun("///text", "///", "///    code();"))
+                .containsExactly("/// text", "///", "///     code();");
+        // A list item's paragraph stays in the item, and a fenced code line keeps its two blanks.
+        assertThat(rewrittenRun("///- item", "///", "///  more", "///```", "///  x();", "///```"))
+                .containsExactly("/// - item", "///", "///   more", "/// ```", "///   x();", "/// ```");
+        // A line that has the blank already gets a second one, so that it keeps its place relative to the others.
+        assertThat(rewrittenRun("/// a", "///b", "/// c")).containsExactly("///  a", "/// b", "///  c");
+    }
+
+    @Test
+    void aRunInWhichNoLineLacksTheBlankStaysAsItIs() throws Exception {
+        // An IDE marker and a blank other than U+0020 after the slashes do not lack it.
+        var run = List.of("/// text", "///", "///    code();", "///noinspection foo", "///\u00a0bar", "///\tbaz");
+
+        assertThat(rewrittenRun(run.toArray(String[]::new))).containsExactlyElementsOf(run);
+    }
+
+    @Test
+    void theLinesThatDoNotLackTheBlankGetItWithTheOthers() throws Exception {
+        // Each line keeps its indentation relative to the others: javac counts a tab or a no-break space after the
+        // slashes as a character like any other.
+        assertThat(rewrittenRun("///a", "///noinspection foo", "///\u00a0bar", "///\tbaz"))
+                .containsExactly("/// a", "/// noinspection foo", "/// \u00a0bar", "/// \tbaz");
+    }
+
+    @Test
+    void aRunWithALineOfMoreSlashesStaysAsWritten() throws Exception {
+        // javac reads such a line as text that starts with a slash, at no indentation: a blank added to the other lines
+        // would move them relative to it, and one added to it would change its text or break up a line of slashes.
+        assertThat(rewrittenRun("////////", "///Header", "////////"))
+                .containsExactly("////////", "///Header", "////////");
+        assertThat(rewrittenRun("/// text", "////foo")).containsExactly("/// text", "////foo");
+        // A run of such lines only is not Markdown, and gets the space as a `//` comment does.
+        assertThat(rewrittenRun("////foo", "////bar")).containsExactly("//// foo", "//// bar");
+    }
+
+    @Test
+    void aWrappedLineOfASpacedRunKeepsTheBlank() throws Exception {
+        var text = "///" + wordsOfLength(Style.OJF.maxLineLength() - COLUMN - "///".length() + 5);
+
+        var lines = rewrittenRun(text, "/// More.");
+
+        assertThat(lines).hasSize(3);
+        assertThat(lines.get(0)).startsWith("/// word");
+        assertThat(lines.get(1)).startsWith("/// word");
+        assertThat(lines.get(2)).isEqualTo("///  More.");
+    }
+
+    @Test
+    void theShellLineOfAJBangScriptDoesNotSpaceTheLinesAfterIt() throws Exception {
+        // The shell line stays as written, so it is left out when the run's other lines are checked for the blank.
+        var source = "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?\n/// Says hello.\nclass Hello {}\n";
+        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
+        var helper = new JavaCommentsHelper(new JavaInput(source), options);
+        var line = "/// Says hello.";
+        var tok = new JavaInput.Tok(1, line, line, source.indexOf(line), 0, false, null);
+
+        assertThat(helper.rewrite(tok, options.maxLineLength(), 0)).isEqualTo(line);
+    }
+
+    @Test
+    @SuppressWarnings("FormatStringConcatenation") // Written out like the input, not as a template
+    void addMissingSpacesSpacesTheLinesOfARunTok() {
+        // The flat text of a comment, as the layout measures it; the line breaks and the blanks before the slashes
+        // stay.
+        for (var lineBreak : List.of("\n", "\r\n", "\r")) {
+            assertThat(JavaCommentsHelper.addMissingSpaces("/// a" + lineBreak + "    ///b"))
+                    .isEqualTo("///  a" + lineBreak + "    /// b");
+            assertThat(JavaCommentsHelper.addMissingSpaces("//a" + lineBreak + "    // b"))
+                    .isEqualTo("// a" + lineBreak + "    // b");
+        }
+        assertThat(JavaCommentsHelper.addMissingSpaces("///foo")).isEqualTo("/// foo");
+        assertThat(JavaCommentsHelper.addMissingSpaces("////foo")).isEqualTo("//// foo");
+        assertThat(JavaCommentsHelper.addMissingSpaces("//noinspection unchecked"))
+                .isEqualTo("//noinspection unchecked");
+    }
+
+    @Test
     void anOrdinaryLineCommentStillWraps() throws Exception {
         String rewritten = rewrite("// " + wordsOfLength(140), Style.OJF);
 

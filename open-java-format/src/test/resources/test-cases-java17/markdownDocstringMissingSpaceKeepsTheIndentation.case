@@ -1,0 +1,80 @@
+# Javadoc removes the indentation that all lines of a `///` comment share. Adding the missing blank after `///` to some
+# lines only raised it, and the other lines moved: indented code became text, a list item's paragraph left the item,
+# and a fenced code line lost a blank. When a line lacks the blank, every line with text gets one. A line of four
+# slashes or more is text with a slash in front to javac, at no indentation, so a run with one stays as written. A
+# trailing run, which javac 23 reads as one comment, is laid out by its first word as it is written, with that blank:
+# after the call on one line it would end one column past the limit, so the call breaks. #348
+----------
+class T {
+  ///text
+  ///
+  ///    code();
+  void codeStaysCode() {}
+
+  ///- A list item.
+  ///
+  ///  Its second paragraph.
+  ///
+  ///```
+  ///  indented();
+  ///```
+  void textStaysInTheItem() {}
+
+  /// Every line has the blank but one.
+  ///Second line.
+  void typo() {}
+
+  /// Every line has the blank already.
+  ///
+  ///    code();
+  ////////
+  void nothingLacksIt() {}
+
+  ////////
+  ///Header
+  ////////
+  void linesOfSlashes() {}
+
+  void trailing() {
+        call("A string literal long enough that the comment after this call ends one column past the limit", b); /// foo bar
+                                                                                                                 ///baz
+  }
+}
+----------
+class T {
+    /// text
+    ///
+    ///     code();
+    void codeStaysCode() {}
+
+    /// - A list item.
+    ///
+    ///   Its second paragraph.
+    ///
+    /// ```
+    ///   indented();
+    /// ```
+    void textStaysInTheItem() {}
+
+    ///  Every line has the blank but one.
+    /// Second line.
+    void typo() {}
+
+    /// Every line has the blank already.
+    ///
+    ///    code();
+    ////////
+    void nothingLacksIt() {}
+
+    ////////
+    ///Header
+    ////////
+    void linesOfSlashes() {}
+
+    void trailing() {
+        call(
+                "A string literal long enough that the comment after this call ends one column past the limit",
+                b); ///  foo bar
+                    /// baz
+    }
+}

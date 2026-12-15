@@ -142,8 +142,9 @@ public final class Comment extends Doc implements Op {
         // A level that fits on one line is written from its flat text, and commentsHelper.rewrite is not called for
         // the comments in it. So the space a line comment gets after its slashes is added here as well, by the rule
         // that rewrite applies: a trailing `//foo` and a trailing `//$NON-NLS-1$` then come out the same either way.
+        // Of a comment that spans lines, which is never written flat, computeWidth measures the first line.
         if (tok.isSlashSlashComment()) {
-            return JavaCommentsHelper.addMissingSpace(tok.getOriginalText());
+            return JavaCommentsHelper.addMissingSpaces(tok.getOriginalText());
         }
         return tok.getOriginalText();
     }
