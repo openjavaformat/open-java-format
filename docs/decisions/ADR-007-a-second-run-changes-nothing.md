@@ -31,26 +31,43 @@ what it reads:
 
 ## Decision
 
-The output of the formatter is a fixed point: formatting it again changes nothing. A layout decision may read the
-input only through what the output keeps. The three rules that did not are changed:
+Formatting a file twice should give the same result as formatting it once. A layout decision may depend on the input
+only if the output preserves the information used to make it.
 
-| | Before | Now |
+| Decision | Before | Now |
 |---|---|---|
-| String concatenation | keeps its line breaks when it spans more than two lines | keeps them when at least two of them remain, so the output has three lines or more, and the next run keeps them again |
-| Short items | length in the input | length as the formatter prints the item on one line: its tokens, spaces, the flat text of its breaks, and its comments; a line comment or a line break makes it long, as it did before |
-| Javadoc after code on its line | trails the token before it, except after `;` | goes with the next token, after every token |
+| String concatenation | Keep breaks if the input spans more than two lines | Keep breaks if at least two survive the move to the next operator |
+| Short items | Measure the input including whitespace | Measure tokens, spaces, flat breaks and comments as printed. A forced break, a line comment or a multiline token or comment makes an item long |
+| Javadoc after code | Attach to the previous token except after `;` | Attach to the next token |
 
-The breaks between items are emitted before the items are measured: `OpsBuilder` sets their fill mode once the items
-are, and puts the level that lets the elements of an annotation's array fill lines of their own around them then.
+A line comment after `+` already forces a break there. Copying that break to the next operator can make a second
+run break the line again when the first run also wrapped at the column limit. Leave the break at the comment.
+This keeps rows such as `"y*" + // Year` together in the JDK's date patterns and character conversion tables.
 
-Measured on the 9340 files, against 5667261c and again against 7b636f4e, the base of the change, with the same counts:
+Joining adjacent literals can free enough space for another operand. Each round of `StringWrapper` ends by formatting
+the changed ranges. If that brings more literals together, the next round joins them and formats the result. A final
+join without formatting used to leave the next operand on the wrong line until the next run.
 
-| | Files |
-|---|---|
+`OpsBuilder` sets the fill mode of the breaks between items after the visitor has emitted and measured the items.
+It also gives the short elements of an annotation array their own level so they can fill lines together.
+
+We compared the same 9340 JDK files with the base of this change, `7b636f4e`.
+
+| Comparison | Files changed |
+|---|---:|
 | Second run on the output of the first | 0 |
-| First run, compared with 5667261c | 31: the 21 its second run changed, laid out as that second run did, and 10 concatenations that kept a single break over three lines and now fill them |
-| Run on the output of 5667261c | 21, byte for byte what 5667261c's own second run changes |
-| The repository's 216 source files | as the base formats them |
+| First run on JDK sources compared with the base | 60 |
+| Run on files already formatted by the base | 21 |
+| Difference between that upgrade and the base's own second run | 0 |
+| First run on the repository's 216 Java source files compared with the base | 0 |
+
+The 60 files include the 21 from the issue, ten more with a single surviving break and 29 more with comments after
+`+`. The comment rule affects 30 files in total because `DateTimeFormatterBuilder` also appears in the original 21.
+For that file the first run on the JDK sources and the upgrade produce different, stable layouts.
+
+Against the earlier revision `5667261c` from the issue, the corresponding counts are 65 on the original sources and
+22 on upgrade. The five additional first-run differences come from changes already in `7b636f4e`. Only one of those
+also affects the upgrade. The base already inserts a blank line before a commented-out import in `FtpClientProvider`.
 
 ## Alternatives Considered
 
@@ -80,8 +97,8 @@ Measured on the 9340 files, against 5667261c and again against 7b636f4e, the bas
 
 ## Consequences
 
-- Upgrading from 5667261c changes the 21 files of the JDK that its second run changed, and nothing else of what it
-  formatted; formatting code for the first time differs in 31 files of the JDK.
+- Upgrading from `7b636f4e` changes the same 21 JDK files as running that version twice, byte for byte.
+  Formatting the original JDK sources changes 60 files compared with that version.
 - A layout decision that reads the input (line breaks, spacing, the place of a comment) has to read something the
   output keeps. A case whose input is laid out unlike the output checks it: `FormatterCasesTest` runs every case twice.
 - For a change of layout, the second run on the JDK is a measure next to the first: zero files is the bar.
