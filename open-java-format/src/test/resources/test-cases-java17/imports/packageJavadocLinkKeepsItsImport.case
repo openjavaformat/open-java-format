@@ -1,0 +1,11 @@
+# An import that only a {@link} in the Javadoc of the package uses stays (google/google-java-format#1566).
+----------
+/** {@link ArrayList} */
+package p;
+import java.util.List;
+import java.util.ArrayList;
+----------
+/** {@link ArrayList} */
+package p;
+
+import java.util.ArrayList;

@@ -133,7 +133,153 @@ final class MarkdownLineBreaks {
     /** A block tag, such as {@code @param}, which javadoc reads where a line starts with it. */
     private static final Pattern BLOCK_TAG = Pattern.compile("\\s*@[A-Za-z]");
 
-    private MarkdownLineBreaks() {}
+    /** The {@code ///} line, slashes included. */
+    private final String line;
+
+    MarkdownLineBreaks(String line) {
+        this.line = line;
+    }
+
+    /**
+     * Whether the line can be wrapped at all. A heading, a table row or a code fence is left as long as it is, and so
+     * is a line that starts an HTML block in a list item or a block quote: an HTML block has no lazy continuation
+     * lines, so the wrapped words would leave the container. Nor is the line of a {@code <pre>} wrapped, whose text is
+     * kept as written. The lines after it, like those of a code block, cannot be told from text one line at a time:
+     * see {@link #verbatimLines}.
+     */
+    boolean mayWrap() {
+        var containers = CONTAINER_MARKERS.matcher(line).region(PREFIX.length(), line.length());
+        containers.lookingAt();
+        var start = containers.end();
+        if (SINGLE_LINE_BLOCK.matcher(line).region(start, line.length()).lookingAt()) {
+            return false;
+        }
+        var word = line.substring(start, wordEnd(start));
+        var inContainer = !containers.group().isBlank();
+        return !RAW_HTML_BLOCK.matcher(word).lookingAt()
+                && !(inContainer && HTML_BLOCK_START.matcher(word).lookingAt());
+    }
+
+    /**
+     * The index of the first word after the slashes that would not start a block if a wrap left it the last word on
+     * its line, or the length of the line if there is none. Wrapped right after its {@code -}, a list item becomes an
+     * empty one followed by a paragraph, and a line wrapped right after a leading {@code ***} becomes a thematic break.
+     */
+    int contentStart() {
+        var start = skipWhitespace(PREFIX.length());
+        while (start < line.length() && startsBlock(start)) {
+            start = skipWhitespace(wordEnd(start));
+        }
+        return start;
+    }
+
+    /**
+     * Whether the line can be wrapped at the whitespace at {@code index}: the continuation line does not start with a
+     * word that starts a block or a block tag, the line does not end in a backslash, which makes a hard line break of
+     * the wrap, and the break is not inside a code span.
+     */
+    boolean mayBreakAt(int index) {
+        var next = skipWhitespace(index);
+        return !startsBlock(next) && !line.startsWith("@", next) && !endsInBackslash(index) && !inCodeSpan(index);
+    }
+
+    /**
+     * Whether {@code index} is inside a code span of {@code line}, paired on the line as {@link #verbatimLines} pairs
+     * them. A line break in a code span reads as a blank, but split over two lines, a code span could pair differently
+     * on the next run, and a {@code {@snippet}} after it could become a tag or stop being one.
+     */
+    private boolean inCodeSpan(int index) {
+        var i = 0;
+        while (i < index) {
+            var c = line.charAt(i);
+            if (c == '\\') {
+                i += 2;
+            } else if (c == '`') {
+                var end = codeSpanEnd(line, i);
+                // A run that pairs with none ends at its last backtick, before index, which is whitespace.
+                if (end > index) {
+                    return true;
+                }
+                i = end;
+            } else {
+                i++;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the word at {@code start} would start a block as the first word of a line. */
+    boolean startsBlock(int start) {
+        if (start >= line.length()) {
+            return false;
+        }
+        var word = line.substring(start, wordEnd(start));
+        return switch (word.charAt(0)) {
+            // A block quote needs no blank after its `>`, and a line that starts with a pipe is taken for a table row.
+            case '>', '|' -> true;
+            case '+' -> word.equals("+");
+            case '~' -> word.startsWith("~~~");
+            case '<' -> HTML_BLOCK_START.matcher(word).lookingAt();
+            case '-', ':' -> TABLE_DELIMITER.matcher(word).matches();
+            default -> BLOCK_MARKER.matcher(word).matches();
+        };
+    }
+
+    boolean endsInBackslash(int end) {
+        var last = end - 1;
+        while (last >= 0 && CharMatcher.whitespace().matches(line.charAt(last))) {
+            last--;
+        }
+        return last >= 0 && line.charAt(last) == '\\';
+    }
+
+    int skipWhitespace(int from) {
+        return skipWhitespace(line, from);
+    }
+
+    int wordEnd(int start) {
+        return wordEnd(line, start);
+    }
+
+    private static int skipWhitespace(String text, int from) {
+        var index = CharMatcher.whitespace().negate().indexIn(text, from);
+        return index < 0 ? text.length() : index;
+    }
+
+    private static int wordEnd(String text, int start) {
+        var index = CharMatcher.whitespace().indexIn(text, start);
+        return index < 0 ? text.length() : index;
+    }
+
+    /**
+     * The end of the code span that starts at {@code start}: right after the next run of as many backticks on the
+     * line. Without one, the backticks are text.
+     */
+    private static int codeSpanEnd(String line, int start) {
+        var end = runEnd(line, start);
+        var length = end - start;
+        var i = end;
+        while (i < line.length()) {
+            if (line.charAt(i) == '`') {
+                var run = runEnd(line, i);
+                if (run - i == length) {
+                    return run;
+                }
+                i = run;
+            } else {
+                i++;
+            }
+        }
+        return end;
+    }
+
+    private static int runEnd(String line, int start) {
+        var end = start;
+        while (end < line.length() && line.charAt(end) == line.charAt(start)) {
+            end++;
+        }
+        return end;
+    }
 
     /**
      * Which lines of {@code run}, the lines of one {@code ///} comment from their slashes on, javadoc keeps as written:
@@ -587,142 +733,5 @@ final class MarkdownLineBreaks {
         private static boolean isTagNameEnd(String line, int index) {
             return index == line.length() || line.charAt(index) == '}' || Character.isWhitespace(line.charAt(index));
         }
-    }
-
-    /**
-     * Whether {@code content}, the text of a {@code ///} line after its slashes, can be wrapped at all. A heading, a
-     * table row or a code fence is left as long as it is, and so is a line that starts an HTML block in a list item or
-     * a block quote: an HTML block has no lazy continuation lines, so the wrapped words would leave the container.
-     * Nor is the line of a {@code <pre>} wrapped, whose text is kept as written. The lines after it, like those of a
-     * code block, cannot be told from text one line at a time: see {@link #verbatimLines}.
-     */
-    static boolean mayWrap(String content) {
-        var containers = CONTAINER_MARKERS.matcher(content);
-        containers.lookingAt();
-        var start = containers.end();
-        if (SINGLE_LINE_BLOCK.matcher(content).region(start, content.length()).lookingAt()) {
-            return false;
-        }
-        var word = content.substring(start, wordEnd(content, start));
-        var inContainer = !containers.group().isBlank();
-        return !RAW_HTML_BLOCK.matcher(word).lookingAt()
-                && !(inContainer && HTML_BLOCK_START.matcher(word).lookingAt());
-    }
-
-    /**
-     * The index of the first word of {@code line} from {@code from} on that would not start a block if a wrap left it
-     * the last word on its line, or the length of the line if there is none. Wrapped right after its {@code -}, a list
-     * item becomes an empty one followed by a paragraph, and a line wrapped right after a leading {@code ***} becomes a
-     * thematic break.
-     */
-    static int contentStart(String line, int from) {
-        var start = skipWhitespace(line, from);
-        while (start < line.length() && startsBlock(line, start)) {
-            start = skipWhitespace(line, wordEnd(line, start));
-        }
-        return start;
-    }
-
-    /**
-     * Whether {@code line} can be wrapped at the whitespace at {@code index}: the continuation line does not start
-     * with a word that starts a block or a block tag, and the line does not end in a backslash, which makes a hard line
-     * break of the wrap.
-     */
-    static boolean mayBreakAt(String line, int index) {
-        var next = skipWhitespace(line, index);
-        return !startsBlock(line, next)
-                && !line.startsWith("@", next)
-                && !endsInBackslash(line, index)
-                && !inCodeSpan(line, index);
-    }
-
-    /**
-     * Whether {@code index} is inside a code span of {@code line}, paired on the line as {@link #verbatimLines} pairs
-     * them. A line break in a code span reads as a blank, but split over two lines, a code span could pair differently
-     * on the next run, and a {@code {@snippet}} after it could become a tag or stop being one.
-     */
-    private static boolean inCodeSpan(String line, int index) {
-        var i = 0;
-        while (i < index) {
-            var c = line.charAt(i);
-            if (c == '\\') {
-                i += 2;
-            } else if (c == '`') {
-                var end = codeSpanEnd(line, i);
-                // A run that pairs with none ends at its last backtick, before index, which is whitespace.
-                if (end > index) {
-                    return true;
-                }
-                i = end;
-            } else {
-                i++;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * The end of the code span that starts at {@code start}: right after the next run of as many backticks on the
-     * line. Without one, the backticks are text.
-     */
-    private static int codeSpanEnd(String line, int start) {
-        var end = runEnd(line, start);
-        var length = end - start;
-        var i = end;
-        while (i < line.length()) {
-            if (line.charAt(i) == '`') {
-                var run = runEnd(line, i);
-                if (run - i == length) {
-                    return run;
-                }
-                i = run;
-            } else {
-                i++;
-            }
-        }
-        return end;
-    }
-
-    private static int runEnd(String line, int start) {
-        var end = start;
-        while (end < line.length() && line.charAt(end) == line.charAt(start)) {
-            end++;
-        }
-        return end;
-    }
-
-    /** Whether the word at {@code start} would start a block as the first word of a line. */
-    private static boolean startsBlock(String line, int start) {
-        if (start >= line.length()) {
-            return false;
-        }
-        var word = line.substring(start, wordEnd(line, start));
-        return switch (word.charAt(0)) {
-            // A block quote needs no blank after its `>`, and a line that starts with a pipe is taken for a table row.
-            case '>', '|' -> true;
-            case '+' -> word.equals("+");
-            case '~' -> word.startsWith("~~~");
-            case '<' -> HTML_BLOCK_START.matcher(word).lookingAt();
-            case '-', ':' -> TABLE_DELIMITER.matcher(word).matches();
-            default -> BLOCK_MARKER.matcher(word).matches();
-        };
-    }
-
-    private static boolean endsInBackslash(String line, int end) {
-        var last = end - 1;
-        while (last >= 0 && CharMatcher.whitespace().matches(line.charAt(last))) {
-            last--;
-        }
-        return last >= 0 && line.charAt(last) == '\\';
-    }
-
-    private static int skipWhitespace(String line, int from) {
-        var index = CharMatcher.whitespace().negate().indexIn(line, from);
-        return index < 0 ? line.length() : index;
-    }
-
-    private static int wordEnd(String line, int start) {
-        var index = CharMatcher.whitespace().indexIn(line, start);
-        return index < 0 ? line.length() : index;
     }
 }

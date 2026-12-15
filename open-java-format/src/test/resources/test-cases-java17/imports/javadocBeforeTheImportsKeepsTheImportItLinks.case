@@ -1,0 +1,12 @@
+# A Javadoc comment before the imports of a file without a package belongs to the file, and an import that only its
+# {@link} uses stays.
+----------
+/** {@link ArrayList} */
+import java.util.ArrayList;
+import java.util.List;
+class Test {}
+----------
+/** {@link ArrayList} */
+import java.util.ArrayList;
+
+class Test {}
