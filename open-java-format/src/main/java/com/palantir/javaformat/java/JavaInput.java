@@ -668,8 +668,7 @@ public final class JavaInput extends Input {
             var start = rawTok.pos();
             var end = rawTok.endPos();
             // Only a run of `///` lines spans lines, so the others are let through before the text before them is read.
-            if (rawTok.kind() != null
-                    || !text.startsWith("//", start)
+            if (!text.startsWith("//", start)
                     || !hasLineBreak(text, start, end)
                     || lineBefore(text, start).isBlank()) {
                 result.add(rawTok);
