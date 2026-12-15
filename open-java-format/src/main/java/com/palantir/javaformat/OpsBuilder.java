@@ -87,6 +87,9 @@ public final class OpsBuilder {
             } else if (op instanceof NonBreakingSpace) {
                 width++;
             } else if (op instanceof Break breakOp) {
+                if (breakOp.isForced()) {
+                    return false;
+                }
                 width += breakOp.flat().length();
             }
         }
