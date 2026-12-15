@@ -5,7 +5,8 @@
 # at a blank line, so the unclosed fence of the first comment of `fenceIsClosedByTheEndOfTheComment` leaves the second
 # alone. The text after an HTML comment on its line belongs to the comment's HTML block, so that line is not wrapped
 # either: on a line of its own the text would start a paragraph, and the code line after it would continue it. A fence indented four blanks more than the opening one is code. The HTML block of
-# `fenceInABlockTagAfterHtml` ends at the `@param`, where javadoc starts the Markdown over, so the fence is a fence. #344
+# `fenceInABlockTagAfterHtml` ends at the `@param`, where javadoc starts the Markdown over, so the fence is a fence.
+# The `///` lines after `field` continue its trailing comment, which is one tok on any JDK, also on 21. #344
 ----------
 class T {
   /// ```java
@@ -67,6 +68,10 @@ class T {
   /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
   /// ```
   void fenceInABlockTagAfterHtml(int x) {}
+
+  int field; /// ```
+             /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+             /// ```
 }
 ----------
 class T {
@@ -133,4 +138,8 @@ class T {
     /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
     /// ```
     void fenceInABlockTagAfterHtml(int x) {}
+
+    int field; /// ```
+               /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+               /// ```
 }

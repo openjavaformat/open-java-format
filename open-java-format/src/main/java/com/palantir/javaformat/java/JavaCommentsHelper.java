@@ -415,7 +415,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
         return spaced;
     }
 
-    /** What separates two lines of one {@code ///} comment for javac: a line break and the blanks before the slashes. */
+    /** Between two lines of one {@code ///} comment, javac allows a line break and blanks before the slashes. */
     private static final Pattern MARKDOWN_LINE_BREAK = Pattern.compile("(?:\\r\\n|\\r|\\n)[ \\t\\f]*");
 
     /**
@@ -437,7 +437,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
                         continue;
                     }
                     for (var line : commentLines(tok)) {
-                        if (!run.isEmpty() && !continuesRun(text, run, line)) {
+                        // A line that is not a `///` line is not added, and the next one no longer follows the run.
+                        if (!run.isEmpty() && !followsRun(text, run, line)) {
                             runs.add(run);
                             run = new ArrayList<>();
                         }
@@ -454,12 +455,11 @@ public final class JavaCommentsHelper implements CommentsHelper {
         return runs;
     }
 
-    /** Whether {@code line} continues {@code run}: a {@code ///} line on the next line of the input. */
-    private static boolean continuesRun(String text, List<CommentLine> run, CommentLine line) {
+    /** Whether {@code line} starts on the line after the last line of {@code run}, with only blanks before it. */
+    private static boolean followsRun(String text, List<CommentLine> run, CommentLine line) {
         var gapStart = run.get(run.size() - 1).end();
         var gapEnd = line.start();
-        return line.text().startsWith(MarkdownLineBreaks.PREFIX)
-                && MARKDOWN_LINE_BREAK.matcher(text).region(gapStart, gapEnd).matches();
+        return MARKDOWN_LINE_BREAK.matcher(text).region(gapStart, gapEnd).matches();
     }
 
     /**
@@ -484,10 +484,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
             spacedRunLines.put(run.get(i).start(), lines.get(i));
         }
         var verbatim = MarkdownLineBreaks.verbatimLines(lines);
-        for (var i = 0; i < verbatim.length; i++) {
-            if (verbatim[i]) {
-                verbatimLineStarts.add(run.get(i).start());
-            }
+        for (var i = verbatim.nextSetBit(0); i >= 0; i = verbatim.nextSetBit(i + 1)) {
+            verbatimLineStarts.add(run.get(i).start());
         }
     }
 
@@ -502,7 +500,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
         var lineStart = tok.getPosition();
         for (var it = Newlines.lineIterator(tok.getOriginalText()); it.hasNext(); ) {
             var line = it.next();
-            var withoutBreak = CharMatcher.anyOf("\r\n").trimTrailingFrom(line);
+            var lineBreak = Newlines.getLineEnding(line);
+            var withoutBreak = lineBreak == null ? line : line.substring(0, line.length() - lineBreak.length());
             var indentation = Math.max(0, CharMatcher.whitespace().negate().indexIn(withoutBreak));
             lines.add(new CommentLine(
                     lineStart + indentation, lineStart + withoutBreak.length(), withoutBreak.substring(indentation)));

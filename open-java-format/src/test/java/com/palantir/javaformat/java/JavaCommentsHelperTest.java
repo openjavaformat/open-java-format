@@ -277,6 +277,46 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aMarkdownLineIsNotWrappedInsideACodeSpan() throws Exception {
+        // The code span reaches past the limit, so the line breaks before it rather than at a blank inside it.
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var words = new StringBuilder("/// " + wordsOfLength(budget - "/// ".length() - 7));
+        words.setCharAt(words.length() - 1, 'x');
+        var line = words + " `a b c d e f` tail";
+
+        var lines = rewrittenLines(line);
+
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(1)).isEqualTo("/// `a b c d e f` tail");
+    }
+
+    @Test
+    void aMarkdownLineCanBreakRightAfterACodeSpan() throws Exception {
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var words = new StringBuilder("/// " + wordsOfLength(budget - "/// ".length() - "`a b`".length() - 1));
+        words.setCharAt(words.length() - 1, 'x');
+        var line = words + " `a b` tail";
+
+        assertThat(rewrittenLines(line)).containsExactly(words + " `a b`", "/// tail");
+    }
+
+    @Test
+    void aCodeSpanBeforeASnippetIsNotSplitSoTheNextRunGivesTheSameLines() throws Exception {
+        // The first two fences of the first line make a code span that reaches past the limit, so the snippet after it
+        // is a tag and its body is kept. Split inside the span, the second fence would pair with the third on the next
+        // run and hide the tag, and the body would be wrapped.
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var span = new StringBuilder("/// Fences: ``` ");
+        while (span.length() < budget - 2) {
+            span.append("x ");
+        }
+        var first = rewrittenRun(span + "``` see {@snippet : ```", "/// " + CODE, "/// }");
+
+        assertThat(first).contains("/// " + CODE);
+        assertThat(rewrittenRun(first.toArray(String[]::new))).isEqualTo(first);
+    }
+
+    @Test
     void aMarkdownLineCanBreakRightAfterAOneLetterFirstWord() throws Exception {
         var url = "https://example.com/" + "a".repeat(Style.OJF.maxLineLength());
 
@@ -351,6 +391,34 @@ final class JavaCommentsHelperTest {
         var code = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
 
         assertThat(rewrittenRun("/// ```", code, "/// ```")).containsExactly("/// ```", code, "/// ```");
+    }
+
+    @Test
+    void aLineWithMoreSlashesInAMarkdownCommentIsNotWrapped() throws Exception {
+        // Javadoc reads it as Markdown with a slash in front; continued with four slashes, the text would show a slash.
+        var line = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        assertThat(rewrittenRun("/// Summary.", line)).containsExactly("/// Summary.", line);
+    }
+
+    @Test
+    void aCommentOfLinesWithMoreSlashesOnlyStillWraps() throws Exception {
+        var line = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        var lines = rewrittenRun(line, "//// More.");
+
+        assertThat(lines).hasSize(3);
+        assertThat(lines).allSatisfy(wrapped -> assertThat(wrapped).startsWith("//// "));
+    }
+
+    @Test
+    void theRunIsReadWithTheSpaceTheWrapperAddsAfterTheSlashes() throws Exception {
+        // Written `/// Summary.`, the first line gets a blank, and so does every other line with text (#348): the last
+        // line stays indented by four blanks more than the first and is code, which is not wrapped, as on the next run.
+        var text = "///    " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        assertThat(rewrittenRun("///Summary.", "///", text))
+                .containsExactly("/// Summary.", "///", "/// " + text.substring("///".length()));
     }
 
     @Test
