@@ -655,12 +655,11 @@ public final class JavaInput extends Input {
     }
 
     /**
-     * Splits each line comment in {@code rawToks} that follows code on its line and spans lines into one comment per
-     * line, with the line break and the indentation between them, as javac lexes it before JDK 23. From JDK 23 on,
-     * javac hands a {@code ///} line over together with the {@code ///} lines right below it, as one comment, and the
-     * formatter wrote all of them in the column of the first. Split, a line continues the trailing comment only where
-     * {@link #continueTrailingComment} joins it, whatever the JDK. A run that starts a line of its own stays one
-     * comment.
+     * From JDK 23 on, javac returns a run of {@code ///} lines as one comment. If non-blank text (including a block
+     * comment) precedes the run on its first line, split it into one comment per line with the line break and
+     * indentation between them, as on earlier JDKs. This lets {@link #continueTrailingComment} decide which lines
+     * continue the trailing comment. Without the split, the formatter would align every line with the first.
+     * A run that starts on a line of its own stays intact.
      */
     private static List<RawTok> splitTrailingLineComments(String text, List<RawTok> rawToks) {
         var result = new ArrayList<RawTok>(rawToks.size());
