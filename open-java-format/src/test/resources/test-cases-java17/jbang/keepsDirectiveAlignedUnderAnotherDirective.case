@@ -1,0 +1,11 @@
+# The two line comments share a tok because they line up after the block comment.
+# Both directives keep the name right after the slashes.
+----------
+/* License */ //DEPS a:b:1
+              //DEPS c:d:1
+class Hello {}
+----------
+/* License */
+//DEPS a:b:1
+//DEPS c:d:1
+class Hello {}
