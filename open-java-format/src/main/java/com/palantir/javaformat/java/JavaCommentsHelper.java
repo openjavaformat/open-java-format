@@ -205,8 +205,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
     /**
      * The length of what stays on the first line of a line comment however it is wrapped: the slashes and the first
      * word, and of a {@code ///} line whatever else {@link MarkdownLineBreaks} keeps with them. It is where
-     * {@link #wrapLineComments} would break the line first. Only the first line of {@code text} counts: from JDK 23
-     * on, a run of {@code ///} lines after code is a single comment.
+     * {@link #wrapLineComments} would break the line first. Only the first line of {@code text} counts because
+     * {@link JavaInput} joins a trailing comment and its continuations into one comment on every JDK.
      */
     public static int firstWordLength(String text) {
         var lineEnd = CharMatcher.anyOf("\r\n").indexIn(text);
