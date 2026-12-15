@@ -14,6 +14,7 @@
 
 package com.palantir.javaformat.java;
 
+import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.palantir.javaformat.java.JavacTokens.RawTok;
@@ -61,6 +62,32 @@ final class JavaInputTest {
 
         assertThat(comments(text))
                 .containsExactly("/// first line\n           /// second line\n           ///  third line");
+    }
+
+    @Test
+    void longTrailingCommentsKeepTheirOwnTextAndLeaveTheFollowingWhitespaceAlone() throws Exception {
+        var first = "/// first" + "\r\n       /// more".repeat(1_000);
+        var second = "// second\n       // last";
+        var text = "int x; " + first + "\r\n\r\nint y; " + second;
+
+        assertThat(comments(text)).containsExactly(first, second);
+        var toks = JavaInput.buildToks(text, Set.of());
+        assertThat(toks.stream().map(JavaInput.Tok::getOriginalText).collect(joining()))
+                .isEqualTo(text);
+    }
+
+    @Test
+    void nonNlsMarkersNeitherStartNorContinueATrailingCommentRun() throws Exception {
+        var text = """
+            int x; //$NON-NLS-1$
+                   // separate
+            int y; // first
+                   // second
+                   //$NON-NLS-2$
+            """;
+
+        assertThat(comments(text))
+                .containsExactly("//$NON-NLS-1$", "// separate", "// first\n       // second", "//$NON-NLS-2$");
     }
 
     @Test

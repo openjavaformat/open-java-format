@@ -385,6 +385,7 @@ public final class JavaInput extends Input {
         }
         int kN = 0;
         List<Tok> toks = new ArrayList<>();
+        var continuedComments = new HashSet<Integer>();
         int charI = 0;
         int columnI = 0;
         for (RawTok t : splitTrailingLineComments(text, lexed.apply(rawToks))) {
@@ -472,7 +473,11 @@ public final class JavaInput extends Input {
                 }
             }
             if (strings.size() == 1) {
-                if (!tokText.startsWith("//") || !continueTrailingComment(toks, tokText, text)) {
+                if (tokText.startsWith("//") && continuesTrailingComment(toks, tokText, text)) {
+                    // Keep the first line for the next comparison. The newline and indentation belong to the comment.
+                    toks.subList(toks.size() - 2, toks.size()).clear();
+                    continuedComments.add(toks.size() - 1);
+                } else {
                     toks.add(new Tok(isNumbered ? kN++ : -1, tokText, tokText, charI, columnI, isToken, t.kind()));
                 }
                 charI += tokText.length();
@@ -491,6 +496,14 @@ public final class JavaInput extends Input {
             }
         }
         toks.add(new Tok(kN, "", "", charI, columnI, true, null)); // EOF tok.
+        // The next tok (possibly EOF) marks the end of each run. Copy the text once, since appending one line
+        // at a time would copy the whole prefix again for every continuation.
+        for (int i : continuedComments) {
+            var first = toks.get(i);
+            var start = first.getPosition();
+            var continued = text.substring(start, toks.get(i + 1).getPosition());
+            toks.set(i, new Tok(first.getIndex(), continued, continued, start, first.getColumn(), false, first.kind()));
+        }
         return List.copyOf(toks);
     }
 
@@ -607,16 +620,13 @@ public final class JavaInput extends Input {
     }
 
     /**
-     * Adds {@code comment}, a line comment that starts a line of its own, to the line comment that trails code on the
-     * line above when it starts in that comment's column, the way the formatter writes a trailing comment it wraps. The
-     * two become one tok, with the line break and the indentation between them, as a run of {@code ///} lines from JDK
-     * 23 on is. Read as a comment of its own, the continuation went to the indentation of the code on the next run.
+     * Whether {@code comment} continues a trailing line comment in the same column, the way the formatter writes a
+     * trailing comment it wraps. Compare each continuation with the first line, even when several lines have joined it.
      *
      * @param toks the toks so far, which end with the trailing comment, a newline and the indentation of
      *     {@code comment} when it continues one
-     * @return whether {@code comment} continues the trailing comment and is now part of it
      */
-    private static boolean continueTrailingComment(List<Tok> toks, String comment, String text) {
+    private static boolean continuesTrailingComment(List<Tok> toks, String comment, String text) {
         var n = toks.size();
         if (n < 3) {
             return false;
@@ -631,23 +641,13 @@ public final class JavaInput extends Input {
 
         // What comes before the trailing comment on its line: code there makes the comment a trailing one, and its
         // length is the comment's column.
-        var position = trailing.getPosition();
-        var beforeComment = lineBefore(text, position);
-        if (beforeComment.isBlank()
-                || beforeComment.length() != indentation.length()
-                || !JavaCommentsHelper.lineCommentPrefix(trailing.getOriginalText())
+        var beforeComment = lineBefore(text, trailing.getPosition());
+        return !beforeComment.isBlank()
+                && beforeComment.length() == indentation.length()
+                && JavaCommentsHelper.lineCommentPrefix(trailing.getOriginalText())
                         .equals(JavaCommentsHelper.lineCommentPrefix(comment))
-                || NonNlsMarkers.isMarkersOnly(trailing.getOriginalText())
-                || NonNlsMarkers.isMarkersOnly(comment)) {
-            return false;
-        }
-
-        var continued =
-                trailing.getOriginalText() + newline.getOriginalText() + indentation.getOriginalText() + comment;
-        toks.subList(n - 3, n).clear();
-        toks.add(new Tok(
-                trailing.getIndex(), continued, continued, position, trailing.getColumn(), false, trailing.kind()));
-        return true;
+                && !NonNlsMarkers.isMarkersOnly(trailing.getOriginalText())
+                && !NonNlsMarkers.isMarkersOnly(comment);
     }
 
     private static boolean isSpaces(Tok tok) {
@@ -657,7 +657,7 @@ public final class JavaInput extends Input {
     /**
      * From JDK 23 on, javac returns a run of {@code ///} lines as one comment. If non-blank text (including a block
      * comment) precedes the run on its first line, split it into one comment per line with the line break and
-     * indentation between them, as on earlier JDKs. This lets {@link #continueTrailingComment} decide which lines
+     * indentation between them, as on earlier JDKs. This lets {@link #continuesTrailingComment} decide which lines
      * continue the trailing comment. Without the split, the formatter would align every line with the first.
      * A run that starts on a line of its own stays intact.
      */
