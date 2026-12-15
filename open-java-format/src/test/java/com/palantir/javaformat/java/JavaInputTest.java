@@ -101,6 +101,15 @@ final class JavaInputTest {
     }
 
     @Test
+    void tabsAndFormFeedsInTheIndentationCountTowardsTheColumn() throws Exception {
+        for (var indent : List.of("\t      ", "\f      ")) {
+            var text = "int x; /// first\n" + indent + "/// second\n";
+
+            assertThat(comments(text)).containsExactly("/// first\n" + indent + "/// second");
+        }
+    }
+
+    @Test
     void aRunAfterCodeIsSplitAtEveryKindOfLineBreak() throws Exception {
         for (var lineBreak : List.of("\r\n", "\r")) {
             var text = """
