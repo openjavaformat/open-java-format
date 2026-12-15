@@ -17,6 +17,7 @@ package com.palantir.javaformat.java;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.palantir.javaformat.java.JavacTokens.RawTok;
+import com.sun.tools.javac.parser.Tokens.TokenKind;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -131,6 +132,26 @@ final class JavaInputTest {
     }
 
     @Test
+    void aRunCanEndAtTheEndOfTheFileWithoutALineBreak() throws Exception {
+        assertThat(comments("class T {} /// first\n           /// second"))
+                .containsExactly("/// first\n           /// second");
+        assertThat(comments("class T {} /// first\n/// second")).containsExactly("/// first", "/// second");
+    }
+
+    @Test
+    void aRunAfterAnImportIsSplitWhenLexingStopsAtTheClass() throws Exception {
+        var text = """
+            import java.util.List; /// import
+            /// class
+            class T {
+                List<?> xs; /// not lexed
+            }
+            """;
+
+        assertThat(comments(text, Set.of(TokenKind.CLASS))).containsExactly("/// import", "/// class");
+    }
+
+    @Test
     void aRunOnLinesOfItsOwnStaysOneComment() throws Exception {
         var text = """
             class T {
@@ -140,7 +161,7 @@ final class JavaInputTest {
             }
             """;
 
-        assertThat(commentsIn(text, JavaInputTest::oneCommentPerRun))
+        assertThat(commentsIn(toks(text, Set.of(), JavaInputTest::oneCommentPerRun)))
                 .containsExactly("/// first line\n      /// second line");
     }
 
@@ -149,22 +170,27 @@ final class JavaInputTest {
      * comment per line or as one comment per run.
      */
     private static List<String> comments(String text) throws FormatterException {
-        assertThat(describe(toks(text, JavaInputTest::oneCommentPerRun)))
-                .containsExactlyElementsOf(describe(toks(text, JavaInputTest::oneCommentPerLine)));
-        return commentsIn(text, JavaInputTest::oneCommentPerRun);
+        return comments(text, Set.of());
     }
 
-    private static List<String> commentsIn(String text, BiFunction<String, List<RawTok>, List<RawTok>> shape)
-            throws FormatterException {
-        return toks(text, shape).stream()
+    private static List<String> comments(String text, Set<TokenKind> stopTokens) throws FormatterException {
+        var perRun = toks(text, stopTokens, JavaInputTest::oneCommentPerRun);
+        var perLine = toks(text, stopTokens, JavaInputTest::oneCommentPerLine);
+        assertThat(describe(perRun)).containsExactlyElementsOf(describe(perLine));
+        return commentsIn(perRun);
+    }
+
+    private static List<String> commentsIn(List<JavaInput.Tok> toks) {
+        return toks.stream()
                 .filter(JavaInput.Tok::isComment)
                 .map(JavaInput.Tok::getOriginalText)
                 .toList();
     }
 
-    private static List<JavaInput.Tok> toks(String text, BiFunction<String, List<RawTok>, List<RawTok>> shape)
+    private static List<JavaInput.Tok> toks(
+            String text, Set<TokenKind> stopTokens, BiFunction<String, List<RawTok>, List<RawTok>> shape)
             throws FormatterException {
-        return JavaInput.buildToks(text, Set.of(), rawToks -> shape.apply(text, rawToks));
+        return JavaInput.buildToks(text, stopTokens, rawToks -> shape.apply(text, rawToks));
     }
 
     private static List<String> describe(List<JavaInput.Tok> toks) {
