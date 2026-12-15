@@ -218,8 +218,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
     private static final class LineCommentBreaks {
         private final String line;
 
-        /** Whether the line is a {@code ///} line, which is Markdown, see {@link MarkdownLineBreaks}. */
-        private final boolean markdown;
+        /** Where a {@code ///} line, which is Markdown, can be wrapped; {@code null} for any other line comment. */
+        private final @Nullable MarkdownLineBreaks markdown;
 
         /**
          * The first index at which the line can be wrapped: after its slashes and its first word, and on a {@code ///}
@@ -230,12 +230,12 @@ public final class JavaCommentsHelper implements CommentsHelper {
 
         LineCommentBreaks(String line) {
             this.line = line;
-            var prefixLength = lineCommentPrefix(line).length();
-            markdown = prefixLength == MarkdownLineBreaks.PREFIX.length();
-            if (!markdown) {
-                start = prefixLength + 1;
-            } else if (MarkdownLineBreaks.mayWrap(line.substring(prefixLength))) {
-                start = MarkdownLineBreaks.contentStart(line, prefixLength) + 1;
+            var prefix = lineCommentPrefix(line);
+            markdown = prefix.equals(MarkdownLineBreaks.PREFIX) ? new MarkdownLineBreaks(line) : null;
+            if (markdown == null) {
+                start = prefix.length() + 1;
+            } else if (markdown.mayWrap()) {
+                start = markdown.contentStart() + 1;
             } else {
                 start = line.length();
             }
@@ -271,7 +271,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
          */
         private boolean mayBreakAt(int index) {
             return CharMatcher.breakingWhitespace().matches(line.charAt(index))
-                    && (!markdown || MarkdownLineBreaks.mayBreakAt(line, index));
+                    && (markdown == null || markdown.mayBreakAt(index));
         }
     }
 
