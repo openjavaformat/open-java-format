@@ -1,0 +1,17 @@
+# A // comment on the line below the last import is about the class below it: it stays with the class when the imports
+# are sorted, and the blank line goes between the imports and the comment.
+----------
+import java.util.Map;
+import java.util.ArrayList;
+// A list of maps.
+class Test {
+  ArrayList<Map<String, String>> maps;
+}
+----------
+import java.util.ArrayList;
+import java.util.Map;
+
+// A list of maps.
+class Test {
+    ArrayList<Map<String, String>> maps;
+}

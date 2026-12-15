@@ -24,7 +24,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 /**
  * {@link RemoveUnusedImports} on its own, where a case under {@code test-cases-java17/imports} cannot show it. A case
  * fixes the imports before it formats, and formatting takes a doubled blank line away by itself, while the command line
- * formats first.
+ * formats first. A case would also hide a character that the source here writes as an escape.
  */
 @Execution(ExecutionMode.CONCURRENT)
 final class RemoveUnusedImportsTest {
@@ -81,6 +81,81 @@ final class RemoveUnusedImportsTest {
 
         assertThat(removeUnusedImports(input)).isEqualTo("""
             public class TestBug {}
+            """);
+    }
+
+    // javac leaves an identifier-ignorable character such as the zero-width space out of the name, so the reference is
+    // to ArrayList (google/google-java-format#1566).
+    @Test
+    void javadocReferenceWithAZeroWidthSpaceKeepsItsImport() throws FormatterException {
+        var input = """
+            import java.util.ArrayList;
+            /** {@link Ar\u200BrayList} */
+            class Test {}
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo(input);
+    }
+
+    // The comments at the end of an unused import's line are about it, as ImportOrderer takes them, and go with it.
+    @Test
+    void commentsOnTheLineOfAnUnusedImportGoWithIt() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; /* first */ // the first
+            import com.foo.Unused2; /* the second,
+               on two lines */
+            import com.foo.Used;
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used;
+
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    // A doc comment at the end of an unused import's line documents what is below it, and stays.
+    @Test
+    void javadocOnTheLineOfAnUnusedImportStays() throws FormatterException {
+        var input = """
+            import com.foo.Used;
+            import com.foo.Unused; /** Javadoc for class. */
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used;
+            /** Javadoc for class. */
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    @Test
+    void markdownDocCommentOnTheLineOfAnUnusedImportStays() throws FormatterException {
+        var input = """
+            import com.foo.Used;
+            import com.foo.Unused; /// Markdown doc for class.
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used;
+            /// Markdown doc for class.
+            public class TestBug {
+                Used used;
+            }
             """);
     }
 }

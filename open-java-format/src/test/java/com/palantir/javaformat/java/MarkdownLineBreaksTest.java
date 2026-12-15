@@ -19,8 +19,180 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Tests the Markdown rules of {@link MarkdownLineBreaks} that the tests of the wrapper do not reach. */
 final class MarkdownLineBreaksTest {
+
+    @Test
+    void mayWrapText() {
+        var lines = List.of(
+                "///",
+                "/// text",
+                "/// - item",
+                "/// > quote",
+                "/// #hashtag",
+                "/// #######",
+                "/// a | b",
+                "/// `a`",
+                // Outside a container an HTML block of types 2 to 6 takes the words a wrap moves after it.
+                "/// <p> text",
+                "/// <div>",
+                "/// - <b> text",
+                "/// > <span> text",
+                "///-<p> text");
+
+        for (var line : lines) {
+            assertThat(new MarkdownLineBreaks(line).mayWrap()).as(line).isTrue();
+        }
+    }
+
+    @Test
+    void mayNotWrapAHeadingATableRowOrACodeFence() {
+        var lines = List.of(
+                "/// #",
+                "/// # Heading",
+                "/// ###### Heading",
+                "/// | a |",
+                "/// ```java",
+                "/// ~~~",
+                "/// > # Heading",
+                "/// >#",
+                "/// - | a |",
+                "/// 1. ```");
+
+        for (var line : lines) {
+            assertThat(new MarkdownLineBreaks(line).mayWrap()).as(line).isFalse();
+        }
+    }
+
+    @Test
+    void mayNotWrapARawHtmlBlockOrAnHtmlBlockInAContainer() {
+        var lines = List.of(
+                "/// <pre>",
+                "/// <PRE> text",
+                "/// <script>",
+                "/// - <textarea",
+                "/// - <p> text",
+                "/// > <div>",
+                "/// 1. <table>",
+                "/// > - <!--");
+
+        for (var line : lines) {
+            assertThat(new MarkdownLineBreaks(line).mayWrap()).as(line).isFalse();
+        }
+    }
+
+    @Test
+    void contentStartIsTheFirstWordAfterTheSlashes() {
+        assertThat(new MarkdownLineBreaks("/// foo bar").contentStart()).isEqualTo("/// ".length());
+        assertThat(new MarkdownLineBreaks("///   foo").contentStart()).isEqualTo("///   ".length());
+    }
+
+    @Test
+    void contentStartSkipsTheWordsThatStartABlock() {
+        assertThat(new MarkdownLineBreaks("/// - foo").contentStart()).isEqualTo("/// - ".length());
+        assertThat(new MarkdownLineBreaks("/// > - 1. foo").contentStart()).isEqualTo("/// > - 1. ".length());
+    }
+
+    @Test
+    void contentStartIsTheLengthOfALineOfBlockMarkersOnly() {
+        for (var line : List.of("///", "/// ", "/// -", "/// ***", "/// - - -")) {
+            assertThat(new MarkdownLineBreaks(line).contentStart()).as(line).isEqualTo(line.length());
+        }
+    }
+
+    @Test
+    void mayBreakAtABlankBeforeText() {
+        for (var next : List.of("b", "{@code b}", "-b", "2.0")) {
+            assertThat(new MarkdownLineBreaks("/// a " + next).mayBreakAt("/// a".length()))
+                    .as(next)
+                    .isTrue();
+        }
+    }
+
+    @Test
+    void mayNotBreakAtABlankBeforeABlockOrABlockTag() {
+        for (var next : List.of("- b", "> b", "# b", "1. b", "@return b", "@")) {
+            assertThat(new MarkdownLineBreaks("/// a " + next).mayBreakAt("/// a".length()))
+                    .as(next)
+                    .isFalse();
+        }
+    }
+
+    @Test
+    void mayNotBreakAfterABackslash() {
+        assertThat(new MarkdownLineBreaks("/// a\\ b").mayBreakAt("/// a\\".length()))
+                .isFalse();
+        assertThat(new MarkdownLineBreaks("/// a\\  b").mayBreakAt("/// a\\ ".length()))
+                .isFalse();
+    }
+
+    @Test
+    void startsBlockForAWordThatStartsABlockFirstOnALine() {
+        // A list item, a block quote, a heading, a thematic break or a setext heading underline, a table row or a
+        // delimiter row, a code fence or an HTML block.
+        var words = ("- + * > >= >b # ###### 1. 1) 01. 2. 10) = == --- *** ___ | |x |-| :-- --: ``` ```java ```` ~~~"
+                        + " ~~~~ <div> <div </div> <p> <li> <UL> <pre> <script> <!-- <?xml <!DOCTYPE <![CDATA[")
+                .split(" ", -1);
+
+        for (var word : words) {
+            assertThat(new MarkdownLineBreaks("/// " + word + " x").startsBlock("/// ".length()))
+                    .as(word)
+                    .isTrue();
+        }
+    }
+
+    @Test
+    void startsBlockNotForAWordThatOnlyLooksLikeAMarker() {
+        var words = "x -b -> ++ +1 *b* #1 ####### 2.0 : => `` `code` ~~ ~~x <span> <b> <divx> {@link @return"
+                .split(" ", -1);
+
+        for (var word : words) {
+            assertThat(new MarkdownLineBreaks("/// " + word + " x").startsBlock("/// ".length()))
+                    .as(word)
+                    .isFalse();
+        }
+    }
+
+    @Test
+    void startsBlockNotPastTheEndOfTheLine() {
+        assertThat(new MarkdownLineBreaks("/// -").startsBlock("/// -".length()))
+                .isFalse();
+    }
+
+    @Test
+    void endsInBackslashAlsoBeforeBlanks() {
+        assertThat(new MarkdownLineBreaks("/// a\\ b").endsInBackslash("/// a\\".length()))
+                .isTrue();
+        assertThat(new MarkdownLineBreaks("/// a\\  b").endsInBackslash("/// a\\ ".length()))
+                .isTrue();
+    }
+
+    @Test
+    void endsInBackslashNotForOtherText() {
+        assertThat(new MarkdownLineBreaks("/// a b").endsInBackslash("/// a".length()))
+                .isFalse();
+        assertThat(new MarkdownLineBreaks("/// a\\b c").endsInBackslash("/// a\\b".length()))
+                .isFalse();
+        assertThat(new MarkdownLineBreaks("///").endsInBackslash(0)).isFalse();
+        assertThat(new MarkdownLineBreaks("  ").endsInBackslash(2)).isFalse();
+    }
+
+    @Test
+    void skipWhitespaceFindsTheNextWordOrTheEndOfTheLine() {
+        var breaks = new MarkdownLineBreaks("///   foo  ");
+
+        assertThat(breaks.skipWhitespace("///".length())).isEqualTo("///   ".length());
+        assertThat(breaks.skipWhitespace("///   ".length())).isEqualTo("///   ".length());
+        assertThat(breaks.skipWhitespace("///   foo".length())).isEqualTo("///   foo  ".length());
+    }
+
+    @Test
+    void wordEndFindsTheNextBlankOrTheEndOfTheLine() {
+        var breaks = new MarkdownLineBreaks("/// foo bar");
+
+        assertThat(breaks.wordEnd("/// ".length())).isEqualTo("/// foo".length());
+        assertThat(breaks.wordEnd("/// foo".length())).isEqualTo("/// foo".length());
+        assertThat(breaks.wordEnd("/// foo ".length())).isEqualTo("/// foo bar".length());
+    }
 
     /** The numbers of the lines of {@code run}, a {@code ///} comment, that javadoc keeps as written, from 1. */
     private static List<Integer> verbatimLines(String run) {
