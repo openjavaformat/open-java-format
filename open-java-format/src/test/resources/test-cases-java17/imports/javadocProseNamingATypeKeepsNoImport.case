@@ -1,0 +1,15 @@
+# A type that a Javadoc comment names in its text, outside a reference, keeps no import (google/google-java-format#1566).
+----------
+import java.util.ArrayList;
+import java.util.List;
+/** Uses ArrayList internally, not as a reference. */
+class Test {
+  List<String> xs;
+}
+----------
+import java.util.List;
+
+/** Uses ArrayList internally, not as a reference. */
+class Test {
+    List<String> xs;
+}

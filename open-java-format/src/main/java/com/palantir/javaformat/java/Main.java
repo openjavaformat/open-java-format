@@ -32,10 +32,12 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.function.Function;
 
 /** The main class for the Java formatter CLI. */
 public final class Main {
@@ -75,9 +77,9 @@ public final class Main {
     }
 
     /**
-     * The main method for the formatter, with some number of file names to format. We process them in parallel, but we
-     * must be careful; if multiple file names refer to the same file (which is hard to determine), we must serialize
-     * their updates.
+     * The main method for the formatter, with some number of file names to format. We process several in parallel and
+     * a single one on the calling thread, but we must be careful; if multiple file names refer to the same file (which
+     * is hard to determine), we must serialize their updates.
      *
      * @param args the command-line arguments
      */
@@ -100,9 +102,9 @@ public final class Main {
     }
 
     /**
-     * The main entry point for the formatter, with some number of file names to format. We process them in parallel,
-     * but we must be careful; if multiple file names refer to the same file (which is hard to determine), we must
-     * serialize their update.
+     * The main entry point for the formatter, with some number of file names to format. We process several in
+     * parallel and a single one on the calling thread, but we must be careful; if multiple file names refer to the same
+     * file (which is hard to determine), we must serialize their update.
      *
      * @param args the command-line arguments
      */
@@ -133,23 +135,42 @@ public final class Main {
     }
 
     private int formatFiles(CommandLineOptions parameters, JavaFormatterOptions options) {
-        int numThreads = Math.min(MAX_THREADS, parameters.files().size());
+        var javaFiles = parameters.files().stream().filter(Main::isJavaFile).count();
+        if (javaFiles <= 1) {
+            // One file, as the pre-commit hook and the GitHub Action pass them: formatted on this thread, as standard
+            // input is, with no pool to start and close.
+            return formatFiles(parameters, options, Main::formatHere);
+        }
         // Closing the pool ends its threads, so that a tool that runs Main in-process does not keep them. The close
         // waits for the submitted tasks, which formatFiles has already waited for.
-        try (ExecutorService executorService = Executors.newFixedThreadPool(numThreads)) {
-            return formatFiles(parameters, options, executorService);
+        try (var executorService = Executors.newFixedThreadPool((int) Math.min(MAX_THREADS, javaFiles))) {
+            return formatFiles(parameters, options, executorService::submit);
         }
     }
 
+    /** Formats a file on this thread, and keeps what it returns or throws as a pool's {@link Future} does. */
+    private static Future<String> formatHere(Callable<String> file) {
+        var task = new FutureTask<>(file);
+        task.run();
+        return task;
+    }
+
+    private static boolean isJavaFile(String fileName) {
+        return fileName.endsWith(".java");
+    }
+
+    /** submit: starts formatting a file, on a pool's thread or on this one. */
     private int formatFiles(
-            CommandLineOptions parameters, JavaFormatterOptions options, ExecutorService executorService) {
+            CommandLineOptions parameters,
+            JavaFormatterOptions options,
+            Function<Callable<String>, Future<String>> submit) {
         Map<Path, String> inputs = new LinkedHashMap<>();
         Map<Path, Future<String>> results = new LinkedHashMap<>();
         boolean allOk = true;
         boolean anyChanged = false;
 
         for (String fileName : parameters.files()) {
-            if (!fileName.endsWith(".java")) {
+            if (!isJavaFile(fileName)) {
                 errWriter.println("Skipping non-Java file: " + fileName);
                 continue;
             }
@@ -158,9 +179,7 @@ public final class Main {
             try {
                 input = Files.readString(path);
                 inputs.put(path, input);
-                results.put(
-                        path,
-                        executorService.submit(new FormatFileCallable(parameters, input, options, visitorVersion)));
+                results.put(path, submit.apply(new FormatFileCallable(parameters, input, options, visitorVersion)));
             } catch (IOException e) {
                 errWriter.println(fileName + ": could not read file: " + e.getMessage());
                 allOk = false;
