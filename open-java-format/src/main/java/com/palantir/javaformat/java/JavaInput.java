@@ -667,8 +667,10 @@ public final class JavaInput extends Input {
         for (var rawTok : rawToks) {
             var start = rawTok.pos();
             var end = rawTok.endPos();
+            // Only a run of `///` lines spans lines, so the others are let through before the text before them is read.
             if (rawTok.kind() != null
                     || !text.startsWith("//", start)
+                    || !hasLineBreak(text, start, end)
                     || lineBefore(text, start).isBlank()) {
                 result.add(rawTok);
                 continue;
@@ -700,10 +702,30 @@ public final class JavaInput extends Input {
         return result;
     }
 
-    /** The text before {@code position} on its line. */
+    /** Whether {@code text} has a line break between {@code start} and {@code end}. */
+    private static boolean hasLineBreak(String text, int start, int end) {
+        for (var i = start; i < end; i++) {
+            if (isLineBreak(text.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The text before {@code position} on its line. It looks back only to the line break before it: looking for each
+     * kind of line break in turn went back to the start of the file for the kind it does not use.
+     */
     private static String lineBefore(String text, int position) {
-        var lineStart = Math.max(text.lastIndexOf('\n', position), text.lastIndexOf('\r', position)) + 1;
+        var lineStart = position;
+        while (lineStart > 0 && !isLineBreak(text.charAt(lineStart - 1))) {
+            lineStart--;
+        }
         return text.substring(lineStart, position);
+    }
+
+    private static boolean isLineBreak(char c) {
+        return c == '\n' || c == '\r';
     }
 
     private static int updateColumn(int columnI, String originalTokText) {
