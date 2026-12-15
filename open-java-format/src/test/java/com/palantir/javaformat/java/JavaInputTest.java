@@ -179,6 +179,12 @@ final class JavaInputTest {
     }
 
     @Test
+    void aBlockCommentAfterCodeKeepsItsLineBreaks() throws Exception {
+        var text = "int x; /* first\r\n       /// second */\n";
+        assertThat(comments(text)).containsExactly("/* first\r\n       /// second */");
+    }
+
+    @Test
     void aRunOnLinesOfItsOwnStaysOneComment() throws Exception {
         var text = """
             class T {

@@ -666,44 +666,26 @@ public final class JavaInput extends Input {
         for (var rawTok : rawToks) {
             var start = rawTok.pos();
             var end = rawTok.endPos();
-            // Only a run of `///` lines spans lines, so the others are let through before the text before them is read.
-            if (!text.startsWith("//", start)
-                    || !hasLineBreak(text, start, end)
-                    || lineBefore(text, start).isBlank()) {
+            var lineEnd = text.startsWith("//", start) ? Newlines.lineEnd(text, start, end) : end;
+            if (lineEnd == end || lineBefore(text, start).isBlank()) {
                 result.add(rawTok);
                 continue;
             }
             var lineStart = start;
-            var i = start;
-            while (i < end) {
-                var lineBreak = Newlines.hasNewlineAt(text, i);
-                if (lineBreak == -1) {
-                    i++;
-                    continue;
-                }
+            do {
                 // The next line's slashes, after the blanks, tabs and form feeds that javac skips there.
-                var next = i + lineBreak;
+                var next = lineEnd + Newlines.hasNewlineAt(text, lineEnd);
                 while (next < end && " \t\f".indexOf(text.charAt(next)) != -1) {
                     next++;
                 }
-                result.add(new RawTok(null, lineStart, i));
-                result.add(new RawTok(null, i, next));
+                result.add(new RawTok(null, lineStart, lineEnd));
+                result.add(new RawTok(null, lineEnd, next));
                 lineStart = next;
-                i = next;
-            }
+                lineEnd = Newlines.lineEnd(text, lineStart, end);
+            } while (lineEnd < end);
             result.add(new RawTok(null, lineStart, end));
         }
         return result;
-    }
-
-    /** Whether {@code text} has a line break between {@code start} and {@code end}. */
-    private static boolean hasLineBreak(String text, int start, int end) {
-        for (var i = start; i < end; i++) {
-            if (isLineBreak(text.charAt(i))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -712,14 +694,10 @@ public final class JavaInput extends Input {
      */
     private static String lineBefore(String text, int position) {
         var lineStart = position;
-        while (lineStart > 0 && !isLineBreak(text.charAt(lineStart - 1))) {
+        while (lineStart > 0 && !Newlines.isNewline(text.charAt(lineStart - 1))) {
             lineStart--;
         }
         return text.substring(lineStart, position);
-    }
-
-    private static boolean isLineBreak(char c) {
-        return c == '\n' || c == '\r';
     }
 
     private static int updateColumn(int columnI, String originalTokText) {

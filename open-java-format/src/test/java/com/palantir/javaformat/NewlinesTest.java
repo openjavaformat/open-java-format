@@ -16,15 +16,52 @@
 
 package com.palantir.javaformat;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.google.common.collect.Streams;
 import com.google.common.truth.Truth;
 import java.util.Iterator;
+import java.util.List;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 
 final class NewlinesTest {
+    @Test
+    void lineEndStopsAtTheFirstBreakInsideTheRange() {
+        var text = "\na\r\nb\nc\rd";
+        Truth.assertThat(Newlines.lineEnd(text, 1, 9)).isEqualTo(2);
+        Truth.assertThat(Newlines.lineEnd(text, 4, 9)).isEqualTo(5);
+        Truth.assertThat(Newlines.lineEnd(text, 6, 9)).isEqualTo(7);
+        Truth.assertThat(Newlines.lineEnd(text, 2, 4)).isEqualTo(2);
+        Truth.assertThat(Newlines.lineEnd(text, 8, 9)).isEqualTo(9);
+    }
+
+    @Test
+    void lineEndDoesNotReadPastTheToken() {
+        var text = "/// first   \n/// second";
+        Truth.assertThat(Newlines.lineEnd(text, 0, 9)).isEqualTo(9);
+        Truth.assertThat(Newlines.lineEnd(text, 4, 4)).isEqualTo(4);
+    }
+
+    @Test
+    void lineEndRejectsAnInvalidRangeEvenWhenTheFirstCharacterIsABreak() {
+        assertThatThrownBy(() -> Newlines.lineEnd("\n", 0, 2)).isInstanceOf(IndexOutOfBoundsException.class);
+    }
+
+    @Test
+    void theFirstBreakDeterminesTheSeparatorAndTheNextLineStart() {
+        for (var separator : List.of("\n", "\r", "\r\n")) {
+            var input = "a" + separator + "b\n";
+            Truth.assertThat(Newlines.guessLineSeparator(input)).isEqualTo(separator);
+            Truth.assertThat(Newlines.containsBreaks(input)).isTrue();
+            Truth.assertThat(Newlines.firstBreak(input)).isEqualTo(1 + separator.length());
+        }
+        Truth.assertThat(Newlines.guessLineSeparator("abc")).isEqualTo("\n");
+        Truth.assertThat(Newlines.containsBreaks("abc")).isFalse();
+        Truth.assertThat(Newlines.firstBreak("abc")).isEqualTo(-1);
+    }
+
     @Test
     void offsets() {
         Truth.assertThat(Streams.stream(Newlines.lineOffsetIterator("foo\nbar\n"))

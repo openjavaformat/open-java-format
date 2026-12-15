@@ -14,7 +14,8 @@
 
 package com.palantir.javaformat;
 
-import com.google.common.base.CharMatcher;
+import static java.util.Objects.checkFromToIndex;
+
 import com.google.common.collect.Iterators;
 import java.util.Iterator;
 import java.util.List;
@@ -29,11 +30,14 @@ public class Newlines {
         return Iterators.size(lineOffsetIterator(input)) - 1;
     }
 
-    /** Returns the index of the first break in the input, or {@code -1}. */
+    /** Returns the offset after the first break in the input, or {@code -1}. */
     public static int firstBreak(String input) {
-        Iterator<Integer> it = lineOffsetIterator(input);
-        it.next();
-        return it.hasNext() ? it.next() : -1;
+        return nextLineStart(input, 0);
+    }
+
+    private static int nextLineStart(String input, int start) {
+        var end = lineEnd(input, start, input.length());
+        return end == input.length() ? -1 : end + hasNewlineAt(input, end);
     }
 
     // Ordered: "\r\n" has to be tried before "\r" and "\n".
@@ -42,6 +46,22 @@ public class Newlines {
     /** Returns true if the entire input string is a recognized line break. */
     public static boolean isNewline(String input) {
         return BREAKS.contains(input);
+    }
+
+    /** Returns true if the character is part of a line break. */
+    public static boolean isNewline(char c) {
+        return c == '\n' || c == '\r';
+    }
+
+    /** Returns the offset of the first CR or LF in {@code [start, end)}, or {@code end} if there is none. */
+    public static int lineEnd(String input, int start, int end) {
+        checkFromToIndex(start, end, input.length());
+        for (var i = start; i < end; i++) {
+            if (isNewline(input.charAt(i))) {
+                return i;
+            }
+        }
+        return end;
     }
 
     /** Returns the length of the newline sequence at the current offset, or {@code -1}. */
@@ -70,27 +90,13 @@ public class Newlines {
      * separator.
      */
     public static String guessLineSeparator(String text) {
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            switch (c) {
-                case '\r' -> {
-                    if (i + 1 < text.length() && text.charAt(i + 1) == '\n') {
-                        return "\r\n";
-                    }
-                    return "\r";
-                }
-                case '\n' -> {
-                    return "\n";
-                }
-                default -> {}
-            }
-        }
-        return "\n";
+        var end = lineEnd(text, 0, text.length());
+        return end == text.length() ? "\n" : text.substring(end, end + hasNewlineAt(text, end));
     }
 
     /** Returns true if the input contains any line breaks. */
     public static boolean containsBreaks(String text) {
-        return CharMatcher.anyOf("\n\r").matchesAnyOf(text);
+        return lineEnd(text, 0, text.length()) < text.length();
     }
 
     /** Returns an iterator over the start offsets of lines in the input. */
@@ -106,7 +112,6 @@ public class Newlines {
     private static final class LineOffsetIterator implements Iterator<Integer> {
 
         private int curr = 0;
-        private int idx = 0;
         private final String input;
 
         private LineOffsetIterator(String input) {
@@ -123,29 +128,9 @@ public class Newlines {
             if (curr == -1) {
                 throw new NoSuchElementException();
             }
-            int result = curr;
-            advance();
+            var result = curr;
+            curr = nextLineStart(input, curr);
             return result;
-        }
-
-        private void advance() {
-            for (; idx < input.length(); idx++) {
-                char c = input.charAt(idx);
-                switch (c) {
-                    case '\r':
-                        if (idx + 1 < input.length() && input.charAt(idx + 1) == '\n') {
-                            idx++;
-                        }
-                    // falls through
-                    case '\n':
-                        idx++;
-                        curr = idx;
-                        return;
-                    default:
-                        break;
-                }
-            }
-            curr = -1;
         }
 
         @Override

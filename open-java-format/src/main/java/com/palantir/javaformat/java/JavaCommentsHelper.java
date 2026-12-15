@@ -207,8 +207,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
      * {@link JavaInput} joins a trailing comment and its continuations into one comment on every JDK.
      */
     public static int firstWordLength(String text) {
-        var lineEnd = CharMatcher.anyOf("\r\n").indexIn(text);
-        var line = lineEnd < 0 ? text : text.substring(0, lineEnd);
+        var line = text.substring(0, Newlines.lineEnd(text, 0, text.length()));
         return new LineCommentBreaks(line).first();
     }
 
