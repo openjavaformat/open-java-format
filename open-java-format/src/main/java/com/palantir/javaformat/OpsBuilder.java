@@ -379,6 +379,12 @@ public final class OpsBuilder {
         return input.getTokens().get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isNewline);
     }
 
+    /** A line comment forces a break here, even when the code would fit on one line. */
+    public boolean mostRecentTokenHasLineComment() {
+        Preconditions.checkState(tokenI > 0, "No token was emitted yet");
+        return input.getTokens().get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isSlashSlashComment);
+    }
+
     /** Return the text of an upcoming {@link Input.Token}, or absent if there is none. */
     public Optional<String> peekToken(int skip) {
         List<? extends Input.Token> tokens = input.getTokens();

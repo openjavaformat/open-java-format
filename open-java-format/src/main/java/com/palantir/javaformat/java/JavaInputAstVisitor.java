@@ -1264,7 +1264,9 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
             breaks[i] = builder.opCount();
             builder.breakOp(UNIFIED, " ", ZERO);
             builder.op(operators.get(i));
-            shouldEnforceNewline = builder.mostRecentTokenFollowedByNewline();
+            // A line comment keeps the break after this operator. Do not copy it to the next operator as well.
+            shouldEnforceNewline =
+                    builder.mostRecentTokenFollowedByNewline() && !builder.mostRecentTokenHasLineComment();
             builder.space();
             start = builder.opCount();
             scan(operands.get(i + 1), null);
