@@ -307,8 +307,8 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
     private static final List<Op> EMPTY_LIST = List.of();
 
     /**
-     * Allow multi-line filling (of array initializers, argument lists, and boolean expressions) for items with length
-     * less than or equal to this threshold.
+     * Allow multi-line filling (of array initializers, argument lists, and boolean expressions) for items shorter than
+     * this, as the formatter prints them.
      */
     private static final int MAX_ITEM_LENGTH_FOR_FILLING = 10;
 
@@ -615,31 +615,36 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
                 }
                 path = path.getParentPath();
             }
-            boolean shortItems = hasOnlyShortItems(expressions);
-            boolean allowFilledElementsOnOwnLine = shortItems || !inMemberValuePair;
-
             builder.open(ZERO, BreakBehaviour.breakThisLevel(), LastLevelBreakability.ACCEPT_INLINE_CHAIN);
             builder.open(plusTwo, BreakBehaviour.breakThisLevel(), LastLevelBreakability.ACCEPT_INLINE_CHAIN);
             // Same as visitBlock: the break is already inside the plusTwo level, and this branch has elements.
             tokenBreakTrailingComment("{", ZERO);
             boolean hasTrailingComma = hasTrailingToken(builder.getInput(), expressions, ",");
             builder.breakOp(hasTrailingComma ? FillMode.FORCED : FillMode.UNIFIED, "", ZERO);
-            if (allowFilledElementsOnOwnLine) {
-                builder.open(ZERO);
-            }
+            int elements = builder.opCount();
+            // The breaks between the elements, and the level around them, wait until the elements are measured.
+            var breaks = new int[expressions.size()];
+            int breaksN = 0;
+            boolean shortItems = true;
             boolean first = true;
-            FillMode fillMode = shortItems ? FillMode.INDEPENDENT : FillMode.UNIFIED;
             for (ExpressionTree expression : expressions) {
                 if (!first) {
                     token(",");
-                    builder.breakOp(fillMode, " ", ZERO);
+                    breaks[breaksN++] = builder.opCount();
+                    builder.breakOp(FillMode.UNIFIED, " ", ZERO);
                 }
+                int start = builder.opCount();
                 scan(expression, null);
+                shortItems = shortItems && isShortItem(start);
                 first = false;
             }
             builder.guessToken(",");
+            for (int i = 0; i < breaksN; i++) {
+                builder.setFillMode(breaks[i], shortItems ? FillMode.INDEPENDENT : FillMode.UNIFIED);
+            }
+            boolean allowFilledElementsOnOwnLine = shortItems || !inMemberValuePair;
             if (allowFilledElementsOnOwnLine) {
-                builder.close();
+                builder.wrapInLevel(elements, ZERO);
             }
             builder.close();
             builder.breakOp();
@@ -649,15 +654,12 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         return false;
     }
 
-    private boolean hasOnlyShortItems(List<? extends ExpressionTree> expressions) {
-        for (ExpressionTree expression : expressions) {
-            int startPosition = getStartPosition(expression);
-            if (builder.actualSize(startPosition, getEndPosition(expression, getCurrentPath()) - startPosition)
-                    >= MAX_ITEM_LENGTH_FOR_FILLING) {
-                return false;
-            }
-        }
-        return true;
+    /**
+     * Whether the item of a list whose ops start at position {@code start}, and end with the last op emitted, is short
+     * enough to fill lines with others: measured as the formatter prints it, see {@link OpsBuilder#isNarrowerThan}.
+     */
+    private boolean isShortItem(int start) {
+        return builder.isNarrowerThan(start, MAX_ITEM_LENGTH_FOR_FILLING);
     }
 
     @Override
@@ -1241,23 +1243,34 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         walkInfix(precedence(node), node, operands, operators);
         boolean isStringConcat = isStringConcat(node);
         boolean shouldPreserveNewlines = isStringConcat && lineSpan(node) > 2;
-        FillMode fillMode = hasOnlyShortItems(operands) || isStringConcat ? INDEPENDENT : UNIFIED;
 
         builder.open(
                 plusFour,
                 BreakBehaviour.breakThisLevel(),
                 LastLevelBreakability.ACCEPT_INLINE_CHAIN_IF_SIMPLE_OTHERWISE_CHECK_INNER);
-        scan(operands.get(0), null);
         int operatorsN = operators.size();
+        // The breaks before the operators get their fill mode once the operands are measured.
+        var breaks = new int[operatorsN];
+        var enforceNewline = new boolean[operatorsN];
+        int start = builder.opCount();
+        scan(operands.get(0), null);
+        boolean shortItems = isShortItem(start);
         boolean shouldEnforceNewline = builder.mostRecentTokenFollowedByNewline();
         for (int i = 0; i < operatorsN; i++) {
-            FillMode nextFillMode = shouldPreserveNewlines && shouldEnforceNewline ? UNIFIED : fillMode;
-            builder.breakOp(nextFillMode, " ", ZERO);
+            enforceNewline[i] = shouldEnforceNewline;
+            breaks[i] = builder.opCount();
+            builder.breakOp(UNIFIED, " ", ZERO);
             builder.op(operators.get(i));
             shouldEnforceNewline = builder.mostRecentTokenFollowedByNewline();
             builder.space();
+            start = builder.opCount();
             scan(operands.get(i + 1), null);
+            shortItems = shortItems && isShortItem(start);
             shouldEnforceNewline = shouldEnforceNewline || builder.mostRecentTokenFollowedByNewline();
+        }
+        FillMode fillMode = shortItems || isStringConcat ? INDEPENDENT : UNIFIED;
+        for (int i = 0; i < operatorsN; i++) {
+            builder.setFillMode(breaks[i], shouldPreserveNewlines && enforceNewline[i] ? UNIFIED : fillMode);
         }
         builder.close();
         return null;
@@ -3449,15 +3462,24 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
                 .breakabilityIfLastLevel(LastLevelBreakability.CHECK_INNER)
                 .isSimple(arguments.size() <= 1)
                 .build());
+        // The breaks between the arguments get their fill mode once the arguments are measured.
+        var breaks = new int[arguments.size()];
+        int breaksN = 0;
+        boolean shortItems = true;
         boolean first = true;
-        FillMode fillMode = hasOnlyShortItems(arguments) ? FillMode.INDEPENDENT : FillMode.UNIFIED;
         for (ExpressionTree argument : arguments) {
             if (!first) {
                 token(",");
-                builder.breakOp(fillMode, " ", ZERO);
+                breaks[breaksN++] = builder.opCount();
+                builder.breakOp(FillMode.UNIFIED, " ", ZERO);
             }
+            int start = builder.opCount();
             scan(argument, null);
+            shortItems = shortItems && isShortItem(start);
             first = false;
+        }
+        for (int i = 0; i < breaksN; i++) {
+            builder.setFillMode(breaks[i], shortItems ? FillMode.INDEPENDENT : FillMode.UNIFIED);
         }
         builder.close();
     }
