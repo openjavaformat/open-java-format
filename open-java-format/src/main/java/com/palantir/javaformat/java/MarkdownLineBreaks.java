@@ -28,7 +28,8 @@ import java.util.regex.Pattern;
  * such a comment as CommonMark (JEP 467), so a word that can start a block, such as {@code -}, {@code >}, {@code #},
  * {@code 1.} or {@code <div>}, turns the continuation line into a list, a block quote, a heading or an HTML block
  * when a wrap puts it first on that line. A word that starts with {@code @} turns it into a block tag, as in a
- * classic doc comment.
+ * classic doc comment. And the name of an inline tag stays on the line of its content: in {@code {@code value}},
+ * javadoc keeps a line break after the name in the rendered code.
  *
  * <p>Most rules look at one line at a time. Where a word may or may not start a block, it is taken to start one: the
  * line then breaks before an earlier word, or stays long if there is none. The words follow google-java-format's, see
@@ -133,6 +134,13 @@ final class MarkdownLineBreaks {
     /** A block tag, such as {@code @param}, which javadoc reads where a line starts with it. */
     private static final Pattern BLOCK_TAG = Pattern.compile("\\s*@[A-Za-z]");
 
+    /**
+     * The name of an inline tag at the end of a word, with the brace and the at sign before it, as javac reads tag
+     * names: {@code {@code value}} ends it at the blank. The tag's content starts right after it.
+     */
+    private static final Pattern INLINE_TAG_NAME =
+            Pattern.compile("\\{@\\p{javaUnicodeIdentifierStart}[\\p{javaUnicodeIdentifierPart}.:-]*$");
+
     /** The {@code ///} line, slashes included. */
     private final String line;
 
@@ -176,11 +184,18 @@ final class MarkdownLineBreaks {
     /**
      * Whether the line can be wrapped at the whitespace at {@code index}: the continuation line does not start with a
      * word that starts a block or a block tag, the line does not end in a backslash, which makes a hard line break of
-     * the wrap, and the break is not inside a code span.
+     * the wrap, nor in the name of an inline tag, and the break is not inside a code span. Javadoc drops a space
+     * between the name and the content of {@code {@code ...}} or {@code {@literal ...}}, but keeps a line break, which
+     * shows as a leading space in the rendered code. Other inline tags drop either, and their names stay with their
+     * content too, as in a classic doc comment.
      */
     boolean mayBreakAt(int index) {
         var next = skipWhitespace(index);
-        return !startsBlock(next) && !line.startsWith("@", next) && !endsInBackslash(index) && !inCodeSpan(index);
+        return !startsBlock(next)
+                && !line.startsWith("@", next)
+                && !endsInBackslash(index)
+                && !endsInInlineTagName(index)
+                && !inCodeSpan(index);
     }
 
     /**
@@ -225,12 +240,29 @@ final class MarkdownLineBreaks {
         };
     }
 
-    boolean endsInBackslash(int end) {
-        var last = end - 1;
-        while (last >= 0 && CharMatcher.whitespace().matches(line.charAt(last))) {
-            last--;
+    /** Whether the last word before {@code index} ends in a backslash. */
+    boolean endsInBackslash(int index) {
+        var end = previousWordEnd(index);
+        return end > 0 && line.charAt(end - 1) == '\\';
+    }
+
+    /** Whether the last word before {@code index} ends in the name of an inline tag. */
+    boolean endsInInlineTagName(int index) {
+        var end = previousWordEnd(index);
+        var start = end;
+        while (start > 0 && !CharMatcher.whitespace().matches(line.charAt(start - 1))) {
+            start--;
         }
-        return last >= 0 && line.charAt(last) == '\\';
+        return INLINE_TAG_NAME.matcher(line).region(start, end).find();
+    }
+
+    /** The end of the last word before {@code index}, or 0 if there is none. */
+    private int previousWordEnd(int index) {
+        var end = index;
+        while (end > 0 && CharMatcher.whitespace().matches(line.charAt(end - 1))) {
+            end--;
+        }
+        return end;
     }
 
     int skipWhitespace(int from) {

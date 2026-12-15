@@ -126,6 +126,14 @@ final class MarkdownLineBreaksTest {
     }
 
     @Test
+    void mayNotBreakAfterTheNameOfAnInlineTag() {
+        assertThat(new MarkdownLineBreaks("/// a {@code b}").mayBreakAt("/// a {@code".length()))
+                .isFalse();
+        assertThat(new MarkdownLineBreaks("/// a {@code\t b}").mayBreakAt("/// a {@code\t".length()))
+                .isFalse();
+    }
+
+    @Test
     void startsBlockForAWordThatStartsABlockFirstOnALine() {
         // A list item, a block quote, a heading, a thematic break or a setext heading underline, a table row or a
         // delimiter row, a code fence or an HTML block.
@@ -174,6 +182,36 @@ final class MarkdownLineBreaksTest {
                 .isFalse();
         assertThat(new MarkdownLineBreaks("///").endsInBackslash(0)).isFalse();
         assertThat(new MarkdownLineBreaks("  ").endsInBackslash(2)).isFalse();
+    }
+
+    @Test
+    void endsInInlineTagNameForTheNameOfAnInlineTagAlsoBeforeBlanks() {
+        // javac reads a tag name as a Unicode identifier with `.`, `-` and `:` in it, and a tag can start in a word.
+        for (var word : List.of("{@code", "{@literal", "{@link", "{@a.b-c:d", "{@é", "x{@code", "({@code")) {
+            var breaks = new MarkdownLineBreaks("/// a " + word + "  b}");
+
+            assertThat(breaks.endsInInlineTagName(("/// a " + word).length()))
+                    .as(word)
+                    .isTrue();
+            assertThat(breaks.endsInInlineTagName(("/// a " + word + " ").length()))
+                    .as(word)
+                    .isTrue();
+        }
+    }
+
+    @Test
+    void endsInInlineTagNameNotForOtherText() {
+        // A closed tag, no name, a name that starts with a digit, a name that ends before the word does, no brace.
+        for (var word : List.of("{@code}", "{@", "{@1", "{@code(x", "{@code}x", "@code", "{code", "code")) {
+            var breaks = new MarkdownLineBreaks("/// a " + word + " b}");
+
+            assertThat(breaks.endsInInlineTagName(("/// a " + word).length()))
+                    .as(word)
+                    .isFalse();
+        }
+        assertThat(new MarkdownLineBreaks("/// {@code a b").endsInInlineTagName("/// {@code a".length()))
+                .isFalse();
+        assertThat(new MarkdownLineBreaks("///").endsInInlineTagName(0)).isFalse();
     }
 
     @Test
