@@ -130,7 +130,7 @@ final class MarkdownLineBreaks {
     }
 
     /** Whether the word at {@code start} would start a block as the first word of a line. */
-    private boolean startsBlock(int start) {
+    boolean startsBlock(int start) {
         if (start >= line.length()) {
             return false;
         }
@@ -146,7 +146,7 @@ final class MarkdownLineBreaks {
         };
     }
 
-    private boolean endsInBackslash(int end) {
+    boolean endsInBackslash(int end) {
         var last = end - 1;
         while (last >= 0 && CharMatcher.whitespace().matches(line.charAt(last))) {
             last--;
@@ -154,12 +154,12 @@ final class MarkdownLineBreaks {
         return last >= 0 && line.charAt(last) == '\\';
     }
 
-    private int skipWhitespace(int from) {
+    int skipWhitespace(int from) {
         var index = CharMatcher.whitespace().negate().indexIn(line, from);
         return index < 0 ? line.length() : index;
     }
 
-    private int wordEnd(int start) {
+    int wordEnd(int start) {
         var index = CharMatcher.whitespace().indexIn(line, start);
         return index < 0 ? line.length() : index;
     }
