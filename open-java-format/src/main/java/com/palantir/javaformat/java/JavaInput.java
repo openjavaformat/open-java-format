@@ -354,7 +354,7 @@ public final class JavaInput extends Input {
      *     will include tokens up to but not including that token.
      */
     static List<Tok> buildToks(String text, Set<TokenKind> stopTokens) throws FormatterException {
-        return buildToks(text, stopTokens, rawToks -> rawToks);
+        return buildToks(text, stopTokens, UnaryOperator.identity());
     }
 
     /**
