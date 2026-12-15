@@ -382,10 +382,12 @@ public final class OpsBuilder {
         return input.getTokens().get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isNewline);
     }
 
-    /** A line comment forces a break here, even when the code would fit on one line. */
-    public boolean mostRecentTokenHasLineComment() {
+    /** A comment after an operator can trail it or lead the next operand on a new line. */
+    public boolean hasCommentAfterOperator() {
         Preconditions.checkState(tokenI > 0, "No token was emitted yet");
-        return input.getTokens().get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isSlashSlashComment);
+        var tokens = input.getTokens();
+        return tokens.get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isSlashSlashComment)
+                || tokens.get(tokenI).getToksBefore().stream().anyMatch(Tok::isComment);
     }
 
     /** Return the text of an upcoming {@link Input.Token}, or absent if there is none. */

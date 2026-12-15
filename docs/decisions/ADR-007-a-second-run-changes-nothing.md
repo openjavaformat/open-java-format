@@ -40,8 +40,8 @@ only if the output preserves the information used to make it.
 | Short items | Measure the input including whitespace | Measure tokens, spaces, flat breaks and comments as printed. A forced break, a line comment or a multiline token or comment makes an item long |
 | Javadoc after code | Attach to the previous token except after `;` | Attach to the next token |
 
-A line comment after `+` already forces a break there. Copying that break to the next operator can make a second
-run break the line again when the first run also wrapped at the column limit. Leave the break at the comment.
+A line comment after `+` or a comment on its own line before the next operand keeps the break there. Copying it
+to the next operator can make a second run break the line again when the first run also wrapped at the column limit.
 This keeps rows such as `"y*" + // Year` together in the JDK's date patterns and character conversion tables.
 
 Joining adjacent literals can free enough space for another operand. Each round of `StringWrapper` ends by formatting
