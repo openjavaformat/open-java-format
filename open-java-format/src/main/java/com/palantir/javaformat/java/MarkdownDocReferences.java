@@ -74,7 +74,9 @@ final class MarkdownDocReferences {
                     // An escaped character is text, also a line break, after which a tag is not a block tag.
                     i += 2;
                 } else if (c == '[') {
-                    i = readLabel(content, i, names);
+                    // The text of the label is read too: a tag in it, or a label in it, names a program element.
+                    readLabel(content, i, names);
+                    i++;
                 } else if (content.startsWith("{@", i)) {
                     i = readInlineTag(content, i, names);
                 } else {
@@ -85,26 +87,24 @@ final class MarkdownDocReferences {
     }
 
     /**
-     * Reads the label in brackets that starts at {@code start}, and returns where to go on: after its closing
-     * bracket, or right after {@code start} if the label holds another opening bracket, which may start a label of its
-     * own, or has none.
+     * Reads the label in brackets that starts at {@code start}, if it closes before another opening bracket, which
+     * starts a label of its own.
      */
-    private static int readLabel(String content, int start, Set<String> names) {
+    private static void readLabel(String content, int start, Set<String> names) {
         var i = start + 1;
         while (i < content.length()) {
             var c = content.charAt(i);
             if (c == '\\') {
                 i += 2;
             } else if (c == '[') {
-                return start + 1;
+                return;
             } else if (c == ']') {
                 readReference(content.substring(start + 1, i), names);
-                return i + 1;
+                return;
             } else {
                 i++;
             }
         }
-        return start + 1;
     }
 
     /**
@@ -158,6 +158,7 @@ final class MarkdownDocReferences {
             if (c == '(' || c == '<') {
                 depth++;
             } else if ((c == ')' || c == '>') && depth > 0) {
+                // A closing bracket too many does not count, so that the signature still ends at the next blank.
                 depth--;
             } else if (depth == 0 && (Character.isWhitespace(c) || c == '}')) {
                 break;

@@ -1,0 +1,18 @@
+# The line comment already forces a break after the first +. Counting that break again before the next +
+# made the second run break after first as well (#343).
+----------
+class T {
+    String f() {
+        return "start" + // note
+            first + secondValueWithQuiteALongName + thirdValueWithQuiteALongName +
+            fourthValueWithQuiteALongNameAndAnExtraSuffix;
+    }
+}
+----------
+class T {
+    String f() {
+        return "start" + // note
+                first + secondValueWithQuiteALongName + thirdValueWithQuiteALongName
+                + fourthValueWithQuiteALongNameAndAnExtraSuffix;
+    }
+}

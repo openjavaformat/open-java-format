@@ -48,7 +48,6 @@ import com.google.common.collect.Iterators;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Multiset;
 import com.google.common.collect.PeekingIterator;
-import com.google.common.collect.RangeMap;
 import com.google.common.collect.Streams;
 import com.palantir.javaformat.BreakBehaviour;
 import com.palantir.javaformat.CloseOp;
@@ -307,8 +306,8 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
     private static final List<Op> EMPTY_LIST = List.of();
 
     /**
-     * Allow multi-line filling (of array initializers, argument lists, and boolean expressions) for items with length
-     * less than or equal to this threshold.
+     * Allow multi-line filling (of array initializers, argument lists, and boolean expressions) for items shorter than
+     * this, as the formatter prints them.
      */
     private static final int MAX_ITEM_LENGTH_FOR_FILLING = 10;
 
@@ -615,31 +614,36 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
                 }
                 path = path.getParentPath();
             }
-            boolean shortItems = hasOnlyShortItems(expressions);
-            boolean allowFilledElementsOnOwnLine = shortItems || !inMemberValuePair;
-
             builder.open(ZERO, BreakBehaviour.breakThisLevel(), LastLevelBreakability.ACCEPT_INLINE_CHAIN);
             builder.open(plusTwo, BreakBehaviour.breakThisLevel(), LastLevelBreakability.ACCEPT_INLINE_CHAIN);
             // Same as visitBlock: the break is already inside the plusTwo level, and this branch has elements.
             tokenBreakTrailingComment("{", ZERO);
             boolean hasTrailingComma = hasTrailingToken(builder.getInput(), expressions, ",");
             builder.breakOp(hasTrailingComma ? FillMode.FORCED : FillMode.UNIFIED, "", ZERO);
-            if (allowFilledElementsOnOwnLine) {
-                builder.open(ZERO);
-            }
+            int elements = builder.opCount();
+            // The breaks between the elements, and the level around them, wait until the elements are measured.
+            var breaks = new int[expressions.size()];
+            int breaksN = 0;
+            boolean shortItems = true;
             boolean first = true;
-            FillMode fillMode = shortItems ? FillMode.INDEPENDENT : FillMode.UNIFIED;
             for (ExpressionTree expression : expressions) {
                 if (!first) {
                     token(",");
-                    builder.breakOp(fillMode, " ", ZERO);
+                    breaks[breaksN++] = builder.opCount();
+                    builder.breakOp(FillMode.UNIFIED, " ", ZERO);
                 }
+                int start = builder.opCount();
                 scan(expression, null);
+                shortItems = shortItems && isShortItem(start);
                 first = false;
             }
             builder.guessToken(",");
+            for (int i = 0; i < breaksN; i++) {
+                builder.setFillMode(breaks[i], shortItems ? FillMode.INDEPENDENT : FillMode.UNIFIED);
+            }
+            boolean allowFilledElementsOnOwnLine = shortItems || !inMemberValuePair;
             if (allowFilledElementsOnOwnLine) {
-                builder.close();
+                builder.wrapInLevel(elements, ZERO);
             }
             builder.close();
             builder.breakOp();
@@ -649,15 +653,12 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         return false;
     }
 
-    private boolean hasOnlyShortItems(List<? extends ExpressionTree> expressions) {
-        for (ExpressionTree expression : expressions) {
-            int startPosition = getStartPosition(expression);
-            if (builder.actualSize(startPosition, getEndPosition(expression, getCurrentPath()) - startPosition)
-                    >= MAX_ITEM_LENGTH_FOR_FILLING) {
-                return false;
-            }
-        }
-        return true;
+    /**
+     * Whether the item of a list whose ops start at position {@code start}, and end with the last op emitted, is short
+     * enough to fill lines with others: measured as the formatter prints it, see {@link OpsBuilder#isNarrowerThan}.
+     */
+    private boolean isShortItem(int start) {
+        return builder.isNarrowerThan(start, MAX_ITEM_LENGTH_FOR_FILLING);
     }
 
     @Override
@@ -1240,24 +1241,47 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         List<String> operators = new ArrayList<>();
         walkInfix(precedence(node), node, operands, operators);
         boolean isStringConcat = isStringConcat(node);
-        boolean shouldPreserveNewlines = isStringConcat && lineSpan(node) > 2;
-        FillMode fillMode = hasOnlyShortItems(operands) || isStringConcat ? INDEPENDENT : UNIFIED;
 
         builder.open(
                 plusFour,
                 BreakBehaviour.breakThisLevel(),
                 LastLevelBreakability.ACCEPT_INLINE_CHAIN_IF_SIMPLE_OTHERWISE_CHECK_INNER);
-        scan(operands.get(0), null);
         int operatorsN = operators.size();
+        // The breaks before the operators get their fill mode once the operands are measured, and the line breaks of
+        // the input that a string concatenation would keep are counted.
+        var breaks = new int[operatorsN];
+        var enforceNewline = new boolean[operatorsN];
+        int newlines = 0;
+        int start = builder.opCount();
+        scan(operands.get(0), null);
+        boolean shortItems = isShortItem(start);
         boolean shouldEnforceNewline = builder.mostRecentTokenFollowedByNewline();
         for (int i = 0; i < operatorsN; i++) {
-            FillMode nextFillMode = shouldPreserveNewlines && shouldEnforceNewline ? UNIFIED : fillMode;
-            builder.breakOp(nextFillMode, " ", ZERO);
+            enforceNewline[i] = shouldEnforceNewline;
+            if (shouldEnforceNewline) {
+                newlines++;
+            }
+            breaks[i] = builder.opCount();
+            builder.breakOp(UNIFIED, " ", ZERO);
             builder.op(operators.get(i));
-            shouldEnforceNewline = builder.mostRecentTokenFollowedByNewline();
+            // A comment keeps the break after this operator. Do not copy it to the next operator as well.
+            shouldEnforceNewline = builder.mostRecentTokenFollowedByNewline() && !builder.hasCommentAfterOperator();
             builder.space();
+            start = builder.opCount();
             scan(operands.get(i + 1), null);
+            shortItems = shortItems && isShortItem(start);
             shouldEnforceNewline = shouldEnforceNewline || builder.mostRecentTokenFollowedByNewline();
+        }
+        /*
+         * A string concatenation keeps the line breaks of its input when at least two of them remain: its output then
+         * has three lines or more, and the next run keeps them again. A break after an operator goes to the next one,
+         * and the one after the last operator is lost, so input of three lines or more can keep a single break; the
+         * output can then have two lines, which the next run would not keep (#343).
+         */
+        boolean shouldPreserveNewlines = isStringConcat && newlines >= 2;
+        FillMode fillMode = shortItems || isStringConcat ? INDEPENDENT : UNIFIED;
+        for (int i = 0; i < operatorsN; i++) {
+            builder.setFillMode(breaks[i], shouldPreserveNewlines && enforceNewline[i] ? UNIFIED : fillMode);
         }
         builder.close();
         return null;
@@ -3449,15 +3473,24 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
                 .breakabilityIfLastLevel(LastLevelBreakability.CHECK_INNER)
                 .isSimple(arguments.size() <= 1)
                 .build());
+        // The breaks between the arguments get their fill mode once the arguments are measured.
+        var breaks = new int[arguments.size()];
+        int breaksN = 0;
+        boolean shortItems = true;
         boolean first = true;
-        FillMode fillMode = hasOnlyShortItems(arguments) ? FillMode.INDEPENDENT : FillMode.UNIFIED;
         for (ExpressionTree argument : arguments) {
             if (!first) {
                 token(",");
-                builder.breakOp(fillMode, " ", ZERO);
+                breaks[breaksN++] = builder.opCount();
+                builder.breakOp(FillMode.UNIFIED, " ", ZERO);
             }
+            int start = builder.opCount();
             scan(argument, null);
+            shortItems = shortItems && isShortItem(start);
             first = false;
+        }
+        for (int i = 0; i < breaksN; i++) {
+            builder.setFillMode(breaks[i], shortItems ? FillMode.INDEPENDENT : FillMode.UNIFIED);
         }
         builder.close();
     }
@@ -3615,28 +3648,6 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
     private Integer actualColumn(ExpressionTree expression) {
         Map<Integer, Integer> positionToColumnMap = builder.getInput().getPositionToColumnMap();
         return checkNotNull(positionToColumnMap.get(builder.actualStartColumn(getStartPosition(expression))));
-    }
-
-    /** How many lines does this node take up in the input. Returns at least 1. */
-    int lineSpan(Tree node) {
-        RangeMap<Integer, ? extends Input.Token> positionTokenMap =
-                builder.getInput().getPositionTokenMap();
-
-        int startPosition = getStartPosition(node);
-        int endPosition = getEndPosition(node, getCurrentPath());
-        // The last token will not be in the range map if it's whitespace, because of JavaOutput.endTok's filtering.
-        // Thus, we go back until we find a "real" last token.
-        // If all tokens down from endPosition are null, then we are guaranteed stop at startPosition.
-        while (endPosition > startPosition && positionTokenMap.get(endPosition) == null) {
-            endPosition--;
-        }
-        Input.Token startToken = checkNotNull(positionTokenMap.get(startPosition));
-        Input.Token endToken = checkNotNull(positionTokenMap.get(endPosition));
-        return lineNumberAt(endToken) - lineNumberAt(startToken) + 1;
-    }
-
-    private int lineNumberAt(Input.Token token) {
-        return builder.getInput().getLineNumber(token.getTok().getPosition());
     }
 
     /** Returns true if {@code atLeastM} of the expressions in the given column are the same kind. */

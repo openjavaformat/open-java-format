@@ -49,23 +49,67 @@ import java.util.stream.StreamSupport;
 /** An {@code OpsBuilder} creates a list of {@link Op}s, which is turned into a {@link Doc} by {@link DocBuilder}. */
 public final class OpsBuilder {
 
-    /** Return the actual size of the AST node at position, including comments. */
-    public int actualSize(int position, int length) {
-        Input.Token startToken = checkNotNull(input.getPositionTokenMap().get(position));
-        int start = startToken.getTok().getPosition();
-        for (Input.Tok tok : startToken.getToksBefore()) {
-            if (tok.isComment()) {
-                start = Math.min(start, tok.getPosition());
+    /**
+     * The number of ops emitted so far: the position of the next one, for {@link #isNarrowerThan}, {@link #setFillMode}
+     * and {@link #wrapInLevel}.
+     */
+    public int opCount() {
+        return ops.size();
+    }
+
+    /**
+     * Whether the ops from position {@code from} on, printed on one line, take fewer than {@code columns} columns: their
+     * tokens, their spaces and the flat text of their breaks, and each comment of their tokens with a space. It is how
+     * the formatter prints them, not how the input spaces them, so the answer is the same in the next run (#343). Ops
+     * with a line break, a line comment among them, cannot be printed on one line.
+     */
+    public boolean isNarrowerThan(int from, int columns) {
+        int width = 0;
+        for (int i = from; i < ops.size() && width < columns; i++) {
+            Op op = ops.get(i);
+            if (op instanceof Token token) {
+                Input.Token inputToken = token.getToken();
+                if (Newlines.containsBreaks(inputToken.getTok().getOriginalText())) {
+                    return false;
+                }
+                width += inputToken.getTok().length();
+                for (var toks : List.of(inputToken.getToksBefore(), inputToken.getToksAfter())) {
+                    for (Input.Tok tok : toks) {
+                        if (!tok.isComment()) {
+                            continue;
+                        }
+                        if (tok.isSlashSlashComment() || Newlines.containsBreaks(tok.getOriginalText())) {
+                            return false;
+                        }
+                        width += tok.length() + 1;
+                    }
+                }
+            } else if (op instanceof NonBreakingSpace) {
+                width++;
+            } else if (op instanceof Break breakOp) {
+                if (breakOp.isForced()) {
+                    return false;
+                }
+                width += breakOp.flat().length();
             }
         }
-        Input.Token endToken = checkNotNull(input.getPositionTokenMap().get(position + length - 1));
-        int end = endToken.getTok().getPosition() + endToken.getTok().length();
-        for (Input.Tok tok : endToken.getToksAfter()) {
-            if (tok.isComment()) {
-                end = Math.max(end, tok.getPosition() + tok.length());
-            }
-        }
-        return end - start;
+        return width < columns;
+    }
+
+    /** Set the fill mode of the {@link Break} emitted at position {@code index}, see {@link #opCount}. */
+    public void setFillMode(int index, FillMode fillMode) {
+        var breakOp = (Break) ops.get(index);
+        ops.set(index, Break.builder().from(breakOp).fillMode(fillMode).build());
+    }
+
+    /**
+     * Put the ops from position {@code from} on into a level of their own, as if {@link #open(Indent)} had been called
+     * there and {@link #close} now. The ops after {@code from} move one position on.
+     */
+    public void wrapInLevel(int from, Indent plusIndent) {
+        ops.add(from, OpenOp.make(plusIndent));
+        depth++;
+        close();
     }
 
     /** Return the start column of the token at {@code position}, including leading comments. */
@@ -336,6 +380,14 @@ public final class OpsBuilder {
     public boolean mostRecentTokenFollowedByNewline() {
         Preconditions.checkState(tokenI > 0, "No token was emitted yet");
         return input.getTokens().get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isNewline);
+    }
+
+    /** A comment after an operator can trail it or lead the next operand on a new line. */
+    public boolean hasCommentAfterOperator() {
+        Preconditions.checkState(tokenI > 0, "No token was emitted yet");
+        var tokens = input.getTokens();
+        return tokens.get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isSlashSlashComment)
+                || tokens.get(tokenI).getToksBefore().stream().anyMatch(Tok::isComment);
     }
 
     /** Return the text of an upcoming {@link Input.Token}, or absent if there is none. */
@@ -622,10 +674,8 @@ public final class OpsBuilder {
 
                     for (Input.Tok tokAfter : token.getToksAfter()) {
                         if (tokAfter.isComment()) {
-                            boolean breakAfter = tokAfter.isJavadocComment()
-                                    || (tokAfter.isSlashStarComment()
-                                            && tokenOp.breakAndIndentTrailingComment()
-                                                    .isPresent());
+                            boolean breakAfter = tokAfter.isSlashStarComment()
+                                    && tokenOp.breakAndIndentTrailingComment().isPresent();
                             if (breakAfter) {
                                 tokOps.put(
                                         tokAfterPos,

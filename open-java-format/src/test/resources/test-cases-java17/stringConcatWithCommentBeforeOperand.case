@@ -1,0 +1,33 @@
+# A comment on its own line after + belongs to the next operand. It keeps the break at that operator (#343).
+----------
+class T {
+    String line() {
+        return "start" +
+            // note
+            first + secondValueWithQuiteALongName + thirdValueWithQuiteALongName +
+            fourthValueWithQuiteALongNameAndAnExtraSuffix;
+    }
+
+    String block() {
+        return "start" +
+            /* note */
+            first + secondValueWithQuiteALongName + thirdValueWithQuiteALongName +
+            fourthValueWithQuiteALongNameAndAnExtraSuffix;
+    }
+}
+----------
+class T {
+    String line() {
+        return "start" +
+                // note
+                first + secondValueWithQuiteALongName + thirdValueWithQuiteALongName
+                + fourthValueWithQuiteALongNameAndAnExtraSuffix;
+    }
+
+    String block() {
+        return "start" +
+                /* note */
+                first + secondValueWithQuiteALongName + thirdValueWithQuiteALongName
+                + fourthValueWithQuiteALongNameAndAnExtraSuffix;
+    }
+}

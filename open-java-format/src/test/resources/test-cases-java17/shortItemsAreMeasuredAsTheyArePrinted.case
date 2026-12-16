@@ -1,0 +1,96 @@
+# The operands of an operator chain, the arguments of a call and the elements of an array fill their lines when each
+# is shorter than 10 columns as the formatter prints it, whatever its spacing in the input. Measured in the input,
+# `slevel+1` was 8 columns and filled, then `slevel + 1` 10 in the second run, which put each on a line of its own;
+# `abc  +  12` the other way round (#343).
+----------
+class T {
+    void f(long r) {
+        if ((r%3==0)  || (r%5==0)  || (r%7==0)  || (r%11==0) || (r%13==0) || (r%17==0) || (r%19==0) || (r%23==0) ||
+            (r%29==0) || (r%31==0) || (r%37==0) || (r%41==0))
+            return;
+        findIntersect(that, yrange, ymin, slevel+1, tlevel+1, s0, xs0, ys0, s, xs, ys, t0, xt0, yt0, t, xt, yt, t1, xt1, yt1, s1, xs1, ys1);
+        findIntersect(that, yrange, ymin, abc  +  12, tlevel, s0, xs0, ys0, s, xs, ys, t0, xt0, yt0, t, xt, yt, t1, xt1, yt1, s1, xs1, ys1);
+    }
+
+    int[] levels = {slevel+1, tlevel+1, slevel+2, tlevel+2, slevel+3, tlevel+3, slevel+4, tlevel+4, slevel+5, tlevel+5};
+
+    @Levels({slevel+1, tlevel+1, slevel+2, tlevel+2, slevel+3, tlevel+3, slevel+4, tlevel+4, slevel+5, tlevel+5, slevel+6})
+    @Sums({abc  +  12, abc  +  13, abc  +  14, abc  +  15, abc  +  16, abc  +  17, abc  +  18, abc  +  19, abc  +  20, abc  +  21, abc  +  22, abc  +  23, abc  +  24, abc  +  25})
+    void g() {}
+}
+----------
+class T {
+    void f(long r) {
+        if ((r % 3 == 0)
+                || (r % 5 == 0)
+                || (r % 7 == 0)
+                || (r % 11 == 0)
+                || (r % 13 == 0)
+                || (r % 17 == 0)
+                || (r % 19 == 0)
+                || (r % 23 == 0)
+                || (r % 29 == 0)
+                || (r % 31 == 0)
+                || (r % 37 == 0)
+                || (r % 41 == 0)) return;
+        findIntersect(
+                that,
+                yrange,
+                ymin,
+                slevel + 1,
+                tlevel + 1,
+                s0,
+                xs0,
+                ys0,
+                s,
+                xs,
+                ys,
+                t0,
+                xt0,
+                yt0,
+                t,
+                xt,
+                yt,
+                t1,
+                xt1,
+                yt1,
+                s1,
+                xs1,
+                ys1);
+        findIntersect(
+                that, yrange, ymin, abc + 12, tlevel, s0, xs0, ys0, s, xs, ys, t0, xt0, yt0, t, xt, yt, t1, xt1, yt1,
+                s1, xs1, ys1);
+    }
+
+    int[] levels = {
+        slevel + 1,
+        tlevel + 1,
+        slevel + 2,
+        tlevel + 2,
+        slevel + 3,
+        tlevel + 3,
+        slevel + 4,
+        tlevel + 4,
+        slevel + 5,
+        tlevel + 5
+    };
+
+    @Levels({
+        slevel + 1,
+        tlevel + 1,
+        slevel + 2,
+        tlevel + 2,
+        slevel + 3,
+        tlevel + 3,
+        slevel + 4,
+        tlevel + 4,
+        slevel + 5,
+        tlevel + 5,
+        slevel + 6
+    })
+    @Sums({
+        abc + 12, abc + 13, abc + 14, abc + 15, abc + 16, abc + 17, abc + 18, abc + 19, abc + 20, abc + 21, abc + 22,
+        abc + 23, abc + 24, abc + 25
+    })
+    void g() {}
+}

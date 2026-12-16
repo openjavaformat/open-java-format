@@ -1,0 +1,40 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.palantir.javaformat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.palantir.javaformat.java.FormatterException;
+import com.palantir.javaformat.java.JavaInput;
+import org.junit.jupiter.api.Test;
+
+final class OpsBuilderTest {
+    @Test
+    void aTextBlockCannotFitOnOneLineEvenWhenItHasFewerThanTenCharacters() throws FormatterException {
+        var block = "\"\"\"\nx\"\"\"";
+        var builder = new OpsBuilder(new JavaInput(block));
+        builder.guessToken(block);
+
+        assertThat(builder.isNarrowerThan(0, 10)).isFalse();
+    }
+
+    @Test
+    void aShortTokenWithAMultilineCommentCannotFitOnOneLine() throws FormatterException {
+        var builder = new OpsBuilder(new JavaInput("/*\n*/ x"));
+        builder.guessToken("x");
+
+        assertThat(builder.isNarrowerThan(0, 10)).isFalse();
+    }
+}

@@ -1,0 +1,45 @@
+# A javadoc comment after code on the same line documents what follows it, and goes with the next token. It used
+# to trail the code before it: the first run gave it the indentation of the `case` label before it and put the
+# blank line of the method between the comment and the method, and only the second run moved both (#343).
+----------
+class T {
+    boolean get() {          return preserve;        }       /**
+     * Sets the flag.
+     */     void set(boolean preserve) {             this.preserve = preserve;    }
+
+    void f(Kind kind) {
+        switch (kind) {
+            case IMPLICIT_INNER:    /** Inner :: new */
+            case SUPER:             /** super :: instMethod */
+                init = makeThis();
+                break;
+            default:
+                init = null;
+        }
+    }
+}
+----------
+class T {
+    boolean get() {
+        return preserve;
+    }
+    /**
+     * Sets the flag.
+     */
+    void set(boolean preserve) {
+        this.preserve = preserve;
+    }
+
+    void f(Kind kind) {
+        switch (kind) {
+            case IMPLICIT_INNER:
+            /** Inner :: new */
+            case SUPER:
+                /** super :: instMethod */
+                init = makeThis();
+                break;
+            default:
+                init = null;
+        }
+    }
+}

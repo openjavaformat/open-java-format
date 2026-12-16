@@ -1,0 +1,16 @@
+# The short values of an annotation array fill a line of their own after the forced break. The second line of
+# the comment after the comma stays aligned with its first word (#343).
+----------
+class T {
+    @Values({RED, GREEN, /* cool
+                       colors */ BLUE, CYAN,})
+    void f() {}
+}
+----------
+class T {
+    @Values({
+        RED, GREEN, /* cool
+                       colors */ BLUE, CYAN,
+    })
+    void f() {}
+}
