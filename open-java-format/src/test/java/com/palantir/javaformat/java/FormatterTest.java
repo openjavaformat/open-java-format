@@ -408,6 +408,7 @@ final class FormatterTest {
                 // \\u221e
                 // a\\uD800\\\\\\u000a
                 /// \\u221e
+                /// \\u221e\\\\u000a
                 /// \\\\u000a
                 /// \\u005c\\\\\\u000a
                 /* \\u221e \\u000a */

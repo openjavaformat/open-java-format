@@ -208,6 +208,15 @@ final class DiagnosticTest {
 
     @Test
     void unicodeEscapes() throws Exception {
+        assertStdinError(
+                "\\u0020class T {}\n",
+                "<stdin>:1:1: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError(
+                "class T { String s = \"x\"\\u000a; }\n",
+                "<stdin>:1:25: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError(
+                "class T {\r\\u002f\\u002f comment\r}\r",
+                "<stdin>:2:1: error: Unicode escapes not allowed in whitespace or comment delimiters");
         assertStdinError("""
             class Foo {
               // \\u000D
@@ -357,6 +366,16 @@ final class DiagnosticTest {
                 int y;
             }
             """, "<stdin>:2:17: error: Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
+    void reportsTheFirstEscapedLineTerminatorInAMarkdownRun() throws Exception {
+        assertStdinError("""
+            class T {
+                /// \\u005C\\\\u000a    /// b\\u000d    /// c
+                int y;
+            }
+            """, "<stdin>:2:16: error: Unicode escapes not allowed in whitespace or comment delimiters");
     }
 
     @Test
