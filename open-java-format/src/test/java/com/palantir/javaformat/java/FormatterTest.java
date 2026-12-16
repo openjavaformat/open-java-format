@@ -406,7 +406,10 @@ final class FormatterTest {
         String input = """
             class T {
                 // \\u221e
-                /* \\u221e */
+                /// \\u221e
+                /// \\\\u000a
+                /// \\u005c\\\\\\u000a
+                /* \\u221e \\u000a */
                 String s = "\\u0041\\u005c\\u005c";
                 char c = '\\u0041';
                 String t = \"""

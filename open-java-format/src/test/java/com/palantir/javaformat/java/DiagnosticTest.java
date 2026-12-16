@@ -338,6 +338,35 @@ final class DiagnosticTest {
     }
 
     @Test
+    void unicodeLineTerminatorsBetweenMarkdownComments() throws Exception {
+        assertStdinError("""
+            class T {
+                int x; /// a\\u000a           /// b
+                int y;
+            }
+            """, "<stdin>:2:17: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError("""
+            class T {
+                /// a\\u000a    /// b
+                int y;
+            }
+            """, "<stdin>:2:10: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError("""
+            class T {
+                /// a\\u005c\\\\u000a    /// b
+                int y;
+            }
+            """, "<stdin>:2:17: error: Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
+    void escapedLfAfterLiteralCrBetweenMarkdownComments() throws Exception {
+        var expected = "<stdin>:3:1: error: Unicode escapes not allowed in whitespace";
+        assertStdinError("class T {\n    /// a\r\\u000a    /// b\n    int y;\n}\n", expected);
+        assertStdinError("class T {\n    int x; /// a\r\\uu000A    /// b\n    int y;\n}\n", expected);
+    }
+
+    @Test
     void ignorableCharacters() throws Exception {
         assertStdinError("""
             class Foo {

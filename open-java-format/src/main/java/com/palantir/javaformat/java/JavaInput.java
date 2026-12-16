@@ -426,10 +426,17 @@ public final class JavaInput extends Input {
                 isNumbered = true;
                 strings.add(tokText);
             } else if (tokText.startsWith("//") || (tokText.startsWith("/*") && tokText.endsWith("*/"))) {
-                // For compatibility with an earlier lexer, the newline after a // comment is its own tok.
-                if (tokText.startsWith("//") && (tokText.endsWith("\n") || tokText.endsWith("\r"))) {
-                    extraNewline = checkNotNull(Newlines.getLineEnding(tokText));
-                    tokText = tokText.substring(0, tokText.length() - extraNewline.length());
+                if (tokText.startsWith("//")) {
+                    // Since JDK 23 javac can include the line break between two /// comments in a single comment.
+                    var escape = indexOfUnicodeLineTerminatorEscape(tokText);
+                    if (escape != -1) {
+                        throw unicodeWhitespaceOrDelimiterError(text, charI0 + escape);
+                    }
+                    // For compatibility with an earlier lexer, the newline after a // comment is its own tok.
+                    if (tokText.endsWith("\n") || tokText.endsWith("\r")) {
+                        extraNewline = checkNotNull(Newlines.getLineEnding(tokText));
+                        tokText = tokText.substring(0, tokText.length() - extraNewline.length());
+                    }
                 }
                 isToken = false;
                 isNumbered = true;
@@ -439,10 +446,7 @@ public final class JavaInput extends Input {
                 // delimiter or line terminator changed how javac lexed it. A block comment is only misidentified if
                 // its closing delimiter is escaped.
                 int escape = tokText.startsWith("/*") ? tokText.lastIndexOf('\\') : tokText.indexOf('\\');
-                throw error(
-                        text,
-                        charI0 + Math.max(escape, 0),
-                        "Unicode escapes not allowed in whitespace or comment delimiters");
+                throw unicodeWhitespaceOrDelimiterError(text, charI0 + Math.max(escape, 0));
             } else if (tokText.indexOf('\\') != -1) {
                 throw error(
                         text,
@@ -547,32 +551,43 @@ public final class JavaInput extends Input {
      * {@code -1}.
      */
     private static int indexOfUnicodeLineTerminatorEscape(String s) {
-        int start = s.indexOf('\\');
-        while (start != -1) {
-            int end = start;
-            while (end < s.length() && s.charAt(end) == '\\') {
-                end++;
+        var first = s.indexOf('\\');
+        if (first == -1) {
+            return -1;
+        }
+        // JLS 3.3 counts backslashes in the translated text, including those produced by escapes. A backslash
+        // immediately after a Unicode escape is always eligible to start another escape.
+        var oddBackslashes = false;
+        var previousWasEscape = false;
+        for (var i = first; i < s.length(); i++) {
+            if (s.charAt(i) != '\\' || (oddBackslashes && !previousWasEscape)) {
+                oddBackslashes = false;
+                previousWasEscape = false;
+                continue;
             }
-            // A backslash is only eligible to begin a Unicode escape if it is preceded by an even number of contiguous
-            // backslashes (JLS 3.3), and only the last backslash in a run can be followed by a `u`.
-            int last = end - 1;
-            if ((last - start) % 2 == 0 && isUnicodeLineTerminatorEscape(s, last)) {
-                return last;
+            var digits = skipUnicodeMarker(s, i);
+            previousWasEscape = digits > i + 1;
+            if (!previousWasEscape) {
+                oddBackslashes = !oddBackslashes;
+                continue;
             }
-            start = s.indexOf('\\', end);
+            if (s.regionMatches(/* ignoreCase= */ true, digits, "000a", 0, 4)
+                    || s.regionMatches(/* ignoreCase= */ true, digits, "000d", 0, 4)) {
+                return i;
+            }
+            oddBackslashes = !oddBackslashes && s.regionMatches(/* ignoreCase= */ true, digits, "005c", 0, 4);
+            i = digits + 3; // Last of the four hex digits, already validated by javac.
         }
         return -1;
     }
 
-    /** Returns true if the backslash at {@code backslash} begins a Unicode escape for a line terminator. */
-    private static boolean isUnicodeLineTerminatorEscape(String s, int backslash) {
-        int i = backslash + 1;
-        while (i < s.length() && s.charAt(i) == 'u') {
+    /** Skips the backslash and any consecutive 'u' characters that introduce a Unicode escape. */
+    private static int skipUnicodeMarker(String text, int backslash) {
+        var i = backslash + 1;
+        while (i < text.length() && text.charAt(i) == 'u') {
             i++;
         }
-        return i > backslash + 1
-                && (s.regionMatches(/* ignoreCase= */ true, i, "000a", 0, 4)
-                        || s.regionMatches(/* ignoreCase= */ true, i, "000d", 0, 4));
+        return i;
     }
 
     /** Returns the index of the first identifier-ignorable character in {@code s}, or {@code -1}. */
@@ -585,6 +600,16 @@ public final class JavaInput extends Input {
             i += Character.charCount(codePoint);
         }
         return -1;
+    }
+
+    private static FormatterException unicodeWhitespaceOrDelimiterError(String text, int inputPosition) {
+        // In a CRLF with only the LF escaped, earlier JDKs put both characters in whitespace starting at the CR.
+        if (inputPosition > 0
+                && text.charAt(inputPosition - 1) == '\r'
+                && text.regionMatches(/* ignoreCase= */ true, skipUnicodeMarker(text, inputPosition), "000a", 0, 4)) {
+            return error(text, inputPosition, "Unicode escapes not allowed in whitespace");
+        }
+        return error(text, inputPosition, "Unicode escapes not allowed in whitespace or comment delimiters");
     }
 
     private static FormatterException error(String text, int inputPosition, String message) {
