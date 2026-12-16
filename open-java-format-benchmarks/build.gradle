@@ -10,6 +10,7 @@ dependencies {
     jmhAnnotationProcessor libs.jmh.generator.annprocess
     compileOnly libs.jmh.generator.annprocess
 
+    jmhImplementation project(':open-java-format')
     jmhImplementation libs.assertj
     jmhImplementation libs.junit.jupiter
     jmhImplementation libs.jmh.core
