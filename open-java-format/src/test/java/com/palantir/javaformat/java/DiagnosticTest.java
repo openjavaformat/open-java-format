@@ -379,19 +379,19 @@ final class DiagnosticTest {
     }
 
     @Test
-    void markdownLineTerminatorsFollowJavacUnicodeTranslation() throws Exception {
-        assertStdinError("""
-            class T {
-                /// a\\uD800\\\\u000a    /// b
-                int y;
-            }
-            """, "<stdin>:2:17: error: Unicode escapes not allowed in whitespace or comment delimiters");
-        assertStdinError("""
+    void nonAsciiDigitsInMarkdownCommentsFollowJavacUnicodeTranslation() throws Exception {
+        var input = """
             class T {
                 /// a\\u０００a    /// b
                 int y;
             }
-            """, "<stdin>:2:10: error: Unicode escapes not allowed in whitespace or comment delimiters");
+            """;
+        // Starting in JDK 28, javac rejects non-ASCII hex digits before the formatter sees a line break.
+        assertStdinError(
+                input,
+                Runtime.version().feature() >= 28
+                        ? "<stdin>:2:12: error: illegal unicode escape"
+                        : "<stdin>:2:10: error: Unicode escapes not allowed in whitespace or comment delimiters");
     }
 
     @Test

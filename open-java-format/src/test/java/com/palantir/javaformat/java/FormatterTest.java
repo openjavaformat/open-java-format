@@ -400,13 +400,28 @@ final class FormatterTest {
     }
 
     @Test
+    void lineBreaksAfterAnUnpairedSurrogateFollowJavac() throws FormatterException {
+        // JDK 28 restores backslash parity after looking ahead for a low surrogate. Earlier javac versions
+        // count the first backslash twice, reversing which sequence ends the comment.
+        var twoBackslashes = "class T {\n    /// a\\uD800\\\\u000a    /// b\n    int y;\n}\n";
+        var threeBackslashes = "class T {\n    // a\\uD800\\\\\\u000a\n    int y;\n}\n";
+        var restoredParity = Runtime.version().feature() >= 28;
+        var commentText = restoredParity ? twoBackslashes : threeBackslashes;
+        var lineBreak = restoredParity ? threeBackslashes : twoBackslashes;
+
+        assertThat(FORMATTER.formatSource(commentText)).isEqualTo(commentText);
+        assertThatThrownBy(() -> FORMATTER.formatSource(lineBreak))
+                .isInstanceOf(FormatterException.class)
+                .hasMessage("2:17: error: Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
     void unicodeEscapesInLiteralAndCommentContents() throws FormatterException {
         // Unicode escapes in the contents of comments and literals are preserved. The input contains Unicode escapes,
         // so they need to be escaped in the string literal in this test.
         String input = """
             class T {
                 // \\u221e
-                // a\\uD800\\\\\\u000a
                 /// \\u221e
                 /// \\u221e\\\\u000a
                 /// \\\\u000a
