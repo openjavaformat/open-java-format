@@ -59,7 +59,7 @@ public final class Token extends Doc implements Op {
         return plusIndentCommentsBefore;
     }
 
-    /** Force a line break and indent trailing javadoc or block comments. */
+    /** Force a line break and indent trailing block comments; a javadoc comment never trails, see {@code JavaInput}. */
     public Optional<Indent> breakAndIndentTrailingComment() {
         return breakAndIndentTrailingComment;
     }

@@ -1,0 +1,15 @@
+# A trailing comma forces the inner array onto several lines. Its siblings go on separate lines too (#343).
+----------
+class T {
+    int[][] a = {{1,}, {2}, {3}};
+}
+----------
+class T {
+    int[][] a = {
+        {
+            1,
+        },
+        {2},
+        {3}
+    };
+}

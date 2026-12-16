@@ -107,7 +107,6 @@ public final class StringWrapper {
         Source result = wrapOnce(columnLimit, input, formatter, formatted);
         for (int round = 1; round < MAX_ROUNDS && !result.text().equals(input.text()); round++) {
             input = result;
-            // A round may reflow again what its second pass formatted, so what it leaves is not always formatted.
             result = wrapOnce(columnLimit, input, formatter, false);
         }
         return result;
@@ -149,15 +148,9 @@ public final class StringWrapper {
             return input;
         }
 
-        Source result = input.apply(replacements);
-
-        // Format again, because broken strings might now fit on the first line in case of assignments
-        Source secondPass = result.format(formatter, rangesAfterAppliedReplacements(replacements));
-
-        if (!secondPass.text().equals(result.text())) {
-            replacements = secondPass.reflowReplacements(columnLimit, continuationIndent);
-            result = secondPass.apply(replacements);
-        }
+        // Joining literals can make room for the next operand. End each round by formatting the changed ranges:
+        // if that brings more literals onto one line, the next round joins them and formats the result too (#343).
+        Source result = input.apply(replacements).format(formatter, rangesAfterAppliedReplacements(replacements));
 
         {
             // We really don't want bugs in this pass to change the behaviour of programs we're

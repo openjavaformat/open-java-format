@@ -770,13 +770,10 @@ public final class JavaInput extends Input {
                         default -> {}
                     }
                 }
+                // A javadoc comment documents what follows it, also on the line of the code before it: trailing that
+                // code, it would get its indentation and blank lines, and the next run those of what follows (#343).
                 if (toks.get(k).isJavadocComment()) {
-                    switch (tok.getText()) {
-                        case ";" -> {
-                            break OUTER;
-                        }
-                        default -> {}
-                    }
+                    break OUTER;
                 }
                 if (isParamComment(toks.get(k))) {
                     tokens.add(new Token(List.copyOf(toksBefore), tok, List.copyOf(toksAfter)));
