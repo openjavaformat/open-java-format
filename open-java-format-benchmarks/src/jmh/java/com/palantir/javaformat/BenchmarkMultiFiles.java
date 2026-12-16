@@ -25,7 +25,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -55,7 +54,7 @@ public class BenchmarkMultiFiles {
             try (Stream<String> paths = Files.list(srcJavaFormatFiles)
                     .filter(Files::isRegularFile)
                     .map(path -> path.toAbsolutePath().toString())) {
-                return paths.collect(Collectors.toList());
+                return paths.toList();
             } catch (IOException e) {
                 throw new UncheckedIOException("Couldn't list src files: " + srcJavaFormatFiles, e);
             }
@@ -88,7 +87,7 @@ public class BenchmarkMultiFiles {
                         Stream.of(
                                 Path.of(System.getenv("NATIVE_IMAGE_CLASSPATH")).toString(), "-i"),
                         state.filesToFormat.stream())
-                .collect(Collectors.toList()));
+                .toList());
         Process process = p.inheritIO().start();
         assertThat(process.waitFor()).isEqualTo(0);
     }
@@ -121,7 +120,7 @@ public class BenchmarkMultiFiles {
                                 "com.palantir.javaformat.java.Main",
                                 "-i"),
                         state.filesToFormat.stream())
-                .collect(Collectors.toList()));
+                .toList());
         Process process = p.inheritIO().start();
         assertThat(process.waitFor()).isEqualTo(0);
     }

@@ -40,13 +40,20 @@ final class JavaCommentsHelperTest {
 
     /** Rewrites a comment tok that sits at column {@link #COLUMN}, as javac 23 or later would report it. */
     private static String rewrite(String commentText, Style style) throws FormatterException {
-        JavaFormatterOptions options =
-                JavaFormatterOptions.builder().style(style).build();
-        JavaInput.Tok tok = new JavaInput.Tok(0, commentText, commentText, 0, COLUMN, false, null);
-        // The helper reads the line separator and the index of the first code token from the input. Any input whose
-        // first token has index 0 will do: the tok above then counts as a comment inside the code, which is wrapped.
-        JavaInput input = new JavaInput("class T {}\n");
-        return new JavaCommentsHelper(input, options).rewrite(tok, options.maxLineLength(), COLUMN);
+        // Code starts at index 0, so the comment is outside the JBang header.
+        return rewrite(commentText, style, "class T {}\n", 0, COLUMN);
+    }
+
+    private static String rewriteInHeader(String commentText, int index) throws FormatterException {
+        // Each // line gets its own tok on every JDK, so indices 0 to 2 are in the header.
+        return rewrite(commentText, Style.OJF, "// 1\n// 2\n// 3\nclass T {}\n", index, 0);
+    }
+
+    private static String rewrite(String commentText, Style style, String source, int index, int column)
+            throws FormatterException {
+        var options = JavaFormatterOptions.builder().style(style).build();
+        var tok = new JavaInput.Tok(index, commentText, commentText, 0, column, false, null);
+        return new JavaCommentsHelper(new JavaInput(source), options).rewrite(tok, options.maxLineLength(), column);
     }
 
     /** A run of {@code ///} lines, indented as javac reports it, with {@code body} as the second line's text. */
@@ -138,6 +145,32 @@ final class JavaCommentsHelperTest {
         String rewritten = rewrite("///Summary line.\n" + " ".repeat(COLUMN) + "///More text.", Style.OJF);
 
         assertThat(rewritten).isEqualTo("/// Summary line.\n" + " ".repeat(COLUMN) + "/// More text.");
+    }
+
+    @Test
+    void onlyTheFirstLineOfTheFirstTokCanBeAShellCommand() throws Exception {
+        var rewritten = rewriteInHeader("///usr/bin/env jbang\n///usr/bin/env java", 0);
+
+        assertThat(rewritten).isEqualTo("///usr/bin/env jbang\n/// usr/bin/env java");
+    }
+
+    @Test
+    void aShellLineAndItsRunComeOutAsWithATokPerLine() throws Exception {
+        // The shell line is longer than the limit and is not wrapped; the line after it is wrapped, and the indented
+        // one is moved to the column of the run, as each would be as a tok of its own before JDK 23.
+        var lines = List.of(
+                "///usr/bin/env jbang \"$0\" \"$@\" ; exit $? # " + "long ".repeat(30) + "end",
+                "/// " + wordsOfLength(Style.OJF.maxLineLength()),
+                "    ///Indented.");
+        var tokPerLine = new ArrayList<String>();
+        for (var i = 0; i < lines.size(); i++) {
+            tokPerLine.add(rewriteInHeader(lines.get(i).trim(), i));
+        }
+
+        var rewritten = rewriteInHeader(String.join("\n", lines), 0);
+
+        assertThat(rewritten).isEqualTo(String.join("\n", tokPerLine));
+        assertThat(rewritten.lines()).hasSize(4).startsWith(lines.get(0)).endsWith("/// Indented.");
     }
 
     @Test
@@ -513,6 +546,7 @@ final class JavaCommentsHelperTest {
         // A blank, a tab or a Unicode space after the slashes is a space already; the IDE markers are recognised only
         // without one.
         var comments = List.of(
+                "/foo",
                 "// foo",
                 "//  two spaces",
                 "//\tfoo",
