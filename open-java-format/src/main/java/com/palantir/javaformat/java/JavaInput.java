@@ -663,24 +663,26 @@ public final class JavaInput extends Input {
     @VisibleForTesting
     static List<RawTok> splitTrailingLineComments(String text, List<RawTok> rawToks) {
         List<RawTok> result = null;
+        var unchangedStart = 0;
         for (var i = 0; i < rawToks.size(); i++) {
             var rawTok = rawToks.get(i);
             var start = rawTok.pos();
             var end = rawTok.endPos();
-            var lines = text.startsWith("//", start) ? new Newlines.LineCursor(text, start, end) : null;
-            if (lines == null || !lines.hasNextLine() || lineBefore(text, start).isBlank()) {
-                if (result != null) {
-                    result.add(rawTok);
-                }
+            if (!text.startsWith("//", start)) {
+                continue;
+            }
+            var lines = new Newlines.LineCursor(text, start, end);
+            if (!lines.hasNextLine() || lineBefore(text, start).isBlank()) {
                 continue;
             }
             if (result == null) {
                 result = new ArrayList<>(rawToks.size());
-                // Copy the unchanged prefix once, without the temporary array addAll would make from a sublist.
-                for (var j = 0; j < i; j++) {
-                    result.add(rawToks.get(j));
-                }
             }
+            // Copy the untouched tokens between runs only when we reach a run that needs splitting.
+            for (var j = unchangedStart; j < i; j++) {
+                result.add(rawToks.get(j));
+            }
+            unchangedStart = i + 1;
             var commentStart = start;
             while (lines.hasNextLine()) {
                 var commentEnd = lines.end();
@@ -696,7 +698,13 @@ public final class JavaInput extends Input {
             }
             result.add(new RawTok(null, commentStart, end));
         }
-        return result == null ? rawToks : result;
+        if (result == null) {
+            return rawToks;
+        }
+        for (var j = unchangedStart; j < rawToks.size(); j++) {
+            result.add(rawToks.get(j));
+        }
+        return result;
     }
 
     /**
