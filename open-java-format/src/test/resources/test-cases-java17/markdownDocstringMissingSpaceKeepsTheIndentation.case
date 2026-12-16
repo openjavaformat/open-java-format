@@ -3,7 +3,8 @@
 # and a fenced code line lost a blank. When a line lacks the blank, every line with text gets one. A line of four
 # slashes or more is text with a slash in front to javac, at no indentation, so a run with one stays as written. A
 # trailing run, which javac 23 reads as one comment, is laid out by its first word as it is written, with that blank:
-# after the call on one line it would end one column past the limit, so the call breaks. #348
+# after the call on one line it would end one column past the limit, so the call breaks. With a name as its argument,
+# the call stays on one line if the layout does not count that blank. #348
 ----------
 class T {
   ///text
@@ -36,7 +37,7 @@ class T {
   void linesOfSlashes() {}
 
   void trailing() {
-        call("A string literal long enough that the comment after this call ends one column past the limit", b); /// foo bar
+        call(aVariableWhoseNameIsJustLongEnoughThatTheTrailingCommentAfterThisCallEndsOneColumnPastTheLimit, b); /// foo bar
                                                                                                                  ///baz
   }
 }
@@ -73,7 +74,7 @@ class T {
 
     void trailing() {
         call(
-                "A string literal long enough that the comment after this call ends one column past the limit",
+                aVariableWhoseNameIsJustLongEnoughThatTheTrailingCommentAfterThisCallEndsOneColumnPastTheLimit,
                 b); ///  foo bar
                     /// baz
     }
