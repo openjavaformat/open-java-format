@@ -119,7 +119,11 @@ final class LineComment {
                 break;
             }
             result.add(line.text.substring(0, index));
-            line = new LineComment(prefix + line.text.substring(index), prefix);
+            // On a `///` line, the rest keeps the indentation that javadoc removes from the lines of a comment.
+            var rest = markdown != null
+                    ? MarkdownLineBreaks.continuation(line.text, index)
+                    : prefix + line.text.substring(index);
+            line = new LineComment(rest, prefix);
         }
         result.add(line.text);
     }

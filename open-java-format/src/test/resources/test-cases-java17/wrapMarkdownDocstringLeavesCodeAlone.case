@@ -1,0 +1,145 @@
+# Javadoc shows the code in a `///` comment as it is written: the lines of a fenced or an indented code block, the body
+# of a `{@snippet :` and the lines of a `<pre>` or `<textarea>` up to the end tag. So the wrapper leaves them as long as
+# they are. Whether a line is code depends on the lines before it: an indented line is code after a blank line or a
+# heading, but continues the paragraph after a line of text. The text around the code is still wrapped. A comment ends
+# at a blank line, so the unclosed fence of the first comment of `fenceIsClosedByTheEndOfTheComment` leaves the second
+# alone. The text after an HTML comment on its line belongs to the comment's HTML block, so that line is not wrapped
+# either: on a line of its own the text would start a paragraph, and the code line after it would continue it. A fence indented four blanks more than the opening one is code. The HTML block of
+# `fenceInABlockTagAfterHtml` ends at the `@param`, where javadoc starts the Markdown over, so the fence is a fence.
+# The `///` lines after `field` continue its trailing comment, which is one tok on any JDK, also on 21. #344
+----------
+class T {
+  /// ```java
+  /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+  /// ```
+  /// The client keeps its connections open until it is closed, so a long-running application should create just one of them.
+  void fencedCode() {}
+
+  /// Builds the client:
+  ///
+  ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+  void indentedCode() {}
+
+  /// # Example
+  ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+  void indentedCodeAfterAHeading() {}
+
+  /// The client is built with the default timeout, which the caller can change on the builder before the client exists,
+  ///     and the indented line after it continues the paragraph, so it is wrapped like the line above it, as all text is.
+  void indentedText() {}
+
+  /// For example: {@snippet lang=java :
+  /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+  /// }
+  void snippet() {}
+
+  /// <pre>
+  /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+  /// </pre>
+  void pre() {}
+
+  /// - In a list item:
+  ///   ```
+  ///   var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+  ///   ```
+  void fenceInAListItem() {}
+
+  /// ```
+  /// var client = Client.builder();
+
+  /// The client keeps its connections open until it is closed, so a long-running application should create just one of them.
+  void fenceIsClosedByTheEndOfTheComment() {}
+
+  /// <!-- note --> The client keeps its connections open until it is closed, so a long-running application should create one.
+  ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+  void codeAfterAnHtmlComment() {}
+
+  /// ```java
+  /// String markdown = """
+  ///     ```
+  ///     """;
+  /// var result = someService.doSomethingVeryLongNamedWith(argumentNumberOne, argumentNumberTwo, three, four, five, six);
+  /// ```
+  void fenceInATextBlock() {}
+
+  /// <p>Converted from a classic doc comment.
+  /// @param x for example:
+  /// ```
+  /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+  /// ```
+  void fenceInABlockTagAfterHtml(int x) {}
+
+  int field; /// ```
+             /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+             /// ```
+}
+----------
+class T {
+    /// ```java
+    /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+    /// ```
+    /// The client keeps its connections open until it is closed, so a long-running application should create just one
+    /// of them.
+    void fencedCode() {}
+
+    /// Builds the client:
+    ///
+    ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+    void indentedCode() {}
+
+    /// # Example
+    ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+    void indentedCodeAfterAHeading() {}
+
+    /// The client is built with the default timeout, which the caller can change on the builder before the client
+    /// exists,
+    ///     and the indented line after it continues the paragraph, so it is wrapped like the line above it, as all text
+    ///     is.
+    void indentedText() {}
+
+    /// For example: {@snippet lang=java :
+    /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+    /// }
+    void snippet() {}
+
+    /// <pre>
+    /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+    /// </pre>
+    void pre() {}
+
+    /// - In a list item:
+    ///   ```
+    ///   var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+    ///   ```
+    void fenceInAListItem() {}
+
+    /// ```
+    /// var client = Client.builder();
+
+    /// The client keeps its connections open until it is closed, so a long-running application should create just one
+    /// of them.
+    void fenceIsClosedByTheEndOfTheComment() {}
+
+    /// <!-- note --> The client keeps its connections open until it is closed, so a long-running application should create one.
+    ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+    void codeAfterAnHtmlComment() {}
+
+    /// ```java
+    /// String markdown = """
+    ///     ```
+    ///     """;
+    /// var result = someService.doSomethingVeryLongNamedWith(argumentNumberOne, argumentNumberTwo, three, four, five, six);
+    /// ```
+    void fenceInATextBlock() {}
+
+    /// <p>Converted from a classic doc comment.
+    /// @param x for example:
+    /// ```
+    /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+    /// ```
+    void fenceInABlockTagAfterHtml(int x) {}
+
+    int field; /// ```
+               /// var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+               /// ```
+}

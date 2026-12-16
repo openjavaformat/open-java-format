@@ -33,6 +33,11 @@ final class JavaCommentsHelperTest {
 
     private static final int COLUMN = 4;
 
+    /** A line of code longer than the limit. */
+    private static final String CODE =
+            "var client = Client.builder().endpoint(URI.create(\"https://example.com/api/v2\"))"
+                    + ".timeout(Duration.ofSeconds(30)).build();";
+
     /** Rewrites a comment tok that sits at column {@link #COLUMN}, as javac 23 or later would report it. */
     private static String rewrite(String commentText, Style style) throws FormatterException {
         // Code starts at index 0, so the comment is outside the JBang header.
@@ -352,6 +357,46 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aMarkdownLineIsNotWrappedInsideACodeSpan() throws Exception {
+        // The code span reaches past the limit, so the line breaks before it rather than at a blank inside it.
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var words = new StringBuilder("/// " + wordsOfLength(budget - "/// ".length() - 7));
+        words.setCharAt(words.length() - 1, 'x');
+        var line = words + " `a b c d e f` tail";
+
+        var lines = rewrittenLines(line);
+
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(1)).isEqualTo("/// `a b c d e f` tail");
+    }
+
+    @Test
+    void aMarkdownLineCanBreakRightAfterACodeSpan() throws Exception {
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var words = new StringBuilder("/// " + wordsOfLength(budget - "/// ".length() - "`a b`".length() - 1));
+        words.setCharAt(words.length() - 1, 'x');
+        var line = words + " `a b` tail";
+
+        assertThat(rewrittenLines(line)).containsExactly(words + " `a b`", "/// tail");
+    }
+
+    @Test
+    void aCodeSpanBeforeASnippetIsNotSplitSoTheNextRunGivesTheSameLines() throws Exception {
+        // The first two fences of the first line make a code span that reaches past the limit, so the snippet after it
+        // is a tag and its body is kept. Split inside the span, the second fence would pair with the third on the next
+        // run and hide the tag, and the body would be wrapped.
+        var budget = Style.OJF.maxLineLength() - COLUMN;
+        var span = new StringBuilder("/// Fences: ``` ");
+        while (span.length() < budget - 2) {
+            span.append("x ");
+        }
+        var first = rewrittenRun(span + "``` see {@snippet : ```", "/// " + CODE, "/// }");
+
+        assertThat(first).contains("/// " + CODE);
+        assertThat(rewrittenRun(first.toArray(String[]::new))).isEqualTo(first);
+    }
+
+    @Test
     void aMarkdownLineCanBreakRightAfterAOneLetterFirstWord() throws Exception {
         var url = "https://example.com/" + "a".repeat(Style.OJF.maxLineLength());
 
@@ -379,6 +424,96 @@ final class JavaCommentsHelperTest {
             assertThat(JavaCommentsHelper.firstWordLength("/// # H" + lineBreak + "    /// x"))
                     .isEqualTo("/// # H".length());
         }
+    }
+
+    /**
+     * Rewrites {@code lines}, a run of {@code ///} lines at column {@link #COLUMN} of a class, as one comment tok, as
+     * javac 23 and later hand it over, and as one tok per line, as earlier javac does. Both must come out the same,
+     * whichever JDK lexes the class for the helper.
+     */
+    private static List<String> rewrittenRun(String... lines) throws FormatterException {
+        var indentation = " ".repeat(COLUMN);
+        var run = String.join("\n" + indentation, lines);
+        var source = "class T {\n" + indentation + run + "\n" + indentation + "void m() {}\n}\n";
+        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
+        var helper = new JavaCommentsHelper(new JavaInput(source), options);
+        var position = source.indexOf("///");
+
+        var oneTok = helper.rewrite(
+                new JavaInput.Tok(0, run, run, position, COLUMN, false, null), options.maxLineLength(), COLUMN);
+        var tokPerLine = new ArrayList<String>();
+        for (var line : lines) {
+            var tok = new JavaInput.Tok(0, line, line, position, COLUMN, false, null);
+            tokPerLine.add(helper.rewrite(tok, options.maxLineLength(), COLUMN));
+            position += line.length() + 1 + COLUMN;
+        }
+
+        assertThat(String.join("\n" + indentation, tokPerLine)).isEqualTo(oneTok);
+        return oneTok.lines().map(String::strip).toList();
+    }
+
+    @Test
+    void aCodeLineOfARunIsNotWrapped() throws Exception {
+        // Javadoc shows code as it is written, so a wrap would change the example, and the continuation of an indented
+        // code line would not even be code.
+        var text = lineReachingTheLimitAt("///", "next");
+        var wrapped = rewrittenLines(text);
+
+        assertThat(rewrittenRun("/// ```java", "/// " + CODE, "/// ```", text))
+                .containsExactly("/// ```java", "/// " + CODE, "/// ```", wrapped.get(0), wrapped.get(1));
+        assertThat(rewrittenRun("/// Builds the client:", "///", "///     " + CODE, "///", text))
+                .containsExactly(
+                        "/// Builds the client:", "///", "///     " + CODE, "///", wrapped.get(0), wrapped.get(1));
+        assertThat(rewrittenRun("/// {@snippet :", "/// " + CODE, "/// }", "/// <pre>", "/// " + CODE, "/// </pre>"))
+                .containsExactly("/// {@snippet :", "/// " + CODE, "/// }", "/// <pre>", "/// " + CODE, "/// </pre>");
+    }
+
+    @Test
+    void aLineWithMoreSlashesInACodeBlockIsNotWrappedEither() throws Exception {
+        // javac makes it a line of the `///` comment, which javadoc reads with a slash in front.
+        var code = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        assertThat(rewrittenRun("/// ```", code, "/// ```")).containsExactly("/// ```", code, "/// ```");
+    }
+
+    @Test
+    void aLineWithMoreSlashesInAMarkdownCommentIsNotWrapped() throws Exception {
+        // Javadoc reads it as Markdown with a slash in front; continued with four slashes, the text would show a slash.
+        var line = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        assertThat(rewrittenRun("/// Summary.", line)).containsExactly("/// Summary.", line);
+    }
+
+    @Test
+    void aCommentOfLinesWithMoreSlashesOnlyStillWraps() throws Exception {
+        var line = "//// " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        var lines = rewrittenRun(line, "//// More.");
+
+        assertThat(lines).hasSize(3);
+        assertThat(lines).allSatisfy(wrapped -> assertThat(wrapped).startsWith("//// "));
+    }
+
+    @Test
+    void theRunIsReadWithTheSpaceTheWrapperAddsAfterTheSlashes() throws Exception {
+        // Written `/// Summary.`, the first line shares a blank with the others, so the last line is indented by three
+        // blanks only and is text, which is wrapped, as it is on the next run.
+        var text = "///    " + wordsOfLength(Style.OJF.maxLineLength()).strip();
+
+        assertThat(rewrittenRun("///Summary.", "///", text)).hasSize(4);
+    }
+
+    @Test
+    void aWrappedMarkdownLineKeepsItsIndentation() throws Exception {
+        // Javadoc removes the indentation all lines of the comment share, here five blanks. A continuation right after
+        // the slashes would lower it to one, and the other lines would become code.
+        var text = "///     " + wordsOfLength(Style.OJF.maxLineLength() - COLUMN - "///     ".length() + 5);
+
+        var lines = rewrittenRun(text, "///     Second line.");
+
+        assertThat(lines).hasSize(3);
+        assertThat(lines.get(1)).startsWith("///     word");
+        assertThat(lines.get(2)).isEqualTo("///     Second line.");
     }
 
     @Test
