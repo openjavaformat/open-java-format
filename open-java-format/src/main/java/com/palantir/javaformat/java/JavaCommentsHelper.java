@@ -20,8 +20,11 @@ import com.palantir.javaformat.Input.Tok;
 import com.palantir.javaformat.Newlines;
 import com.palantir.javaformat.java.javadoc.JavadocFormatter;
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** {@code JavaCommentsHelper} extends {@link CommentsHelper} to rewrite Java comments. */
@@ -36,11 +39,15 @@ public final class JavaCommentsHelper implements CommentsHelper {
     @Nullable
     private final JavadocFormatter javadocFormatter;
 
+    /** Where the {@code ///} lines that javadoc keeps as written start in the input, see {@link #verbatimLines}. */
+    private final Set<Integer> verbatimLineStarts;
+
     public JavaCommentsHelper(JavaInput javaInput, JavaFormatterOptions options) {
         this.lineSeparator = javaInput.getLineSeparator();
         this.options = options;
         this.firstTokenIndex = javaInput.getTokens().get(0).getTok().getIndex();
         this.javadocFormatter = options.formatJavadoc() ? new JavadocFormatter(options.maxLineLength()) : null;
+        this.verbatimLineStarts = findVerbatimLineStarts(javaInput);
     }
 
     @Override
@@ -58,7 +65,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
             lines.add(CharMatcher.whitespace().trimTrailingFrom(it.next()));
         }
         if (tok.isSlashSlashComment()) {
-            var wrapped = wrapLineComments(lines, column0, tok.getIndex());
+            var wrapped = wrapLineComments(lines, verbatimLines(tok), column0, tok.getIndex());
             return indentLineComments(wrapped, column0);
         } else if (javadocShaped(lines)) {
             return indentJavadoc(lines, column0);
@@ -147,7 +154,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
         return new LineComment(line).firstBreak();
     }
 
-    private List<String> wrapLineComments(List<String> lines, int column0, int tokIndex) {
+    /** {@code lines}, the lines of a line comment tok, wrapped, except those set in {@code verbatim}. */
+    private List<String> wrapLineComments(List<String> lines, BitSet verbatim, int column0, int tokIndex) {
         var result = new ArrayList<String>();
         var width = options.maxLineLength() - column0;
         for (var i = 0; i < lines.size(); i++) {
@@ -156,11 +164,60 @@ public final class JavaCommentsHelper implements CommentsHelper {
             var line = new LineComment(CharMatcher.whitespace().trimLeadingFrom(lines.get(i)));
             if (isJBangHeaderLine(line, tokIndex, i)) {
                 result.add(line.text());
+            } else if (verbatim.get(i)) {
+                // A line that javadoc keeps as written is not wrapped, see verbatimLines(Tok).
+                result.add(line.withMissingSpace().text());
             } else {
                 line.wrapInto(result, width);
             }
         }
         return result;
+    }
+
+    /**
+     * Which lines of {@code tok}, a line comment, javadoc keeps as written, so that they are not wrapped: those of a
+     * code block, for one, see {@link MarkdownLineBreaks#verbatimLines}. Whether a line is code depends on the lines
+     * before it. From JDK 23 on, javac hands over a run of {@code ///} lines as one comment tok, and before that as one
+     * tok per line, so the runs are put together from all comment toks of the input at once, by
+     * {@link #findVerbatimLineStarts}, and a line is looked up by where it starts, which is the same either way.
+     */
+    private BitSet verbatimLines(Tok tok) {
+        var verbatim = new BitSet();
+        if (verbatimLineStarts.isEmpty()) {
+            return verbatim;
+        }
+        var lines = MarkdownRuns.lines(tok);
+        for (var i = 0; i < lines.size(); i++) {
+            if (verbatimLineStarts.contains(lines.get(i).start())) {
+                verbatim.set(i);
+            }
+        }
+        return verbatim;
+    }
+
+    /**
+     * Where the {@code ///} lines of the input start that javadoc keeps as written, see {@link MarkdownRuns} for how
+     * the comments are put together.
+     */
+    private static Set<Integer> findVerbatimLineStarts(JavaInput input) {
+        var toks = new ArrayList<Tok>();
+        for (var token : input.getTokens()) {
+            toks.addAll(token.getToksBefore());
+            toks.addAll(token.getToksAfter());
+        }
+        var starts = new HashSet<Integer>();
+        for (var run : MarkdownRuns.of(input.getText(), toks)) {
+            // The lines as wrapLineComments writes them, so that the next run of the formatter reads the same.
+            var lines = new ArrayList<String>();
+            for (var line : run) {
+                lines.add(addMissingSpace(CharMatcher.whitespace().trimTrailingFrom(line.text())));
+            }
+            var verbatim = MarkdownLineBreaks.verbatimLines(lines);
+            for (var i = verbatim.nextSetBit(0); i >= 0; i = verbatim.nextSetBit(i + 1)) {
+                starts.add(run.get(i).start());
+            }
+        }
+        return starts;
     }
 
     // Remove leading whitespace (trailing was already removed), and re-indent.

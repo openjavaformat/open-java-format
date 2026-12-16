@@ -15,8 +15,11 @@
 package com.palantir.javaformat.java;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 import static com.palantir.javaformat.java.RemoveUnusedImports.removeUnusedImports;
 
+import com.palantir.javaformat.java.JavaFormatterOptions.Style;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
@@ -138,6 +141,183 @@ final class RemoveUnusedImportsTest {
                 Used used;
             }
             """);
+    }
+
+    // The links of a Markdown doc comment keep the imports of the types they name, in a parameter type too, and the
+    // import that nothing names goes (google/google-java-format#1566). javac reads such a comment as a doc comment only
+    // from JDK 23 on, so the formatter reads its links itself: the imports are the same on every JDK, and in the native
+    // image (#344).
+    @Test
+    void markdownDocCommentLinksKeepTheirImports() throws FormatterException {
+        var input = """
+            import java.util.ArrayList;
+            import java.util.Collection;
+            import java.util.Map;
+            import java.util.Set;
+            /// [ArrayList] [Map.Entry#foo(Collection\\[\\])]
+            class Test {}
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import java.util.ArrayList;
+            import java.util.Collection;
+            import java.util.Map;
+            /// [ArrayList] [Map.Entry#foo(Collection\\[\\])]
+            class Test {}
+            """);
+    }
+
+    /** Whether {@code importDeclaration} stays above a class that only {@code comment} may name. */
+    private static boolean keepsImport(String importDeclaration, String comment) throws FormatterException {
+        var input = "package p;\n\n" + importDeclaration + "\n\n" + comment + "\nclass T {}\n";
+        return removeUnusedImports(input).contains(importDeclaration);
+    }
+
+    /** Asserts that each comment of {@code cases}, a list of an import and a comment, keeps its import. */
+    private static void assertKeepsImports(List<List<String>> cases) throws FormatterException {
+        for (var c : cases) {
+            assertWithMessage(c.get(1)).that(keepsImport(c.get(0), c.get(1))).isTrue();
+        }
+    }
+
+    @Test
+    void aMarkdownLinkInAMarkdownDocCommentKeepsItsImport() throws FormatterException {
+        // As javac reads them from JDK 23 on: a shortcut, a full and a collapsed reference link to a type or a member,
+        // with the types of its parameters, also where the label is spread over two lines.
+        assertKeepsImports(List.of(
+                List.of("import java.lang.reflect.Field;", "/// Annotation which can be put on a [Field]"),
+                List.of("import java.lang.reflect.Method;", "/// See [the method][Method]."),
+                List.of("import java.util.List;", "/// See [List][]."),
+                List.of("import java.util.Map;", "/// See [Map.Entry#getKey()]."),
+                List.of("import java.util.List;", "/// See [#of(List)]."),
+                List.of("import java.util.List;", "/// See [#of(List\\[\\])]."),
+                List.of("import java.util.Map;", "/// See [#of(List, Map)]."),
+                List.of("import java.lang.reflect.Field;", "/// See [List#of(Field...)]."),
+                List.of("import java.lang.reflect.Field;", "/// See [List<Field>]."),
+                List.of("import java.lang.reflect.Field;", "/// See [ Field ]."),
+                List.of("import a.Ab€;", "/// See [Ab€]."),
+                List.of("import java.lang.reflect.Field;", "/// See [a [Field] b]."),
+                List.of("import java.lang.reflect.Field;", "/// See [Field\\[\\]]."),
+                List.of("import java.lang.reflect.Field;", "/// See [List#of(\n/// Field)]."),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n/// More text about [Field].")));
+    }
+
+    @Test
+    void aTagInAMarkdownDocCommentKeepsItsImport() throws FormatterException {
+        // A parameter list with blanks in it, as members are usually written, and a reference on the next line.
+        assertKeepsImports(List.of(
+                List.of("import java.lang.reflect.Field;", "/// See {@link Field}."),
+                List.of("import java.lang.reflect.Field;", "/// See {@link Map#put(Object, Field)}."),
+                List.of("import java.lang.reflect.Field;", "/// See {@link\n/// Field}."),
+                List.of("import java.util.Map;", "/// Like {@linkplain Map#put(Object, Object) put}."),
+                List.of("import java.lang.reflect.Modifier;", "/// See {@value Modifier#PUBLIC}."),
+                List.of("import java.lang.reflect.Modifier;", "/// See {@value %x Modifier#PUBLIC}."),
+                List.of("import java.lang.reflect.Field;", "/// Text {@inheritDoc Field}."),
+                List.of("import java.lang.reflect.Method;", "/// Text.\n/// @see Method"),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n/// @see #foo(Field, int)"),
+                List.of(
+                        "import java.nio.file.Path;",
+                        "/// Text.\n/// @see Files#copy(Path, Path, java.nio.file.CopyOption...)"),
+                List.of("import java.io.IOException;", "/// Text.\n/// @throws IOException if it fails"),
+                List.of("import java.io.IOException;", "/// Text.\n/// @exception IOException if it fails"),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n/// @serialField f Field the field"),
+                List.of("import java.lang.reflect.Field;", "/// <div>\n/// {@link Field}\n/// </div>"),
+                List.of("import java.lang.reflect.Field;", "/// See {@link Map<String, Field>}."),
+                List.of("import java.lang.reflect.Field;", "/// See {@link Field[]}."),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n/// @see Field[]"),
+                List.of("import java.lang.reflect.Field;", "/// See [the {@link Field} docs]."),
+                List.of("import java.lang.reflect.Field;", "/// See [unclosed and {@link Field}."),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n/// @uses Field"),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n/// @provides Field with Method")));
+    }
+
+    @Test
+    void aLinkKeepsItsImportWhateverTheBlocksAroundIt() throws FormatterException {
+        // javac reads the link in each of these. A definition holds only for the description or the tag it is in, and
+        // a line with text after the destination is no definition; a code span ends on the next line; an indented fence
+        // or tag continues the paragraph, and a fence or a <pre> in a list item or a quote ends with it.
+        assertKeepsImports(List.of(
+                List.of(
+                        "import java.lang.reflect.Field;",
+                        "/// Text.\n///\n/// [Field]: https://example.com\n///\n/// @return the [Field]"),
+                List.of("import java.lang.reflect.Field;", "/// [Field]: the field that is read."),
+                List.of("import java.lang.reflect.Field;", "/// See [Field].\n/// [Field]: https://example.com"),
+                List.of("import java.lang.reflect.Field;", "/// Use `a\n/// b` and {@link Field} and `c`."),
+                List.of("import java.lang.reflect.Field;", "/// Use `a\n/// b` and [Field] and `c`."),
+                List.of("import java.lang.reflect.Field;", "/// Text\n///     ```\n///     and [Field]"),
+                List.of("import java.lang.reflect.Field;", "/// @param x the value, see\n///     <p>the [Field] docs"),
+                List.of("import java.lang.reflect.Field;", "/// - ```\n///   code\n/// [Field]"),
+                List.of("import java.lang.reflect.Field;", "/// > <pre>\n/// > code\n///\n/// See [Field]."),
+                List.of("import java.lang.reflect.Field;", "/// {@snippet :\n/// int x;\n/// } See [Field]."),
+                List.of("import java.lang.reflect.Field;", "/// See [Field](the field).")));
+    }
+
+    @Test
+    void aLinkKeepsItsImportAlsoWhereJavacReadsNone() throws FormatterException {
+        // The formatter reads the links of a `///` comment without its blocks, its code spans and its definitions: it
+        // cannot tell all of them as CommonMark does, and reading less than javac would make the imports depend on the
+        // JDK. So these keep their import too, which javac would let go, on every JDK alike.
+        assertKeepsImports(List.of(
+                List.of("import java.lang.reflect.Field;", "/// See `[Field]` and ``{@link Field}``."),
+                List.of("import java.lang.reflect.Field;", "/// ```\n/// [Field]\n/// ```"),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n///\n///     [Field]"),
+                List.of("import java.util.Map;", "/// - Item.\n///\n///     More about [#of(Map)]."),
+                List.of("import java.lang.reflect.Field;", "/// {@snippet :\n/// [Field]\n/// }"),
+                List.of("import java.lang.reflect.Field;", "/// See [Field].\n///\n/// [Field]: https://example.com"),
+                List.of("import java.lang.reflect.Field;", "/// See [Field](https://example.com)."),
+                List.of("import java.lang.reflect.Field;", "/// <div>\n/// [Field]\n/// </div>")));
+    }
+
+    @Test
+    void textThatIsNoReferenceKeepsNoImport() throws FormatterException {
+        // javac reads none of these as a reference either: a label with blanks or other text in it, an escaped bracket
+        // or tag, a `@see` with a string or an HTML link, and text in a comment that is not Markdown.
+        var cases = List.of(
+                "/// See [a Field].",
+                "/// See [Field and more].",
+                "/// See [Field!].",
+                "/// See [!Field] and [] and [Field.] and [Field#].",
+                "/// See [#of(Field] and [Field)] and [Field)(x].",
+                "/// See [1Field].",
+                "/// See [java.lang.reflect.Field], which names no import.",
+                "/// Text \\\n/// @see Field",
+                "/// See \\[Field].",
+                "/// See \\{@link Field}.",
+                "/// Text.\n/// @see \"Field\"",
+                "/// Text.\n/// @see <a href=\"https://example.com\">Field</a>",
+                "/// Text.\n/// More @see Field in the text.",
+                "// See [Field] and {@link Field}.",
+                "/* See [Field]. */");
+
+        for (var comment : cases) {
+            assertWithMessage(comment)
+                    .that(keepsImport("import java.lang.reflect.Field;", comment))
+                    .isFalse();
+        }
+    }
+
+    @Test
+    void aLabelThatTheFormatterWrapsKeepsItsImports() throws FormatterException {
+        // The formatter wraps the line inside the label, and then fixes the imports of what it wrote, as the command
+        // line does: both imports stay, and the next run changes nothing.
+        var input = "package p;\n\nimport java.lang.reflect.Field;\nimport java.util.Map;\n\n/// " + "w".repeat(94)
+                + " [Map#put(Object, Field)] more.\nclass T {}\n";
+        var formatter = Formatter.createFormatter(
+                JavaFormatterOptions.builder().style(Style.OJF).build());
+
+        var output = removeUnusedImports(formatter.formatSource(input));
+
+        assertThat(output).contains("[Map#put(Object,\n/// Field)]");
+        assertThat(output).contains("import java.lang.reflect.Field;");
+        assertThat(output).contains("import java.util.Map;");
+        assertThat(removeUnusedImports(formatter.formatSource(output))).isEqualTo(output);
+    }
+
+    @Test
+    void aVeryLongLabelDoesNotOverflowTheStack() throws FormatterException {
+        var comment = "/// [" + "a.".repeat(4000) + "a!]";
+
+        assertThat(keepsImport("import java.lang.reflect.Field;", comment)).isFalse();
     }
 
     @Test

@@ -1,0 +1,19 @@
+# A table row ends with its line: wrapped, the words after the break would make a row of their own. A row that
+# starts with a pipe was never wrapped; a row without one, as GitHub's tables allow, is not wrapped now either. An
+# indented line right after a row is code. #344
+----------
+class T {
+  /// Option | What it does
+  /// --- | ---
+  /// timeout | How long the client waits for an answer from the server before it gives up on the request and throws an exception.
+  ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+  void table() {}
+}
+----------
+class T {
+    /// Option | What it does
+    /// --- | ---
+    /// timeout | How long the client waits for an answer from the server before it gives up on the request and throws an exception.
+    ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30));
+    void table() {}
+}

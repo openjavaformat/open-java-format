@@ -1,0 +1,31 @@
+# An HTML block has no lazy continuation lines, and a wrapped line does not repeat the `>` of a block quote, so the
+# words after the break would leave the quote: javadoc would end the quote there and show them as a paragraph after
+# it. So the lines of an HTML block in a block quote are not wrapped, up to the blank line or the end marker that
+# ends the block. The paragraph after it is wrapped as before. #344
+----------
+class T {
+  /// > <p>
+  /// > The client keeps its connections open until it is closed, so a long-running application should create just one of them.
+  /// >
+  /// > The client keeps its connections open until it is closed, so a long-running application should create just one of them.
+  void htmlBlockInAQuote() {}
+
+  /// > <!--
+  /// > The client keeps its connections open until it is closed, so a long-running application should create just one of them.
+  /// > -->
+  void htmlCommentInAQuote() {}
+}
+----------
+class T {
+    /// > <p>
+    /// > The client keeps its connections open until it is closed, so a long-running application should create just one of them.
+    /// >
+    /// > The client keeps its connections open until it is closed, so a long-running application should create just one
+    /// of them.
+    void htmlBlockInAQuote() {}
+
+    /// > <!--
+    /// > The client keeps its connections open until it is closed, so a long-running application should create just one of them.
+    /// > -->
+    void htmlCommentInAQuote() {}
+}
