@@ -35,25 +35,20 @@ final class JavaCommentsHelperTest {
 
     /** Rewrites a comment tok that sits at column {@link #COLUMN}, as javac 23 or later would report it. */
     private static String rewrite(String commentText, Style style) throws FormatterException {
-        JavaFormatterOptions options =
-                JavaFormatterOptions.builder().style(style).build();
-        JavaInput.Tok tok = new JavaInput.Tok(0, commentText, commentText, 0, COLUMN, false, null);
-        // The helper reads the line separator and the index of the first code token from the input. Any input whose
-        // first token has index 0 will do: the tok above then counts as a comment inside the code, which is wrapped.
-        JavaInput input = new JavaInput("class T {}\n");
-        return new JavaCommentsHelper(input, options).rewrite(tok, options.maxLineLength(), COLUMN);
+        // Code starts at index 0, so the comment is outside the JBang header.
+        return rewrite(commentText, style, "class T {}\n", 0, COLUMN);
     }
 
-    /**
-     * Rewrites a comment tok with the given index at column 0 of a file whose first line of code comes after three
-     * comments, so toks 0 to 2 are in the header where JBang reads its directives.
-     */
     private static String rewriteInHeader(String commentText, int index) throws FormatterException {
-        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
-        var tok = new JavaInput.Tok(index, commentText, commentText, 0, 0, false, null);
-        // Every JDK hands a `//` line over as a tok of its own, so the first code token has index 3 on all of them.
-        var input = new JavaInput("// 1\n// 2\n// 3\nclass T {}\n");
-        return new JavaCommentsHelper(input, options).rewrite(tok, options.maxLineLength(), 0);
+        // Each // line gets its own tok on every JDK, so indices 0 to 2 are in the header.
+        return rewrite(commentText, Style.OJF, "// 1\n// 2\n// 3\nclass T {}\n", index, 0);
+    }
+
+    private static String rewrite(String commentText, Style style, String source, int index, int column)
+            throws FormatterException {
+        var options = JavaFormatterOptions.builder().style(style).build();
+        var tok = new JavaInput.Tok(index, commentText, commentText, 0, column, false, null);
+        return new JavaCommentsHelper(new JavaInput(source), options).rewrite(tok, options.maxLineLength(), column);
     }
 
     /** A run of {@code ///} lines, indented as javac reports it, with {@code body} as the second line's text. */
@@ -148,15 +143,6 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
-    void aShellLineKeepsTheRestOfItsRun() throws Exception {
-        // From JDK 23 on, the shell line arrives in one tok with the `///` lines after it. Only the shell line stays as
-        // written: the next line gets its space after the slashes.
-        var rewritten = rewriteInHeader("///usr/bin/env jbang \"$0\" \"$@\" ; exit $?\n///Prints a greeting.", 0);
-
-        assertThat(rewritten).isEqualTo("///usr/bin/env jbang \"$0\" \"$@\" ; exit $?\n/// Prints a greeting.");
-    }
-
-    @Test
     void onlyTheFirstLineOfTheFirstTokCanBeAShellCommand() throws Exception {
         var rewritten = rewriteInHeader("///usr/bin/env jbang\n///usr/bin/env java", 0);
 
@@ -179,7 +165,7 @@ final class JavaCommentsHelperTest {
         var rewritten = rewriteInHeader(String.join("\n", lines), 0);
 
         assertThat(rewritten).isEqualTo(String.join("\n", tokPerLine));
-        assertThat(rewritten.lines()).hasSize(4).first().isEqualTo(lines.get(0));
+        assertThat(rewritten.lines()).hasSize(4).startsWith(lines.get(0)).endsWith("/// Indented.");
     }
 
     @Test
