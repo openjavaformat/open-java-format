@@ -379,7 +379,7 @@ public final class JavaInput extends Input {
             }
         });
         DeferredDiagnosticHandler diagnostics = new DeferredDiagnosticHandler(log);
-        List<RawTok> rawToks = JavacTokens.getTokens(text, context, stopAt);
+        var input = JavacTokens.lex(text, context, stopAt);
         if (getDiagnostics(diagnostics).stream().anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR)) {
             return List.of(new Tok(0, "", "", 0, 0, true, null)); // EOF
         }
@@ -388,11 +388,12 @@ public final class JavaInput extends Input {
         var continuedComments = new HashSet<Integer>();
         int charI = 0;
         int columnI = 0;
-        for (RawTok t : splitTrailingLineComments(text, lexed.apply(rawToks))) {
+        for (RawTok t : splitTrailingLineComments(text, lexed.apply(input.tokens()))) {
             if (stopAt.contains(t.kind())) {
                 break;
             }
             int charI0 = t.pos();
+            var lineTerminator = input.escapedLineTerminatorIn(t);
             String tokText = text.substring(charI0, t.endPos()); // The token's source text.
             char tokText0 = tokText.charAt(0); // The token's first character.
             final boolean isToken; // Is this tok a token?
@@ -421,22 +422,18 @@ public final class JavaInput extends Input {
                     }
                 }
             } else if (t.kind() == TokenKind.CHARLITERAL || t.kind() == TokenKind.STRINGLITERAL) {
-                checkLiteral(text, charI0, t.kind(), tokText);
+                checkLiteral(text, charI0, t.kind(), tokText, lineTerminator);
                 isToken = true;
                 isNumbered = true;
                 strings.add(tokText);
             } else if (tokText.startsWith("//") || (tokText.startsWith("/*") && tokText.endsWith("*/"))) {
-                if (tokText.startsWith("//")) {
-                    // Since JDK 23 javac can include the line break between two /// comments in a single comment.
-                    var escape = indexOfUnicodeLineTerminatorEscape(tokText);
-                    if (escape != -1) {
-                        throw unicodeWhitespaceOrDelimiterError(text, charI0 + escape);
-                    }
-                    // For compatibility with an earlier lexer, the newline after a // comment is its own tok.
-                    if (tokText.endsWith("\n") || tokText.endsWith("\r")) {
-                        extraNewline = checkNotNull(Newlines.getLineEnding(tokText));
-                        tokText = tokText.substring(0, tokText.length() - extraNewline.length());
-                    }
+                if (lineTerminator != -1) {
+                    throw unicodeWhitespaceOrDelimiterError(text, lineTerminator, input);
+                }
+                // For compatibility with an earlier lexer, the newline after a // comment is its own tok.
+                if (tokText.startsWith("//") && (tokText.endsWith("\n") || tokText.endsWith("\r"))) {
+                    extraNewline = checkNotNull(Newlines.getLineEnding(tokText));
+                    tokText = tokText.substring(0, tokText.length() - extraNewline.length());
                 }
                 isToken = false;
                 isNumbered = true;
@@ -446,7 +443,7 @@ public final class JavaInput extends Input {
                 // delimiter or line terminator changed how javac lexed it. A block comment is only misidentified if
                 // its closing delimiter is escaped.
                 int escape = tokText.startsWith("/*") ? tokText.lastIndexOf('\\') : tokText.indexOf('\\');
-                throw unicodeWhitespaceOrDelimiterError(text, charI0 + Math.max(escape, 0));
+                throw unicodeWhitespaceOrDelimiterError(text, charI0 + Math.max(escape, 0), input);
             } else if (tokText.indexOf('\\') != -1) {
                 throw error(
                         text,
@@ -515,8 +512,8 @@ public final class JavaInput extends Input {
      * Rejects literals whose delimiters, or text block line terminators, are Unicode escapes. The formatter operates on
      * the source text of literals, which needs to agree with javac's lexing.
      */
-    private static void checkLiteral(String text, int pos, TokenKind kind, String tokText) throws FormatterException {
-        int lineTerminator = indexOfUnicodeLineTerminatorEscape(tokText);
+    private static void checkLiteral(String text, int pos, TokenKind kind, String tokText, int lineTerminator)
+            throws FormatterException {
         String delimiter;
         String description;
         if (kind == TokenKind.CHARLITERAL) {
@@ -541,53 +538,8 @@ public final class JavaInput extends Input {
                     "Unicode escapes not allowed in " + description + " delimiters");
         }
         if (lineTerminator != -1) {
-            throw error(
-                    text, pos + lineTerminator, "Unicode escapes not allowed in " + description + " line terminators");
+            throw error(text, lineTerminator, "Unicode escapes not allowed in " + description + " line terminators");
         }
-    }
-
-    /**
-     * Returns the index of the first Unicode escape for a line terminator (LF U+000A or CR U+000D) in {@code s}, or
-     * {@code -1}.
-     */
-    private static int indexOfUnicodeLineTerminatorEscape(String s) {
-        var first = s.indexOf('\\');
-        if (first == -1) {
-            return -1;
-        }
-        // JLS 3.3 counts backslashes in the translated text, including those produced by escapes. A backslash
-        // immediately after a Unicode escape is always eligible to start another escape.
-        var oddBackslashes = false;
-        var previousWasEscape = false;
-        for (var i = first; i < s.length(); i++) {
-            if (s.charAt(i) != '\\' || (oddBackslashes && !previousWasEscape)) {
-                oddBackslashes = false;
-                previousWasEscape = false;
-                continue;
-            }
-            var digits = skipUnicodeMarker(s, i);
-            previousWasEscape = digits > i + 1;
-            if (!previousWasEscape) {
-                oddBackslashes = !oddBackslashes;
-                continue;
-            }
-            if (s.regionMatches(/* ignoreCase= */ true, digits, "000a", 0, 4)
-                    || s.regionMatches(/* ignoreCase= */ true, digits, "000d", 0, 4)) {
-                return i;
-            }
-            oddBackslashes = !oddBackslashes && s.regionMatches(/* ignoreCase= */ true, digits, "005c", 0, 4);
-            i = digits + 3; // Last of the four hex digits, already validated by javac.
-        }
-        return -1;
-    }
-
-    /** Skips the backslash and any consecutive 'u' characters that introduce a Unicode escape. */
-    private static int skipUnicodeMarker(String text, int backslash) {
-        var i = backslash + 1;
-        while (i < text.length() && text.charAt(i) == 'u') {
-            i++;
-        }
-        return i;
     }
 
     /** Returns the index of the first identifier-ignorable character in {@code s}, or {@code -1}. */
@@ -602,11 +554,12 @@ public final class JavaInput extends Input {
         return -1;
     }
 
-    private static FormatterException unicodeWhitespaceOrDelimiterError(String text, int inputPosition) {
+    private static FormatterException unicodeWhitespaceOrDelimiterError(
+            String text, int inputPosition, JavacTokens input) {
         // In a CRLF with only the LF escaped, earlier JDKs put both characters in whitespace starting at the CR.
         if (inputPosition > 0
                 && text.charAt(inputPosition - 1) == '\r'
-                && text.regionMatches(/* ignoreCase= */ true, skipUnicodeMarker(text, inputPosition), "000a", 0, 4)) {
+                && inputPosition == input.firstEscapedLineTerminator()) {
             return error(text, inputPosition, "Unicode escapes not allowed in whitespace");
         }
         return error(text, inputPosition, "Unicode escapes not allowed in whitespace or comment delimiters");

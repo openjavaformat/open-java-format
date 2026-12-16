@@ -406,6 +406,7 @@ final class FormatterTest {
         String input = """
             class T {
                 // \\u221e
+                // a\\uD800\\\\\\u000a
                 /// \\u221e
                 /// \\\\u000a
                 /// \\u005c\\\\\\u000a

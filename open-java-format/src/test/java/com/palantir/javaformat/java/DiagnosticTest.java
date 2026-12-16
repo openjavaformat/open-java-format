@@ -360,6 +360,22 @@ final class DiagnosticTest {
     }
 
     @Test
+    void markdownLineTerminatorsFollowJavacUnicodeTranslation() throws Exception {
+        assertStdinError("""
+            class T {
+                /// a\\uD800\\\\u000a    /// b
+                int y;
+            }
+            """, "<stdin>:2:17: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError("""
+            class T {
+                /// a\\u０００a    /// b
+                int y;
+            }
+            """, "<stdin>:2:10: error: Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
     void escapedLfAfterLiteralCrBetweenMarkdownComments() throws Exception {
         var expected = "<stdin>:3:1: error: Unicode escapes not allowed in whitespace";
         assertStdinError("class T {\n    /// a\r\\u000a    /// b\n    int y;\n}\n", expected);
