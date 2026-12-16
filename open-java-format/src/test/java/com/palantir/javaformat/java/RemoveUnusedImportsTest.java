@@ -15,8 +15,10 @@
 package com.palantir.javaformat.java;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 import static com.palantir.javaformat.java.RemoveUnusedImports.removeUnusedImports;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
@@ -138,6 +140,92 @@ final class RemoveUnusedImportsTest {
                 Used used;
             }
             """);
+    }
+
+    // The links of a Markdown doc comment keep the imports of the types they name, in a parameter type too, and the
+    // import that nothing names goes (google/google-java-format#1566). javac reads such a comment as a doc comment only
+    // from JDK 23 on, so the formatter reads its links itself: the imports are the same on every JDK, and in the native
+    // image (#344).
+    @Test
+    void markdownDocCommentLinksKeepTheirImports() throws FormatterException {
+        var input = """
+            import java.util.ArrayList;
+            import java.util.Collection;
+            import java.util.Map;
+            import java.util.Set;
+            /// [ArrayList] [Map.Entry#foo(Collection\\[\\])]
+            class Test {}
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import java.util.ArrayList;
+            import java.util.Collection;
+            import java.util.Map;
+            /// [ArrayList] [Map.Entry#foo(Collection\\[\\])]
+            class Test {}
+            """);
+    }
+
+    /** Whether {@code importDeclaration} stays above a class that only {@code comment} may name. */
+    private static boolean keepsImport(String importDeclaration, String comment) throws FormatterException {
+        var input = "package p;\n\n" + importDeclaration + "\n\n" + comment + "\nclass T {}\n";
+        return removeUnusedImports(input).contains(importDeclaration);
+    }
+
+    @Test
+    void aMarkdownLinkOrATagInAMarkdownDocCommentKeepsItsImport() throws FormatterException {
+        // As javac reads them from JDK 23 on: a shortcut, a full and a collapsed reference link to a type or a member,
+        // and the tags that name one.
+        var cases = List.of(
+                List.of("import java.lang.reflect.Field;", "/// Annotation which can be put on a [Field]"),
+                List.of("import java.lang.reflect.Method;", "/// See [the method][Method]."),
+                List.of("import java.util.List;", "/// See [List][]."),
+                List.of("import java.util.Map;", "/// See [Map.Entry#getKey()]."),
+                List.of("import java.util.List;", "/// See [#of(List)]."),
+                List.of("import java.util.List;", "/// See [#of(List\\[\\])]."),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n/// More text about [Field]."),
+                List.of("import java.lang.reflect.Field;", "/// See {@link Field}."),
+                List.of("import java.lang.reflect.Field;", "/// See {@linkplain Field the field}."),
+                List.of("import java.lang.reflect.Modifier;", "/// See {@value Modifier#PUBLIC}."),
+                List.of("import java.lang.reflect.Method;", "/// Text.\n/// @see Method"),
+                List.of("import java.io.IOException;", "/// Text.\n/// @throws IOException if it fails"),
+                List.of("import java.io.IOException;", "/// Text.\n/// @exception IOException if it fails"));
+
+        for (var c : cases) {
+            assertWithMessage(c.get(1)).that(keepsImport(c.get(0), c.get(1))).isTrue();
+        }
+    }
+
+    @Test
+    void aLinkInAnIndentedLineKeepsItsImportAlsoWhereJavacReadsCode() throws FormatterException {
+        // javac reads a link in a paragraph of a list item, and the formatter cannot tell such a paragraph from an
+        // indented code block. Reading the links of both keeps the imports the same on every JDK.
+        assertThat(keepsImport("import java.util.Map;", "/// - Item.\n///\n///     More about [#of(Map)]."))
+                .isTrue();
+        assertThat(keepsImport("import java.lang.reflect.Field;", "/// Text.\n///\n///     [Field]"))
+                .isTrue();
+    }
+
+    @Test
+    void textThatOnlyLooksLikeALinkKeepsNoImport() throws FormatterException {
+        // javac reads none of these as a reference: an inline link, a label that is no reference or has a definition,
+        // a link in code or escaped, and text in a comment that is not Markdown.
+        var cases = List.of(
+                "/// See [Field](https://example.com).",
+                "/// See [a Field].",
+                "/// See [Field].\n///\n/// [Field]: https://example.com",
+                "/// See `[Field]` and ``{@link Field}``.",
+                "/// ```\n/// [Field]\n/// ```",
+                "/// {@snippet :\n/// [Field]\n/// }",
+                "/// See \\[Field].",
+                "// See [Field] and {@link Field}.",
+                "/* See [Field]. */");
+
+        for (var comment : cases) {
+            assertWithMessage(comment)
+                    .that(keepsImport("import java.lang.reflect.Field;", comment))
+                    .isFalse();
+        }
     }
 
     @Test

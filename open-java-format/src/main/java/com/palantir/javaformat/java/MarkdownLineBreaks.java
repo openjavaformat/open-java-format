@@ -287,7 +287,7 @@ final class MarkdownLineBreaks {
      * The end of the code span that starts at {@code start}: right after the next run of as many backticks on the
      * line. Without one, the backticks are text.
      */
-    private static int codeSpanEnd(String line, int start) {
+    static int codeSpanEnd(String line, int start) {
         var end = runEnd(line, start);
         var length = end - start;
         var i = end;
@@ -332,22 +332,7 @@ final class MarkdownLineBreaks {
      * line is taken for code also where it continues a list item.
      */
     static BitSet verbatimLines(List<String> run) {
-        // javac counts the blanks, tabs and form feeds after the slashes of each line that has text.
-        var shared = Integer.MAX_VALUE;
-        for (var line : run) {
-            var text = PREFIX.length();
-            while (text < line.length() && " \t\f".indexOf(line.charAt(text)) >= 0) {
-                text++;
-            }
-            if (text < line.length()) {
-                shared = Math.min(shared, text - PREFIX.length());
-            }
-        }
-        var start = PREFIX.length() + (shared == Integer.MAX_VALUE ? 0 : shared);
-        var contents = new ArrayList<String>();
-        for (var line : run) {
-            contents.add(expandTabs(line.length() > start ? line.substring(start) : ""));
-        }
+        var contents = contents(run);
         // Javadoc reads a line with more slashes as Markdown with a slash in front, and a wrap would continue it with
         // all its slashes, which javadoc shows as a slash in the text. A comment of such lines only is not taken for
         // Markdown, though, see JavaCommentsHelper.
@@ -364,6 +349,54 @@ final class MarkdownLineBreaks {
             }
         }
         return verbatim;
+    }
+
+    /** What javadoc reads in a line of a {@code ///} comment, for its links and tags. */
+    enum LineKind {
+        /** Markdown text, where javadoc reads links and tags. */
+        TEXT,
+        /** A line of an HTML block, which CommonMark passes through, links and all; javadoc still reads its tags. */
+        HTML,
+        /** A line of a fenced code block or of the body of a snippet, where javadoc reads neither. */
+        CODE,
+        /**
+         * A line of an indented code block, where javadoc reads neither, as far as the scanner tells: it does not
+         * follow the indentation of list items, and such a line can be a paragraph of one.
+         */
+        INDENTED_CODE
+    }
+
+    /** What javadoc reads in each line of {@code run}, the lines of one {@code ///} comment. */
+    static List<LineKind> lineKinds(List<String> run) {
+        var contents = contents(run);
+        var blocks = new BlockScanner();
+        var kinds = new ArrayList<LineKind>();
+        for (var i = 0; i < run.size(); i++) {
+            blocks.isVerbatim(contents.get(i), i + 1 < run.size() ? contents.get(i + 1) : "");
+            kinds.add(blocks.kind);
+        }
+        return kinds;
+    }
+
+    /** The lines of {@code run} after their slashes and the indentation they share, with their tabs expanded. */
+    private static List<String> contents(List<String> run) {
+        // javac counts the blanks, tabs and form feeds after the slashes of each line that has text.
+        var shared = Integer.MAX_VALUE;
+        for (var line : run) {
+            var text = PREFIX.length();
+            while (text < line.length() && " \t\f".indexOf(line.charAt(text)) >= 0) {
+                text++;
+            }
+            if (text < line.length()) {
+                shared = Math.min(shared, text - PREFIX.length());
+            }
+        }
+        var start = PREFIX.length() + (shared == Integer.MAX_VALUE ? 0 : shared);
+        var contents = new ArrayList<String>();
+        for (var line : run) {
+            contents.add(expandTabs(line.length() > start ? line.substring(start) : ""));
+        }
+        return contents;
     }
 
     /**
@@ -442,11 +475,16 @@ final class MarkdownLineBreaks {
         /** Whether a {@code <pre>} or one of the other three raw elements is open, in the text or in an HTML block. */
         private boolean inRawElement;
 
+        /** What javadoc reads in the line read last. */
+        private LineKind kind = LineKind.TEXT;
+
         /** Reads the next line, and returns whether javadoc keeps it as written. */
         boolean isVerbatim(String line, String next) {
+            kind = LineKind.TEXT;
             boolean verbatim;
             if (snippetBraces > 0) {
                 // Javadoc takes the body of a snippet out of the Markdown, so the body leaves the blocks as they were.
+                kind = LineKind.CODE;
                 verbatim = true;
             } else {
                 verbatim = readBlock(line, next);
@@ -471,12 +509,14 @@ final class MarkdownLineBreaks {
         private boolean readBlock(String line, String next) {
             switch (leaf) {
                 case FENCED_CODE -> {
+                    kind = LineKind.CODE;
                     if (closesFence(line)) {
                         leaf = Leaf.NONE;
                     }
                     return true;
                 }
                 case RAW_HTML -> {
+                    kind = LineKind.HTML;
                     if (RAW_HTML_BLOCK_END.matcher(line).find()) {
                         leaf = Leaf.NONE;
                     }
@@ -509,6 +549,7 @@ final class MarkdownLineBreaks {
                     // list item ends the item: an HTML block has no lazy continuation lines, so it ends with them.
                     leaf = Leaf.NONE;
                 } else {
+                    kind = LineKind.HTML;
                     var content = htmlQuoted ? quoted : line;
                     if (htmlEnd.isEmpty() ? content.isBlank() : content.contains(htmlEnd)) {
                         leaf = Leaf.NONE;
@@ -526,6 +567,7 @@ final class MarkdownLineBreaks {
             // An indented code block cannot interrupt a paragraph, so an indented line after text continues it.
             if ((indentation(quoted) >= CODE_INDENT && !continuesParagraph)
                     || LIST_ITEM_STARTING_WITH_CODE.matcher(quoted).lookingAt()) {
+                kind = LineKind.INDENTED_CODE;
                 leaf = Leaf.INDENTED_CODE;
                 return true;
             }
@@ -536,6 +578,7 @@ final class MarkdownLineBreaks {
                 fence = fenceMatcher.group(1) != null ? fenceMatcher.group(1) : fenceMatcher.group(2);
                 fenceQuotes = count(containers.group(), '>');
                 fenceIndent = indentInQuote(line, containers.end());
+                kind = LineKind.CODE;
                 leaf = Leaf.FENCED_CODE;
                 return true;
             }
@@ -546,6 +589,7 @@ final class MarkdownLineBreaks {
                     || (!continuesParagraph && HTML_TAG_LINE.matcher(rest).matches())) {
                 // Up to its end, the lines of an HTML block are HTML, also where they are indented. In a block quote,
                 // a wrap would move the words after the break out of the quote.
+                kind = LineKind.HTML;
                 htmlEnd = htmlBlockEnd(word);
                 htmlQuoted = containers.group().indexOf('>') >= 0;
                 // A list item in the quote, if any; a quote in a list item ends at a line without its marker.
@@ -595,6 +639,7 @@ final class MarkdownLineBreaks {
             if (!RAW_HTML_BLOCK.matcher(word).lookingAt()) {
                 return false;
             }
+            kind = LineKind.HTML;
             leaf = RAW_HTML_BLOCK_END.matcher(rest).find() ? Leaf.NONE : Leaf.RAW_HTML;
             return true;
         }

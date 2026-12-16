@@ -48,27 +48,4 @@ final class RemoveUnusedImportsJava25Test {
             class T { List<String> xs; }
             """);
     }
-
-    // The links of a Markdown doc comment keep the imports of the types they name, in a parameter type too, and the
-    // import that nothing names goes (google/google-java-format#1566). On JDK 21 the comment is a line comment, and all
-    // four imports go.
-    @Test
-    void markdownDocCommentLinksKeepTheirImports() throws FormatterException {
-        var input = """
-            import java.util.ArrayList;
-            import java.util.Collection;
-            import java.util.Map;
-            import java.util.Set;
-            /// [ArrayList] [Map.Entry#foo(Collection\\[\\])]
-            class Test {}
-            """;
-
-        assertThat(removeUnusedImports(input)).isEqualTo("""
-            import java.util.ArrayList;
-            import java.util.Collection;
-            import java.util.Map;
-            /// [ArrayList] [Map.Entry#foo(Collection\\[\\])]
-            class Test {}
-            """);
-    }
 }
