@@ -15,8 +15,13 @@
 package com.palantir.javaformat.java;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 import static com.palantir.javaformat.java.RemoveUnusedImports.removeUnusedImports;
+import static java.util.stream.Collectors.toUnmodifiableSet;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.JRE;
@@ -47,5 +52,75 @@ final class RemoveUnusedImportsJava25Test {
             import java.util.List;
             class T { List<String> xs; }
             """);
+    }
+
+    /** The imports of {@link #COMMENTS}, one for each simple name that a comment there names. */
+    private static final List<String> IMPORTS = List.of(
+            "java.io.IOException",
+            "java.lang.reflect.Field",
+            "java.lang.reflect.Method",
+            "java.lang.reflect.Modifier",
+            "java.nio.file.Files",
+            "java.nio.file.Path",
+            "java.util.List",
+            "java.util.Map");
+
+    /** Doc comments that name the types of {@link #IMPORTS} in all the ways javac reads, and some it does not. */
+    private static final List<String> COMMENTS = List.of(
+            "/// [Field] [the method][Method] [List][] [Map.Entry#getKey()]",
+            "/// [#of(List, Map)] [List#of(Field...)] [List<Field>] [ Field ] [a [Method] b]",
+            "/// See [List#of(\n/// Field)] and [Map#put(Object,\n/// Method)].",
+            "/// {@link Map#put(Object, Field)} {@linkplain Map#put(Object, Object) put} {@value %x Modifier#PUBLIC}",
+            "/// See {@link\n/// Field} and {@inheritDoc Method}.",
+            """
+            /// Text.
+            /// @see Files#copy(Path, Path, java.nio.file.CopyOption...)
+            /// @throws IOException if it fails\
+            """,
+            "/// Text.\n/// @exception IOException if it fails\n/// @serialField f Field the field",
+            "/// Text.\n///\n/// [Field]: https://example.com\n///\n/// @return the [Field]",
+            "/// [Field]: the field that is read.",
+            "/// See [Field].\n/// [Field]: https://example.com",
+            "/// Use `a\n/// b` and {@link Field} and [Method] and `c`.",
+            "/// Text\n///     ```\n///     and [Field]\n///     <div>\n///     and [Method]",
+            "/// - ```\n///   code\n/// [Field]\n/// @see Method",
+            "/// > ```\n/// > code\n///\n/// See [Field].\n///\n/// > <pre>\n/// > code\n///\n/// See [Method].",
+            "/// {@snippet :\n/// int x;\n/// } See [Field].",
+            "/// See [Field](the field) and [Method](https://example.com) and `[List]`.",
+            "/// <div>\n/// {@link Field} [Method]\n/// </div>",
+            "/// ```\n/// [Field] {@link Method}\n/// ```\n///\n///     [List] {@link Map}",
+            "/// See [a Field] [Method and more] [List!] \\[Map] \\{@link Path}.",
+            "/// Text.\n/// @see \"Field\"\n/// @see <a href=\"https://example.com\">Method</a>",
+            "/// - Item.\n///\n///     More about [#of(Map)].\n///\n///   - [Field]\n///\n///         {@link Method}",
+            "/// See {@link Map<String, Field>} and [unclosed and {@link Method}.",
+            "/// Text.\n/// @uses Field\n/// @provides Method with List",
+            "/// See [!Field] [] [Method.] [List#] [#of(Map] [Path)] [java.lang.reflect.Field].",
+            "/// Text \\\n/// @see Field");
+
+    // javac reads the references of a `///` comment from JDK 23 on, and the formatter reads them itself on every JDK.
+    // Every import that javac keeps the formatter's own reading must keep as well, or the imports would depend on the
+    // JDK that runs the formatter: the native image runs on JDK 25, and the formatter runs on JDK 21 too (#344).
+    @Test
+    void theFormattersOwnReadingKeepsEveryImportThatJavacKeeps() throws FormatterException {
+        var imports =
+                String.join("\n", IMPORTS.stream().map(i -> "import " + i + ";").toList());
+        for (var comment : COMMENTS) {
+            var input = "package p;\n\n" + imports + "\n\n" + comment + "\nclass T {}\n";
+            var output = removeUnusedImports(input);
+            var keptByJavacAndTheFormatter = IMPORTS.stream()
+                    .filter(i -> output.contains("import " + i + ";"))
+                    .map(i -> i.substring(i.lastIndexOf('.') + 1))
+                    .collect(toUnmodifiableSet());
+
+            var names = IMPORTS.stream()
+                    .map(i -> i.substring(i.lastIndexOf('.') + 1))
+                    .collect(toUnmodifiableSet());
+            var remaining = new HashSet<>(names);
+            MarkdownDocReferences.removeReferencedNames(input, JavaInput.buildToks(input, Set.of()), remaining);
+            var keptByTheFormatter = new HashSet<>(names);
+            keptByTheFormatter.removeAll(remaining);
+
+            assertWithMessage(comment).that(keptByTheFormatter).containsAtLeastElementsIn(keptByJavacAndTheFormatter);
+        }
     }
 }

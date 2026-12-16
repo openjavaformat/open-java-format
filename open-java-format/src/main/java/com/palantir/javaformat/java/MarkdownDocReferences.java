@@ -14,234 +14,230 @@
 
 package com.palantir.javaformat.java;
 
-import static java.util.regex.Pattern.COMMENTS;
-
 import com.palantir.javaformat.Input;
-import com.palantir.javaformat.java.MarkdownLineBreaks.LineKind;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * The types that the {@code ///} comments of an input refer to, for {@link RemoveUnusedImports}: a link such as
- * {@code [Field]}, {@code [the field][Field]} or {@code [List#of(Object\[\])]}, and a tag such as {@code {@link Field}}
- * or {@code @throws IOException}. javac reads them only from JDK 23 on, where a {@code ///} comment is a doc comment;
- * before, it is a line comment, and an import that only such a comment uses would go. So they are read here, on every
- * JDK, and the imports are the same on all of them, and in the native image.
+ * {@code [Field]}, {@code [the field][Field]} or {@code [Map#put(Object, Field)]}, and a tag such as
+ * {@code {@link Field}} or {@code @throws IOException}. javac reads them only from JDK 23 on, where a {@code ///}
+ * comment is a doc comment; before, it is a line comment, and an import that only such a comment uses would go. So
+ * they are read here, on every JDK, and the imports are the same on all of them, and in the native image.
  *
- * <p>The rules follow javac's: a reference link whose label is a reference to a program element and has no link
- * reference definition, outside code spans, fenced code blocks and HTML blocks, and a tag outside code. Where they read
- * more than javac, an import stays that javac would let go, on every JDK alike; reading less would make the imports
- * depend on the JDK. So the links of an indented code block count, which the scanner cannot tell from a paragraph of a
- * list item.
+ * <p>For that, this reading has to keep every import that javac keeps, and it reads more than javac: every label in
+ * brackets that is a reference to a program element, wherever it is, and the tags that name one. javac reads a link
+ * with a CommonMark parser, which leaves out the code spans, the code blocks, the HTML blocks, the labels of the link
+ * reference definitions and the text of inline links. Telling all of those apart as CommonMark does is a long tail, and
+ * every case missed would keep an import on JDK 25 that JDK 21 removes. So a reference in one of them keeps its import
+ * as well, on every JDK alike. Only an escaped bracket or tag, which CommonMark and javac take for text, is skipped.
  */
 final class MarkdownDocReferences {
-
-    /**
-     * A reference to a program element, as javac's {@code ReferenceParser} takes it: a module, a type, a member and the
-     * types of its parameters, each but the type optional.
-     */
-    private static final Pattern REFERENCE = Pattern.compile("""
-        (?:[\\w.]+/)?
-        (?<type>[\\p{L}_$][\\p{L}\\p{N}_$]*(?:\\.[\\p{L}_$][\\p{L}\\p{N}_$]*)*)?
-        (?<member>\\#(?:[\\p{L}_$][\\p{L}\\p{N}_$]*|<init>)?(?:\\((?<parameters>[^()]*)\\))?)?
-        """, COMMENTS);
-
-    /** The first name of a type, the one an import declares: {@code Map} of {@code Map.Entry[]}. */
-    private static final Pattern FIRST_NAME = Pattern.compile("[\\p{L}_$][\\p{L}\\p{N}_$]*");
-
-    /** An inline tag whose first word is a reference; a backslash before it makes it text. */
-    private static final Pattern INLINE_TAG = Pattern.compile("(?<!\\\\)\\{@(?:link|linkplain|value)\\s+([^\\s}]+)");
-
-    /** A block tag whose first word is a reference, which starts its line. */
-    private static final Pattern BLOCK_TAG = Pattern.compile("\\s*@(?:see|throws|exception)\\s+(\\S+)");
-
-    /** A link reference definition, {@code [label]: destination}, after which the label is no reference. */
-    private static final Pattern DEFINITION = Pattern.compile(" {0,3}\\[([^\\[\\]]+)]:\\s*\\S.*");
 
     private MarkdownDocReferences() {}
 
     /** Takes out of {@code names} each simple name that a {@code ///} comment among {@code toks} refers to. */
     static void removeReferencedNames(String text, Iterable<? extends Input.Tok> toks, Set<String> names) {
         for (var run : MarkdownRuns.of(text, toks)) {
-            if (names.isEmpty()) {
-                return;
-            }
-            var lines = new ArrayList<String>();
+            var content = new StringBuilder();
             for (var line : run) {
-                lines.add(line.text().stripTrailing());
+                content.append(
+                                line.text(),
+                                MarkdownLineBreaks.PREFIX.length(),
+                                line.text().length())
+                        .append('\n');
             }
-            var kinds = MarkdownLineBreaks.lineKinds(lines);
-            var definitions = new HashSet<String>();
-            var definitionLines = definitions(lines, kinds, definitions);
-            for (var i = 0; i < lines.size(); i++) {
-                var content = withoutCodeSpans(lines.get(i).substring(MarkdownLineBreaks.PREFIX.length()));
-                switch (kinds.get(i)) {
-                    // A line the scanner takes for indented code can be a paragraph of a list item, where javac reads
-                    // the links: they count, which at worst keeps an import that javac lets go, on every JDK alike.
-                    case TEXT, INDENTED_CODE -> {
-                        if (!definitionLines.contains(i)) {
-                            readLinks(content, definitions, names);
-                        }
-                        readTags(content, names);
-                    }
-                    case HTML -> readTags(content, names);
-                    case CODE -> {}
-                }
-            }
+            read(content.toString(), names);
         }
     }
 
     /**
-     * Adds the labels of the link reference definitions of {@code lines} to {@code labels}, and returns the numbers of
-     * their lines. A definition cannot interrupt a paragraph, so one counts only at the start of the comment, after a
-     * blank line or after another definition: a stricter rule than CommonMark's, which leaves more links references.
+     * Reads the references of {@code content}, the text of the lines of one comment after their slashes: the labels
+     * in brackets, also where a label goes on to the next line, the inline tags, and the block tags at the start of a
+     * line.
      */
-    private static Set<Integer> definitions(List<String> lines, List<LineKind> kinds, Set<String> labels) {
-        var definitionLines = new HashSet<Integer>();
-        var blockStart = true;
-        for (var i = 0; i < lines.size(); i++) {
-            var content = lines.get(i).substring(MarkdownLineBreaks.PREFIX.length());
-            var definition = DEFINITION.matcher(content.startsWith(" ") ? content.substring(1) : content);
-            if (kinds.get(i) == LineKind.TEXT && blockStart && definition.matches()) {
-                labels.add(normalize(definition.group(1)));
-                definitionLines.add(i);
-                continue;
-            }
-            blockStart = content.isBlank();
-        }
-        return definitionLines;
-    }
-
-    /** A link label as CommonMark matches it to a definition: without case, and with its whitespace collapsed. */
-    private static String normalize(String label) {
-        return label.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
-    }
-
-    /** {@code content} with the text of its code spans, backticks included, replaced by blanks. */
-    private static String withoutCodeSpans(String content) {
-        var text = new StringBuilder(content);
+    private static void read(String content, Set<String> names) {
+        var lineStart = true;
         var i = 0;
         while (i < content.length()) {
             var c = content.charAt(i);
-            if (c == '\\') {
-                i += 2;
-            } else if (c == '`') {
-                var end = MarkdownLineBreaks.codeSpanEnd(content, i);
-                for (var j = i; j < end; j++) {
-                    text.setCharAt(j, ' ');
-                }
-                i = end;
-            } else {
+            if (c == '\n') {
+                lineStart = true;
                 i++;
-            }
-        }
-        return text.toString();
-    }
-
-    /**
-     * Reads the reference links of {@code content}: a shortcut {@code [label]}, a collapsed {@code [label][]} and a
-     * full {@code [text][label]}, but not an inline link, {@code [text](destination)}.
-     */
-    private static void readLinks(String content, Set<String> definitions, Set<String> names) {
-        var i = 0;
-        while (i < content.length()) {
-            var c = content.charAt(i);
-            if (c == '\\') {
-                i += 2;
-            } else if (c != '[') {
+            } else if (lineStart && Character.isWhitespace(c)) {
                 i++;
+            } else if (lineStart && c == '@') {
+                lineStart = false;
+                i = readBlockTag(content, i, names);
             } else {
-                var end = labelEnd(content, i);
-                if (end < 0) {
+                lineStart = false;
+                if (c == '\\') {
+                    // An escaped character is text, also a line break, after which a tag is not a block tag.
+                    i += 2;
+                } else if (c == '[') {
+                    i = readLabel(content, i, names);
+                } else if (content.startsWith("{@", i)) {
+                    i = readInlineTag(content, i, names);
+                } else {
                     i++;
-                    continue;
                 }
-                var label = content.substring(i + 1, end);
-                var next = end + 1;
-                if (content.startsWith("(", next)) {
-                    i = next;
-                    continue;
-                }
-                if (content.startsWith("[", next)) {
-                    var secondEnd = labelEnd(content, next);
-                    if (secondEnd >= 0) {
-                        var second = content.substring(next + 1, secondEnd);
-                        readReference(second.isBlank() ? label : second, definitions, names);
-                        i = secondEnd + 1;
-                        continue;
-                    }
-                }
-                readReference(label, definitions, names);
-                i = next;
             }
         }
     }
 
     /**
-     * The index of the bracket that closes the label opened at {@code start}, or -1 if there is none: a label cannot
-     * hold a bracket that is not escaped.
+     * Reads the label in brackets that starts at {@code start}, and returns where to go on: after its closing
+     * bracket, or right after {@code start} if the label holds another opening bracket, which may start a label of its
+     * own, or has none.
      */
-    private static int labelEnd(String content, int start) {
+    private static int readLabel(String content, int start, Set<String> names) {
         var i = start + 1;
         while (i < content.length()) {
             var c = content.charAt(i);
             if (c == '\\') {
                 i += 2;
             } else if (c == '[') {
-                return -1;
+                return start + 1;
             } else if (c == ']') {
-                return i;
+                readReference(content.substring(start + 1, i), names);
+                return i + 1;
             } else {
                 i++;
             }
         }
-        return -1;
+        return start + 1;
     }
 
-    /** Reads the tags of {@code content} that name a program element. */
-    private static void readTags(String content, Set<String> names) {
-        var inlineTag = INLINE_TAG.matcher(content);
-        while (inlineTag.find()) {
-            readReference(inlineTag.group(1), Set.of(), names);
+    /**
+     * Reads the inline tag that starts at {@code start}, a brace and an at sign, if it names a program element:
+     * {@code {@link}}, {@code {@linkplain}}, {@code {@value}}, after a format if it has one, and {@code {@inheritDoc}}.
+     * Returns where to go on.
+     */
+    private static int readInlineTag(String content, int start, Set<String> names) {
+        var nameEnd = wordEnd(content, start + 2);
+        var name = content.substring(start + 2, nameEnd);
+        if (!Set.of("link", "linkplain", "value", "inheritDoc").contains(name)) {
+            return start + 2;
         }
-        var blockTag = BLOCK_TAG.matcher(content);
-        // `@see "text"` and `@see <a href=...>` name no program element.
-        if (blockTag.lookingAt()
-                && !blockTag.group(1).startsWith("\"")
-                && !blockTag.group(1).startsWith("<")) {
-            readReference(blockTag.group(1), Set.of(), names);
+        var reference = skipWhitespace(content, nameEnd);
+        if (name.equals("value") && content.startsWith("%", reference)) {
+            reference = skipWhitespace(content, wordEnd(content, reference));
+        }
+        var end = signatureEnd(content, reference);
+        readReference(content.substring(reference, end), names);
+        return end;
+    }
+
+    /**
+     * Reads the block tag that starts at {@code start}, {@code @}, if it names a program element: {@code @see},
+     * {@code @throws}, {@code @exception}, {@code @uses} and {@code @provides} with their first word, and
+     * {@code @serialField} with its second. Returns where to go on.
+     */
+    private static int readBlockTag(String content, int start, Set<String> names) {
+        var nameEnd = wordEnd(content, start + 1);
+        var name = content.substring(start + 1, nameEnd);
+        var reference = skipWhitespace(content, nameEnd);
+        if (name.equals("serialField")) {
+            reference = skipWhitespace(content, wordEnd(content, reference));
+        } else if (!Set.of("see", "throws", "exception", "uses", "provides").contains(name)) {
+            return nameEnd;
+        }
+        var end = signatureEnd(content, reference);
+        readReference(content.substring(reference, end), names);
+        return end;
+    }
+
+    /**
+     * The end of the signature that starts at {@code start}, as javadoc finds it: at the first whitespace or closing
+     * brace that is not in parentheses or angle brackets, which may hold the blanks of a parameter list.
+     */
+    private static int signatureEnd(String content, int start) {
+        var depth = 0;
+        var i = start;
+        while (i < content.length()) {
+            var c = content.charAt(i);
+            if (c == '(' || c == '<') {
+                depth++;
+            } else if ((c == ')' || c == '>') && depth > 0) {
+                depth--;
+            } else if (depth == 0 && (Character.isWhitespace(c) || c == '}')) {
+                break;
+            }
+            i++;
+        }
+        return i;
+    }
+
+    /**
+     * Takes out of {@code names} the first name of every type that {@code text} names, if it is a reference to a
+     * program element: a qualified name, a member after {@code #} and the types in parentheses and angle brackets. A
+     * blank, a punctuation mark or a bracket that is not closed outside of them makes it no reference, as in javac; a
+     * reference that javac would not take is fine, since it only keeps an import.
+     */
+    private static void readReference(String text, Set<String> names) {
+        var reference = text.strip();
+        if (!isReference(reference)) {
+            return;
+        }
+        var i = 0;
+        while (i < reference.length()) {
+            if (Character.isJavaIdentifierStart(reference.charAt(i))) {
+                var end = i + 1;
+                while (end < reference.length() && Character.isJavaIdentifierPart(reference.charAt(end))) {
+                    end++;
+                }
+                // The first name of a qualified one, which is what an import declares; not the names after a dot.
+                if (i == 0 || reference.charAt(i - 1) != '.') {
+                    names.remove(reference.substring(i, end));
+                }
+                i = end;
+            } else {
+                i++;
+            }
         }
     }
 
     /**
-     * Takes out of {@code names} the first name of the type and of each parameter type of {@code label}, if it is a
-     * reference to a program element and no definition names it. An escaped pair of brackets, {@code \[\]}, is an
-     * array type, as in javac.
+     * Whether {@code reference} reads as a reference to a program element: it starts with a name or {@code #}, and
+     * outside parentheses and angle brackets, which must be closed, it holds only names, dots, {@code #}, a module's
+     * slash and the brackets of an array. It does not end in a dot or {@code #}.
      */
-    private static void readReference(String label, Set<String> definitions, Set<String> names) {
-        if (definitions.contains(normalize(label))) {
-            return;
+    private static boolean isReference(String reference) {
+        if (reference.isEmpty()
+                || !(Character.isJavaIdentifierStart(reference.charAt(0)) || reference.charAt(0) == '#')
+                || reference.endsWith(".")
+                || reference.endsWith("#")) {
+            return false;
         }
-        var reference = REFERENCE.matcher(label.replace("\\[\\]", "[]"));
-        if (!reference.matches() || (reference.group("type") == null && reference.group("member") == null)) {
-            return;
-        }
-        var types = new ArrayList<String>();
-        if (reference.group("type") != null) {
-            types.add(reference.group("type"));
-        }
-        if (reference.group("parameters") != null) {
-            types.addAll(List.of(reference.group("parameters").split(",")));
-        }
-        for (var type : types) {
-            var firstName = FIRST_NAME.matcher(type.strip());
-            if (firstName.lookingAt()) {
-                names.remove(firstName.group());
+        var depth = 0;
+        for (var i = 0; i < reference.length(); i++) {
+            var c = reference.charAt(i);
+            if (c == '(' || c == '<') {
+                depth++;
+            } else if (c == ')' || c == '>') {
+                depth--;
+                if (depth < 0) {
+                    return false;
+                }
+            } else if (depth == 0 && !(Character.isJavaIdentifierPart(c) || ".#/[]\\".indexOf(c) >= 0)) {
+                return false;
             }
         }
+        return depth == 0;
+    }
+
+    private static int wordEnd(String content, int start) {
+        var i = start;
+        while (i < content.length() && !Character.isWhitespace(content.charAt(i)) && content.charAt(i) != '}') {
+            i++;
+        }
+        return i;
+    }
+
+    private static int skipWhitespace(String content, int start) {
+        var i = start;
+        while (i < content.length() && Character.isWhitespace(content.charAt(i))) {
+            i++;
+        }
+        return i;
     }
 }
