@@ -96,7 +96,7 @@ final class RemoveUnusedImportsJava25Test {
             "/// Text.\n/// @uses Field\n/// @provides Method with List",
             "/// See [!Field] [] [Method.] [List#] [#of(Map] [Path)] [java.lang.reflect.Field].",
             "/// Text \\\n/// @see Field",
-            "/// See [the {@link Field} docs].");
+            "/// See [the {@link Field} docs] and {@link Method[]} and [List\\[\\]] and [1Map] and [Path)(x].");
 
     // javac reads the references of a `///` comment from JDK 23 on, and the formatter reads them itself on every JDK.
     // Every import that javac keeps the formatter's own reading must keep as well, or the imports would depend on the

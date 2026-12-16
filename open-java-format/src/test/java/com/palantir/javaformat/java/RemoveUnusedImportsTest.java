@@ -197,6 +197,7 @@ final class RemoveUnusedImportsTest {
                 List.of("import java.lang.reflect.Field;", "/// See [ Field ]."),
                 List.of("import a.Ab€;", "/// See [Ab€]."),
                 List.of("import java.lang.reflect.Field;", "/// See [a [Field] b]."),
+                List.of("import java.lang.reflect.Field;", "/// See [Field\\[\\]]."),
                 List.of("import java.lang.reflect.Field;", "/// See [List#of(\n/// Field)]."),
                 List.of("import java.lang.reflect.Field;", "/// Text.\n/// More text about [Field].")));
     }
@@ -222,6 +223,8 @@ final class RemoveUnusedImportsTest {
                 List.of("import java.lang.reflect.Field;", "/// Text.\n/// @serialField f Field the field"),
                 List.of("import java.lang.reflect.Field;", "/// <div>\n/// {@link Field}\n/// </div>"),
                 List.of("import java.lang.reflect.Field;", "/// See {@link Map<String, Field>}."),
+                List.of("import java.lang.reflect.Field;", "/// See {@link Field[]}."),
+                List.of("import java.lang.reflect.Field;", "/// Text.\n/// @see Field[]"),
                 List.of("import java.lang.reflect.Field;", "/// See [the {@link Field} docs]."),
                 List.of("import java.lang.reflect.Field;", "/// See [unclosed and {@link Field}."),
                 List.of("import java.lang.reflect.Field;", "/// Text.\n/// @uses Field"),
@@ -274,7 +277,8 @@ final class RemoveUnusedImportsTest {
                 "/// See [Field and more].",
                 "/// See [Field!].",
                 "/// See [!Field] and [] and [Field.] and [Field#].",
-                "/// See [#of(Field] and [Field)].",
+                "/// See [#of(Field] and [Field)] and [Field)(x].",
+                "/// See [1Field].",
                 "/// See [java.lang.reflect.Field], which names no import.",
                 "/// Text \\\n/// @see Field",
                 "/// See \\[Field].",
