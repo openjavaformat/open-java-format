@@ -1,0 +1,29 @@
+# From JDK 23 on, javac hands a `///` line after code over together with the `///` lines below it, as one comment;
+# before, each line is a comment of its own. On every JDK a line continues the trailing comment only where a `//`
+# line would: in its column, with the same slashes, and right below it or a line that continues it.
+----------
+class T {
+  int x; /// first line of a trailing doc comment
+  /// second line
+  int y;
+
+  int a; /// continues
+         /// in the column of the first line
+  /// a comment of its own
+         /// in the column again, below a comment of its own
+  int b; //// four slashes
+         /// three slashes
+}
+----------
+class T {
+    int x; /// first line of a trailing doc comment
+    /// second line
+    int y;
+
+    int a; /// continues
+           /// in the column of the first line
+    /// a comment of its own
+    /// in the column again, below a comment of its own
+    int b; //// four slashes
+    /// three slashes
+}

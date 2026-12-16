@@ -1,0 +1,20 @@
+# Javadoc keeps a line break between the name of an inline tag such as `{@code` and its content in the rendered
+# code, where it shows as a leading space. So the line breaks before the tag, not right after its name.
+----------
+class T {
+  /// Returns the value that the cache holds for the given key, or computes it first; the result is the x x x x {@code value} unless it is null.
+  void m() {}
+
+  /// - Returns the value that the cache holds for the given key, or computes it first; the result is the x {@literal <value>} unless it is null.
+  void n() {}
+}
+----------
+class T {
+    /// Returns the value that the cache holds for the given key, or computes it first; the result is the x x x x
+    /// {@code value} unless it is null.
+    void m() {}
+
+    /// - Returns the value that the cache holds for the given key, or computes it first; the result is the x
+    /// {@literal <value>} unless it is null.
+    void n() {}
+}

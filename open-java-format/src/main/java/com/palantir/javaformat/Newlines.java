@@ -14,7 +14,8 @@
 
 package com.palantir.javaformat;
 
-import com.google.common.base.CharMatcher;
+import static java.util.Objects.checkFromToIndex;
+
 import com.google.common.collect.Iterators;
 import java.util.Iterator;
 import java.util.List;
@@ -29,11 +30,10 @@ public class Newlines {
         return Iterators.size(lineOffsetIterator(input)) - 1;
     }
 
-    /** Returns the index of the first break in the input, or {@code -1}. */
+    /** Returns the offset after the first break in the input, or {@code -1}. */
     public static int firstBreak(String input) {
-        Iterator<Integer> it = lineOffsetIterator(input);
-        it.next();
-        return it.hasNext() ? it.next() : -1;
+        var lines = new LineCursor(input, 0, input.length());
+        return lines.hasNextLine() ? lines.nextStart() : -1;
     }
 
     // Ordered: "\r\n" has to be tried before "\r" and "\n".
@@ -42,6 +42,22 @@ public class Newlines {
     /** Returns true if the entire input string is a recognized line break. */
     public static boolean isNewline(String input) {
         return BREAKS.contains(input);
+    }
+
+    /** Returns true if the character is part of a line break. */
+    public static boolean isNewline(char c) {
+        return c == '\n' || c == '\r';
+    }
+
+    /** Returns the offset of the first CR or LF in {@code [start, end)}, or {@code end} if there is none. */
+    public static int lineEnd(String input, int start, int end) {
+        checkFromToIndex(start, end, input.length());
+        for (var i = start; i < end; i++) {
+            if (isNewline(input.charAt(i))) {
+                return i;
+            }
+        }
+        return end;
     }
 
     /** Returns the length of the newline sequence at the current offset, or {@code -1}. */
@@ -70,27 +86,13 @@ public class Newlines {
      * separator.
      */
     public static String guessLineSeparator(String text) {
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            switch (c) {
-                case '\r' -> {
-                    if (i + 1 < text.length() && text.charAt(i + 1) == '\n') {
-                        return "\r\n";
-                    }
-                    return "\r";
-                }
-                case '\n' -> {
-                    return "\n";
-                }
-                default -> {}
-            }
-        }
-        return "\n";
+        var lines = new LineCursor(text, 0, text.length());
+        return lines.hasNextLine() ? text.substring(lines.end(), lines.nextStart()) : "\n";
     }
 
     /** Returns true if the input contains any line breaks. */
     public static boolean containsBreaks(String text) {
-        return CharMatcher.anyOf("\n\r").matchesAnyOf(text);
+        return lineEnd(text, 0, text.length()) < text.length();
     }
 
     /** Returns an iterator over the start offsets of lines in the input. */
@@ -103,96 +105,93 @@ public class Newlines {
         return new LineIterator(input);
     }
 
-    private static final class LineOffsetIterator implements Iterator<Integer> {
-
-        private int curr = 0;
-        private int idx = 0;
+    /**
+     * Tracks a line in a range of the original text without copying it. The offsets exclude the line break.
+     * A trailing break leaves an empty line at the limit, which has an offset but yields no text.
+     */
+    public static final class LineCursor {
         private final String input;
+        private final int limit;
+        private int start;
+        private int end;
+
+        public LineCursor(String input, int start, int limit) {
+            this.input = input;
+            this.limit = limit;
+            this.start = start;
+            this.end = lineEnd(input, start, limit);
+        }
+
+        public int start() {
+            return start;
+        }
+
+        public int end() {
+            return end;
+        }
+
+        public boolean hasNextLine() {
+            return end < limit;
+        }
+
+        private int nextStart() {
+            return hasNextLine() ? Math.min(limit, end + hasNewlineAt(input, end)) : limit;
+        }
+
+        /** Moves to the next line, or to the limit if the last line had no break. */
+        public void advance() {
+            start = nextStart();
+            end = lineEnd(input, start, limit);
+        }
+    }
+
+    private static final class LineOffsetIterator implements Iterator<Integer> {
+        private final LineCursor lines;
+        private boolean hasNext = true;
 
         private LineOffsetIterator(String input) {
-            this.input = input;
+            lines = new LineCursor(input, 0, input.length());
         }
 
         @Override
         public boolean hasNext() {
-            return curr != -1;
+            return hasNext;
         }
 
         @Override
         public Integer next() {
-            if (curr == -1) {
+            if (!hasNext) {
                 throw new NoSuchElementException();
             }
-            int result = curr;
-            advance();
-            return result;
-        }
-
-        private void advance() {
-            for (; idx < input.length(); idx++) {
-                char c = input.charAt(idx);
-                switch (c) {
-                    case '\r':
-                        if (idx + 1 < input.length() && input.charAt(idx + 1) == '\n') {
-                            idx++;
-                        }
-                    // falls through
-                    case '\n':
-                        idx++;
-                        curr = idx;
-                        return;
-                    default:
-                        break;
-                }
-            }
-            curr = -1;
-        }
-
-        @Override
-        public void remove() {
-            throw new UnsupportedOperationException("remove");
+            var offset = lines.start();
+            hasNext = lines.hasNextLine();
+            lines.advance();
+            return offset;
         }
     }
 
     private static final class LineIterator implements Iterator<String> {
-
-        int idx;
-
         private final String input;
-        private final Iterator<Integer> indices;
+        private final LineCursor lines;
 
         private LineIterator(String input) {
             this.input = input;
-            this.indices = lineOffsetIterator(input);
-            idx = indices.next(); // read leading 0
-        }
-
-        private String advance() {
-            int last = idx;
-            if (indices.hasNext()) {
-                idx = indices.next();
-            } else if (hasNext()) {
-                // no terminal line break
-                idx = input.length();
-            } else {
-                throw new NoSuchElementException();
-            }
-            return input.substring(last, idx);
+            lines = new LineCursor(input, 0, input.length());
         }
 
         @Override
         public boolean hasNext() {
-            return idx < input.length();
+            return lines.start() < input.length();
         }
 
         @Override
         public String next() {
-            return advance();
-        }
-
-        @Override
-        public void remove() {
-            throw new UnsupportedOperationException("remove");
+            if (!hasNext()) {
+                throw new NoSuchElementException();
+            }
+            var start = lines.start();
+            lines.advance();
+            return input.substring(start, lines.start());
         }
     }
 }

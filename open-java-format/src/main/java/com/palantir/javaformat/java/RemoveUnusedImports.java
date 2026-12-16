@@ -179,7 +179,7 @@ public class RemoveUnusedImports {
     static Formatter.ParsedSource removeUnusedImportsKeepingTree(String contents) throws FormatterException {
         var context = new Context();
         var unit = Formatter.parse(context, contents);
-        var unusedNames = unusedSimpleNames(context, unit);
+        var unusedNames = unusedSimpleNames(context, unit, contents);
         var result = applyReplacements(contents, buildReplacements(contents, unit, unusedNames));
         return new Formatter.ParsedSource(result, result.equals(contents) ? unit : null);
     }
@@ -189,7 +189,8 @@ public class RemoveUnusedImports {
      * Javadoc reference uses. The Javadoc is scanned only for the names the code leaves, so a file whose imports the
      * code all uses parses none of it.
      */
-    private static Set<String> unusedSimpleNames(Context context, JCCompilationUnit unit) {
+    private static Set<String> unusedSimpleNames(Context context, JCCompilationUnit unit, String contents)
+            throws FormatterException {
         var remaining = new HashSet<String>();
         // Not var: it would give JCImport, the element type of JDK 21, and from JDK 23 on getImports() also returns
         // JCModuleImport, which is not one (see buildReplacements).
@@ -204,6 +205,10 @@ public class RemoveUnusedImports {
         }
         if (!remaining.isEmpty()) {
             new JavadocUsageScanner(JavacTrees.instance(context), remaining).scan(unit, null);
+        }
+        // javac reads a `///` comment as a doc comment only from JDK 23 on, so its links are read here on every JDK.
+        if (!remaining.isEmpty() && contents.contains(MarkdownLineBreaks.PREFIX)) {
+            MarkdownDocReferences.removeReferencedNames(contents, JavaInput.buildToks(contents, Set.of()), remaining);
         }
         return remaining;
     }

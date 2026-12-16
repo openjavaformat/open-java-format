@@ -40,13 +40,20 @@ final class JavaCommentsHelperTest {
 
     /** Rewrites a comment tok that sits at column {@link #COLUMN}, as javac 23 or later would report it. */
     private static String rewrite(String commentText, Style style) throws FormatterException {
-        JavaFormatterOptions options =
-                JavaFormatterOptions.builder().style(style).build();
-        JavaInput.Tok tok = new JavaInput.Tok(0, commentText, commentText, 0, COLUMN, false, null);
-        // The helper reads the line separator and the index of the first code token from the input. Any input whose
-        // first token has index 0 will do: the tok above then counts as a comment inside the code, which is wrapped.
-        JavaInput input = new JavaInput("class T {}\n");
-        return new JavaCommentsHelper(input, options).rewrite(tok, options.maxLineLength(), COLUMN);
+        // Code starts at index 0, so the comment is outside the JBang header.
+        return rewrite(commentText, style, "class T {}\n", 0, COLUMN);
+    }
+
+    private static String rewriteInHeader(String commentText, int index) throws FormatterException {
+        // Each // line gets its own tok on every JDK, so indices 0 to 2 are in the header.
+        return rewrite(commentText, Style.OJF, "// 1\n// 2\n// 3\nclass T {}\n", index, 0);
+    }
+
+    private static String rewrite(String commentText, Style style, String source, int index, int column)
+            throws FormatterException {
+        var options = JavaFormatterOptions.builder().style(style).build();
+        var tok = new JavaInput.Tok(index, commentText, commentText, 0, column, false, null);
+        return new JavaCommentsHelper(new JavaInput(source), options).rewrite(tok, options.maxLineLength(), column);
     }
 
     /** A run of {@code ///} lines, indented as javac reports it, with {@code body} as the second line's text. */
@@ -73,6 +80,16 @@ final class JavaCommentsHelperTest {
         // The word before `word` must end right before its blank.
         line.setCharAt(line.length() - 1, 'x');
         return line.append(' ').append(word).append(" tail").toString();
+    }
+
+    /**
+     * A line like {@link #lineReachingTheLimitAt}'s whose last word before {@code word} is {@code before}: the line is
+     * wrapped right after {@code before} unless something forbids that.
+     */
+    private static String lineReachingTheLimitAfter(String prefix, String before, String word) {
+        var line = lineReachingTheLimitAt(prefix, word);
+        var blank = line.length() - (" " + word + " tail").length();
+        return line.substring(0, blank - before.length() - 1) + " " + before + line.substring(blank);
     }
 
     /** The lines of a comment tok that sits at column {@link #COLUMN}, without their indentation. */
@@ -128,6 +145,32 @@ final class JavaCommentsHelperTest {
         String rewritten = rewrite("///Summary line.\n" + " ".repeat(COLUMN) + "///More text.", Style.OJF);
 
         assertThat(rewritten).isEqualTo("/// Summary line.\n" + " ".repeat(COLUMN) + "/// More text.");
+    }
+
+    @Test
+    void onlyTheFirstLineOfTheFirstTokCanBeAShellCommand() throws Exception {
+        var rewritten = rewriteInHeader("///usr/bin/env jbang\n///usr/bin/env java", 0);
+
+        assertThat(rewritten).isEqualTo("///usr/bin/env jbang\n/// usr/bin/env java");
+    }
+
+    @Test
+    void aShellLineAndItsRunComeOutAsWithATokPerLine() throws Exception {
+        // The shell line is longer than the limit and is not wrapped; the line after it is wrapped, and the indented
+        // one is moved to the column of the run, as each would be as a tok of its own before JDK 23.
+        var lines = List.of(
+                "///usr/bin/env jbang \"$0\" \"$@\" ; exit $? # " + "long ".repeat(30) + "end",
+                "/// " + wordsOfLength(Style.OJF.maxLineLength()),
+                "    ///Indented.");
+        var tokPerLine = new ArrayList<String>();
+        for (var i = 0; i < lines.size(); i++) {
+            tokPerLine.add(rewriteInHeader(lines.get(i).trim(), i));
+        }
+
+        var rewritten = rewriteInHeader(String.join("\n", lines), 0);
+
+        assertThat(rewritten).isEqualTo(String.join("\n", tokPerLine));
+        assertThat(rewritten.lines()).hasSize(4).startsWith(lines.get(0)).endsWith("/// Indented.");
     }
 
     @Test
@@ -261,18 +304,55 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void aMarkdownLineIsNotWrappedBetweenAnInlineTagNameAndItsContent() throws Exception {
+        // Javadoc keeps a line break after `{@code` or `{@literal` in the rendered code, so the line breaks before the
+        // tag instead. The names of the other tags, a custom one with javac's `.`, `-` and `:` among them, stay with
+        // their content too.
+        var tags = List.of("{@code", "{@literal", "{@link", "{@linkplain", "{@value", "{@index", "{@a.b-c:d", "{@é");
+        for (var tag : tags) {
+            assertThat(rewrittenLines(lineReachingTheLimitAfter("///", tag, "value}")))
+                    .as(tag)
+                    .hasSize(2)
+                    .last()
+                    .isEqualTo("/// " + tag + " value} tail");
+        }
+        // A tag can start inside a word, and its content can follow more than one blank, a tab among them.
+        for (var before : List.of("x{@code", "({@code", "{@code ", "{@code\t")) {
+            assertThat(rewrittenLines(lineReachingTheLimitAfter("///", before, "value}")))
+                    .as(before)
+                    .last()
+                    .isEqualTo("/// " + before + " value} tail");
+        }
+    }
+
+    @Test
+    void aMarkdownLineStillBreaksAfterWhatIsNotAnInlineTagName() throws Exception {
+        // A closed tag, a brace and an at sign without a name, a name that starts with a digit, a name that ends
+        // before the word does, and an ordinary comment.
+        for (var before : List.of("{@code}", "{@", "{@1", "{@code(x", "{@code}x", "@code", "{code")) {
+            assertThat(rewrittenLines(lineReachingTheLimitAfter("///", before, "value}")))
+                    .as(before)
+                    .last()
+                    .isEqualTo("/// value} tail");
+        }
+        assertThat(rewrittenLines(lineReachingTheLimitAfter("//", "{@code", "value}")))
+                .last()
+                .isEqualTo("// value} tail");
+    }
+
+    @Test
     void aMarkdownLineIsNotWrappedAfterABackslash() throws Exception {
         // A backslash at the end of a line is a hard line break, also when the blanks after it are trimmed away.
-        for (var blanks : List.of(" ", "  ")) {
+        for (var blanks : List.of(" ", "  ", "\t ")) {
             var line = lineReachingTheLimitAt("///", "next");
             var next = line.indexOf(" next");
-            line = line.substring(0, next - blanks.length()) + "\\" + blanks.substring(1) + line.substring(next);
+            line = line.substring(0, next - blanks.length()) + "\\" + blanks + line.substring(next + 1);
 
             var lines = rewrittenLines(line);
 
-            assertThat(lines).as("%d blanks", blanks.length()).hasSize(2);
-            assertThat(lines.get(0)).as("%d blanks", blanks.length()).doesNotEndWith("\\");
-            assertThat(lines.get(1)).as("%d blanks", blanks.length()).endsWith("\\" + blanks + "next tail");
+            assertThat(lines).as("blanks [%s]", blanks).hasSize(2);
+            assertThat(lines.get(0)).as("blanks [%s]", blanks).doesNotEndWith("\\");
+            assertThat(lines.get(1)).as("blanks [%s]", blanks).endsWith("\\" + blanks + "next tail");
         }
     }
 
@@ -329,6 +409,9 @@ final class JavaCommentsHelperTest {
         assertThat(JavaCommentsHelper.firstWordLength("/// - foo bar")).isEqualTo("/// - foo".length());
         assertThat(JavaCommentsHelper.firstWordLength("/// foo - bar baz")).isEqualTo("/// foo -".length());
         assertThat(JavaCommentsHelper.firstWordLength("/// # Heading text")).isEqualTo("/// # Heading text".length());
+        assertThat(JavaCommentsHelper.firstWordLength("/// {@code a} b")).isEqualTo("/// {@code a}".length());
+        assertThat(JavaCommentsHelper.firstWordLength("/// - {@link A b} c")).isEqualTo("/// - {@link A".length());
+        assertThat(JavaCommentsHelper.firstWordLength("// {@code a} b")).isEqualTo("// {@code".length());
     }
 
     @Test
@@ -487,15 +570,17 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
-    void theShellLineOfAJBangScriptDoesNotSpaceTheLinesAfterIt() throws Exception {
-        // The shell line stays as written, so it is left out when the run's other lines are checked for the blank.
-        var source = "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?\n/// Says hello.\nclass Hello {}\n";
+    void aRunAfterTheShellLineOfAJBangScriptStaysAsWritten() throws Exception {
+        // javac reads the shell line, which stays as written, as the first line of the run, at no indentation: a blank
+        // added to the lines after it would move them relative to it, and `///   three` would become code.
+        var source = "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?\n///text\n///\n///   three\nclass Hello {}\n";
         var options = JavaFormatterOptions.builder().style(Style.OJF).build();
         var helper = new JavaCommentsHelper(new JavaInput(source), options);
-        var line = "/// Says hello.";
-        var tok = new JavaInput.Tok(1, line, line, source.indexOf(line), 0, false, null);
 
-        assertThat(helper.rewrite(tok, options.maxLineLength(), 0)).isEqualTo(line);
+        for (var line : List.of("///text", "///   three")) {
+            var tok = new JavaInput.Tok(1, line, line, source.indexOf(line), 0, false, null);
+            assertThat(helper.rewrite(tok, options.maxLineLength(), 0)).isEqualTo(line);
+        }
     }
 
     @Test
@@ -545,6 +630,7 @@ final class JavaCommentsHelperTest {
         // A blank, a tab or a Unicode space after the slashes is a space already; the IDE markers are recognised only
         // without one.
         var comments = List.of(
+                "/foo",
                 "// foo",
                 "//  two spaces",
                 "//\tfoo",
