@@ -25,6 +25,8 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests the toks that {@link JavaInput} builds from javac's tokens, in the shape of each JDK. From JDK 23 on, javac
@@ -90,8 +92,9 @@ final class JavaInputTest {
                 .containsExactly("//$NON-NLS-1$", "// separate", "// first\n       // second", "//$NON-NLS-2$");
     }
 
-    @Test
-    void aRunAfterCodeContinuesUpToTheFirstLineInAnotherColumn() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r\n", "\r"})
+    void aRunAfterCodeStopsAtTheFirstDifferentColumn(String lineBreak) throws Exception {
         // The line after that is not a trailing comment, so the line below it does not continue it, in whatever
         // column it starts.
         var text = """
@@ -102,11 +105,11 @@ final class JavaInputTest {
                        /// in the column again
                 int y;
             }
-            """;
+            """.replace("\n", lineBreak);
 
         assertThat(comments(text))
                 .containsExactly(
-                        "/// first line\n           /// second line",
+                        "/// first line" + lineBreak + "           /// second line",
                         "/// a comment of its own",
                         "/// in the column again");
     }
@@ -134,27 +137,6 @@ final class JavaInputTest {
             var text = "int x; /// first\n" + indent + "/// second\n";
 
             assertThat(comments(text)).containsExactly("/// first\n" + indent + "/// second");
-        }
-    }
-
-    @Test
-    void aRunAfterCodeIsSplitAtEveryKindOfLineBreak() throws Exception {
-        for (var lineBreak : List.of("\n", "\r\n", "\r")) {
-            var text = """
-                class T {
-                    int x; /// first line
-                           /// second line
-                    /// third line
-                           /// fourth line
-                    int y;
-                }
-                """.replace("\n", lineBreak);
-
-            assertThat(comments(text))
-                    .containsExactly(
-                            "/// first line" + lineBreak + "           /// second line",
-                            "/// third line",
-                            "/// fourth line");
         }
     }
 
