@@ -22,9 +22,6 @@ import com.palantir.javaformat.java.javadoc.JavadocFormatter;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /** {@code JavaCommentsHelper} extends {@link CommentsHelper} to rewrite Java comments. */
@@ -120,61 +117,13 @@ public final class JavaCommentsHelper implements CommentsHelper {
     // Check each line separately. From JDK 23 on, javac puts the shell line in one tok with the following `///`
     // lines. On every JDK, JavaInput can join aligned line comments after a block comment into one tok.
     // https://www.jbang.dev/documentation/jbang/latest/script-directives.html
-    private boolean isJBangHeaderLine(String line, int tokIndex, int lineIndex) {
+    private boolean isJBangHeaderLine(LineComment line, int tokIndex, int lineIndex) {
         if (tokIndex >= firstTokenIndex) {
             return false;
         }
         var firstLine = tokIndex == 0 && lineIndex == 0;
-        return isJBangDirective(line)
-                || (firstLine && SHELL_COMMAND.matcher(line).lookingAt());
+        return line.isJBangDirective() || (firstLine && line.isShellCommand());
     }
-
-    // The directive names JBang knows, from dev.jbang.source.parser.Directives.Names.
-    private static final Set<String> JBANG_DIRECTIVE_NAMES = Set.of(
-            "CDS",
-            "COMPILE_OPTIONS",
-            "DEPS",
-            "DESCRIPTION",
-            "DOCS",
-            "FILES",
-            "GAV",
-            "GROOVY",
-            "JAVA",
-            "JAVAAGENT",
-            "JAVAC_OPTIONS",
-            "JAVA_OPTIONS",
-            "KOTLIN",
-            "MAIN",
-            "MANIFEST",
-            "MODULE",
-            "NATIVE_OPTIONS",
-            "NOINTEGRATIONS",
-            "PREVIEW",
-            "REPOS",
-            "RUNTIME_OPTIONS",
-            "SOURCES");
-
-    // JBang's syntax: the name right after the slashes, then whitespace or the end of the line. A name with a prefix,
-    // such as Quarkus's `//Q:CONFIG`, belongs to a build integration, so it is kept whatever follows the prefix.
-    private static final Pattern JBANG_DIRECTIVE = Pattern.compile("//([A-Z]+:)?([A-Z_]+)(?=\\s|$)");
-
-    // A line comment whose first word is a path: the command a shell runs.
-    private static final Pattern SHELL_COMMAND = Pattern.compile("//+[^\\s/]+/");
-
-    private static boolean isJBangDirective(String text) {
-        Matcher matcher = JBANG_DIRECTIVE.matcher(text);
-        return matcher.lookingAt() && (matcher.group(1) != null || JBANG_DIRECTIVE_NAMES.contains(matcher.group(2)));
-    }
-
-    // With UNICODE_CHARACTER_CLASS, \s also matches a Unicode space such as U+00A0 or U+3000, which is a space
-    // already. Without it a wrap at U+3000 left a line starting `//` and that space, which the next run padded.
-    private static final Pattern LINE_COMMENT_MISSING_SPACE_PREFIX =
-            Pattern.compile("^(//+)[^\\s/]", Pattern.UNICODE_CHARACTER_CLASS);
-
-    // Preserve special `//noinspection` and `//$NON-NLS-x$` comments used by IDEs, which cannot
-    // contain leading spaces.
-    private static final Pattern LINE_COMMENT_NO_SPACE_PREFIX =
-            Pattern.compile("^//+(noinspection|\\$NON-NLS-\\d+\\$)");
 
     /**
      * Adds the missing space after the slashes of a line comment: {@code //foo} becomes {@code // foo}. Any Unicode
@@ -184,20 +133,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
      * written flat, for which {@link #rewrite} is not called.
      */
     public static String addMissingSpace(String line) {
-        var matcher = LINE_COMMENT_MISSING_SPACE_PREFIX.matcher(line);
-        if (matcher.find() && !LINE_COMMENT_NO_SPACE_PREFIX.matcher(line).find()) {
-            var length = matcher.group(1).length();
-            return "/".repeat(length) + " " + line.substring(length);
-        }
-        return line;
-    }
-
-    static String lineCommentPrefix(String line) {
-        int prefixLength = 0;
-        while (prefixLength < line.length() && line.charAt(prefixLength) == '/') {
-            prefixLength++;
-        }
-        return "/".repeat(prefixLength);
+        return new LineComment(line).withMissingSpace().text();
     }
 
     /**
@@ -208,101 +144,21 @@ public final class JavaCommentsHelper implements CommentsHelper {
      */
     public static int firstWordLength(String text) {
         var line = text.substring(0, Newlines.lineEnd(text, 0, text.length()));
-        return new LineCommentBreaks(line).first();
-    }
-
-    /** Where a line comment can be wrapped: at whitespace after its slashes and its first word. */
-    static final class LineCommentBreaks {
-        private final String line;
-
-        /** Where a {@code ///} line, which is Markdown, can be wrapped; {@code null} for any other line comment. */
-        private final @Nullable MarkdownLineBreaks markdown;
-
-        /**
-         * The first index at which the line can be wrapped: after its slashes and its first word, and on a {@code ///}
-         * line after the first word that does not start a Markdown block. Past the end of the line if a {@code ///}
-         * line is never wrapped, as a heading is not, see {@link MarkdownLineBreaks#mayWrap}.
-         */
-        private final int start;
-
-        LineCommentBreaks(String line) {
-            this.line = line;
-            var prefix = lineCommentPrefix(line);
-            markdown = prefix.equals(MarkdownLineBreaks.PREFIX) ? new MarkdownLineBreaks(line) : null;
-            if (markdown == null) {
-                start = prefix.length() + 1;
-            } else if (markdown.mayWrap()) {
-                start = markdown.contentStart() + 1;
-            } else {
-                start = line.length();
-            }
-        }
-
-        /** The index of the first whitespace at which the line can be wrapped, or its length if there is none. */
-        int first() {
-            for (var i = start; i < line.length(); i++) {
-                if (mayBreakAt(i)) {
-                    return i;
-                }
-            }
-            return line.length();
-        }
-
-        /**
-         * The index of the last whitespace up to {@code limit} at which the line can be wrapped, or -1 if there is
-         * none.
-         */
-        int last(int limit) {
-            for (var i = limit; i >= start; i--) {
-                if (mayBreakAt(i)) {
-                    return i;
-                }
-            }
-            return -1;
-        }
-
-        /**
-         * Whether the line can be wrapped at {@code index}: at whitespace, but not at a no-break space such as U+00A0,
-         * which is there to keep the words on either side of it on one line. On a {@code ///} line, which is
-         * Markdown, the wrap must not change what javadoc makes of the line either, see
-         * {@link MarkdownLineBreaks#mayBreakAt}.
-         */
-        boolean mayBreakAt(int index) {
-            return CharMatcher.breakingWhitespace().matches(line.charAt(index))
-                    && (markdown == null || markdown.mayBreakAt(index));
-        }
+        return new LineComment(line).firstBreak();
     }
 
     private List<String> wrapLineComments(List<String> lines, int column0, int tokIndex) {
-        List<String> result = new ArrayList<>();
+        var result = new ArrayList<String>();
+        var width = options.maxLineLength() - column0;
         for (var i = 0; i < lines.size(); i++) {
-            // From JDK 23 on, javac returns a run of `///` markdown lines as a single comment tok, so
-            // every line after the first still carries its source indentation. indentLineComments
-            // trims and re-indents all of them, so both the slash prefix and the width budget have to
-            // be read from the trimmed text: otherwise the prefix comes back empty and the wrapped
-            // remainder is emitted as bare code.
-            var line = CharMatcher.whitespace().trimLeadingFrom(lines.get(i));
+            // javac 23+ keeps source indentation on continuations. Read the slashes and measure the
+            // width after removing it, since indentLineComments supplies the new indentation.
+            var line = new LineComment(CharMatcher.whitespace().trimLeadingFrom(lines.get(i)));
             if (isJBangHeaderLine(line, tokIndex, i)) {
-                result.add(line);
-                continue;
+                result.add(line.text());
+            } else {
+                line.wrapInto(result, width);
             }
-            line = addMissingSpace(line);
-            if (NonNlsMarkers.isMarkersOnly(line)) {
-                // Eclipse reads the markers only on the line of their literal, so a run of them is never wrapped.
-                result.add(line);
-                continue;
-            }
-            // Preserve the original slash prefix (e.g. `///` for markdown docstrings) on wrapped lines.
-            String prefix = lineCommentPrefix(line);
-            while (line.length() + column0 > options.maxLineLength()) {
-                var idx = new LineCommentBreaks(line).last(options.maxLineLength() - column0);
-                if (idx < 0) {
-                    break;
-                }
-                result.add(line.substring(0, idx));
-                line = prefix + line.substring(idx);
-            }
-            result.add(line);
         }
         return result;
     }

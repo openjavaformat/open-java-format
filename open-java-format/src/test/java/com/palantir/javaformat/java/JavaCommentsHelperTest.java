@@ -411,6 +411,7 @@ final class JavaCommentsHelperTest {
         // A blank, a tab or a Unicode space after the slashes is a space already; the IDE markers are recognised only
         // without one.
         var comments = List.of(
+                "/foo",
                 "// foo",
                 "//  two spaces",
                 "//\tfoo",

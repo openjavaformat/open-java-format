@@ -644,8 +644,7 @@ public final class JavaInput extends Input {
         var beforeComment = lineBefore(text, trailing.getPosition());
         return !beforeComment.isBlank()
                 && beforeComment.length() == indentation.length()
-                && JavaCommentsHelper.lineCommentPrefix(trailing.getOriginalText())
-                        .equals(JavaCommentsHelper.lineCommentPrefix(comment))
+                && LineComment.prefixLength(trailing.getOriginalText()) == LineComment.prefixLength(comment)
                 && !NonNlsMarkers.isMarkersOnly(trailing.getOriginalText())
                 && !NonNlsMarkers.isMarkersOnly(comment);
     }
