@@ -14,6 +14,8 @@
 
 package com.palantir.javaformat.java;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -56,8 +58,13 @@ public class TrailingCommentsBenchmark {
     private String source = "";
 
     @Setup
-    public void setup() {
+    public void setup() throws FormatterException {
         source = "class T {\n    int x; /// x\n" + "           /// x\n".repeat(lines - 1) + "}\n";
+        assertThat(JavaInput.buildToks(source, Set.of()))
+                .filteredOn(JavaInput.Tok::isComment)
+                .singleElement()
+                .satisfies(
+                        comment -> assertThat(comment.getOriginalText().lines()).hasSize(lines));
     }
 
     @Benchmark

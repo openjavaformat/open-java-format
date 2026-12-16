@@ -39,6 +39,19 @@ final class JavaInputTest {
     private static final Pattern LINE_BREAK_AND_INDENTATION = Pattern.compile("(?:\r\n|\r|\n)[ \t\f]*");
 
     @Test
+    void reusesTheTokenListWhenNoTrailingCommentNeedsSplitting() {
+        var text = "; // trailing\n/// first\n/// second";
+        var tokens = List.of(
+                new RawTok(TokenKind.SEMI, 0, 1),
+                new RawTok(null, 1, 2),
+                new RawTok(null, 2, 13),
+                new RawTok(null, 13, 14),
+                new RawTok(null, 14, text.length()));
+
+        assertThat(JavaInput.splitTrailingLineComments(text, tokens)).isSameAs(tokens);
+    }
+
+    @Test
     void aLineOfARunAfterCodeInAnotherColumnIsACommentOfItsOwn() throws Exception {
         var text = """
             class T {
