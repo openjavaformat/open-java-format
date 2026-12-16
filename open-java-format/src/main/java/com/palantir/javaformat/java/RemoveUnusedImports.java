@@ -206,7 +206,9 @@ public class RemoveUnusedImports {
         if (!remaining.isEmpty()) {
             new JavadocUsageScanner(JavacTrees.instance(context), remaining).scan(unit, null);
         }
-        // javac reads a `///` comment as a doc comment only from JDK 23 on, so its links are read here on every JDK.
+        // javac reads a `///` comment as a doc comment only from JDK 23 on, so its links are read here on every JDK. A
+        // text
+        // without one is not tokenized again.
         if (!remaining.isEmpty() && contents.contains(MarkdownLineBreaks.PREFIX)) {
             MarkdownDocReferences.removeReferencedNames(contents, JavaInput.buildToks(contents, Set.of()), remaining);
         }

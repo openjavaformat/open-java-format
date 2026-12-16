@@ -222,6 +222,7 @@ final class RemoveUnusedImportsTest {
                 List.of("import java.lang.reflect.Field;", "/// Text.\n/// @serialField f Field the field"),
                 List.of("import java.lang.reflect.Field;", "/// <div>\n/// {@link Field}\n/// </div>"),
                 List.of("import java.lang.reflect.Field;", "/// See {@link Map<String, Field>}."),
+                List.of("import java.lang.reflect.Field;", "/// See [the {@link Field} docs]."),
                 List.of("import java.lang.reflect.Field;", "/// See [unclosed and {@link Field}."),
                 List.of("import java.lang.reflect.Field;", "/// Text.\n/// @uses Field"),
                 List.of("import java.lang.reflect.Field;", "/// Text.\n/// @provides Field with Method")));
