@@ -16,32 +16,33 @@
 
 package com.palantir.javaformat;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.fail;
 
 import com.google.common.collect.Streams;
-import com.google.common.truth.Truth;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 final class NewlinesTest {
     @Test
     void lineEndStopsAtTheFirstBreakInsideTheRange() {
         var text = "\na\r\nb\nc\rd";
-        Truth.assertThat(Newlines.lineEnd(text, 1, 9)).isEqualTo(2);
-        Truth.assertThat(Newlines.lineEnd(text, 4, 9)).isEqualTo(5);
-        Truth.assertThat(Newlines.lineEnd(text, 6, 9)).isEqualTo(7);
-        Truth.assertThat(Newlines.lineEnd(text, 2, 4)).isEqualTo(2);
-        Truth.assertThat(Newlines.lineEnd(text, 8, 9)).isEqualTo(9);
+        assertThat(Newlines.lineEnd(text, 1, 9)).isEqualTo(2);
+        assertThat(Newlines.lineEnd(text, 4, 9)).isEqualTo(5);
+        assertThat(Newlines.lineEnd(text, 6, 9)).isEqualTo(7);
+        assertThat(Newlines.lineEnd(text, 2, 4)).isEqualTo(2);
+        assertThat(Newlines.lineEnd(text, 8, 9)).isEqualTo(9);
     }
 
     @Test
     void lineEndDoesNotReadPastTheToken() {
         var text = "/// first   \n/// second";
-        Truth.assertThat(Newlines.lineEnd(text, 0, 9)).isEqualTo(9);
-        Truth.assertThat(Newlines.lineEnd(text, 4, 4)).isEqualTo(4);
+        assertThat(Newlines.lineEnd(text, 0, 9)).isEqualTo(9);
+        assertThat(Newlines.lineEnd(text, 4, 4)).isEqualTo(4);
     }
 
     @Test
@@ -49,103 +50,43 @@ final class NewlinesTest {
         assertThatThrownBy(() -> Newlines.lineEnd("\n", 0, 2)).isInstanceOf(IndexOutOfBoundsException.class);
     }
 
-    @Test
-    void theFirstBreakDeterminesTheSeparatorAndTheNextLineStart() {
-        for (var separator : List.of("\n", "\r", "\r\n")) {
-            var input = "a" + separator + "b\n";
-            Truth.assertThat(Newlines.guessLineSeparator(input)).isEqualTo(separator);
-            Truth.assertThat(Newlines.containsBreaks(input)).isTrue();
-            Truth.assertThat(Newlines.firstBreak(input)).isEqualTo(1 + separator.length());
-        }
-        Truth.assertThat(Newlines.guessLineSeparator("abc")).isEqualTo("\n");
-        Truth.assertThat(Newlines.containsBreaks("abc")).isFalse();
-        Truth.assertThat(Newlines.firstBreak("abc")).isEqualTo(-1);
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r", "\r\n"})
+    void theFirstBreakDeterminesTheSeparatorAndTheNextLineStart(String separator) {
+        var input = "a" + separator + "b\n";
+        assertThat(Newlines.guessLineSeparator(input)).isEqualTo(separator);
+        assertThat(Newlines.containsBreaks(input)).isTrue();
+        assertThat(Newlines.firstBreak(input)).isEqualTo(1 + separator.length());
     }
 
     @Test
-    void offsets() {
-        Truth.assertThat(Streams.stream(Newlines.lineOffsetIterator("foo\nbar\n"))
-                        .toList())
-                .containsExactly(0, 4, 8);
-        Truth.assertThat(Streams.stream(Newlines.lineOffsetIterator("foo\nbar")).toList())
-                .containsExactly(0, 4);
-
-        Truth.assertThat(Streams.stream(Newlines.lineOffsetIterator("foo\rbar\r"))
-                        .toList())
-                .containsExactly(0, 4, 8);
-        Truth.assertThat(Streams.stream(Newlines.lineOffsetIterator("foo\rbar")).toList())
-                .containsExactly(0, 4);
-
-        Truth.assertThat(Streams.stream(Newlines.lineOffsetIterator("foo\r\nbar\r\n"))
-                        .toList())
-                .containsExactly(0, 5, 10);
-        Truth.assertThat(Streams.stream(Newlines.lineOffsetIterator("foo\r\nbar"))
-                        .toList())
-                .containsExactly(0, 5);
+    void noLineBreak() {
+        assertThat(Newlines.guessLineSeparator("abc")).isEqualTo("\n");
+        assertThat(Newlines.containsBreaks("abc")).isFalse();
+        assertThat(Newlines.firstBreak("abc")).isEqualTo(-1);
     }
 
-    @Test
-    void lines() {
-        Truth.assertThat(Streams.stream(Newlines.lineIterator("foo\nbar\n")).toList())
-                .containsExactly("foo\n", "bar\n");
-        Truth.assertThat(Streams.stream(Newlines.lineIterator("foo\nbar")).toList())
-                .containsExactly("foo\n", "bar");
-
-        Truth.assertThat(Streams.stream(Newlines.lineIterator("foo\rbar\r")).toList())
-                .containsExactly("foo\r", "bar\r");
-        Truth.assertThat(Streams.stream(Newlines.lineIterator("foo\rbar")).toList())
-                .containsExactly("foo\r", "bar");
-
-        Truth.assertThat(Streams.stream(Newlines.lineIterator("foo\r\nbar\r\n")).toList())
-                .containsExactly("foo\r\n", "bar\r\n");
-        Truth.assertThat(Streams.stream(Newlines.lineIterator("foo\r\nbar")).toList())
-                .containsExactly("foo\r\n", "bar");
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r", "\r\n"})
+    void offsets(String separator) {
+        var text = "foo" + separator + "bar";
+        var width = 3 + separator.length();
+        assertThat(elements(Newlines.lineOffsetIterator(text))).containsExactly(0, width);
+        assertThat(elements(Newlines.lineOffsetIterator(text + separator))).containsExactly(0, width, 2 * width);
     }
 
-    @Test
-    void terminalOffset() {
-        Iterator<Integer> it = Newlines.lineOffsetIterator("foo\nbar\n");
-        it.next();
-        it.next();
-        it.next();
-        try {
-            it.next();
-            fail("fail");
-        } catch (NoSuchElementException e) {
-            // expected
-        }
-
-        it = Newlines.lineOffsetIterator("foo\nbar");
-        it.next();
-        it.next();
-        try {
-            it.next();
-            fail("fail");
-        } catch (NoSuchElementException e) {
-            // expected
-        }
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r", "\r\n"})
+    void lines(String separator) {
+        var text = "foo" + separator + "bar";
+        assertThat(elements(Newlines.lineIterator(text))).containsExactly("foo" + separator, "bar");
+        assertThat(elements(Newlines.lineIterator(text + separator)))
+                .containsExactly("foo" + separator, "bar" + separator);
     }
 
-    @Test
-    void terminalLine() {
-        Iterator<String> it = Newlines.lineIterator("foo\nbar\n");
-        it.next();
-        it.next();
-        try {
-            it.next();
-            fail("fail");
-        } catch (NoSuchElementException e) {
-            // expected
-        }
-
-        it = Newlines.lineIterator("foo\nbar");
-        it.next();
-        it.next();
-        try {
-            it.next();
-            fail("fail");
-        } catch (NoSuchElementException e) {
-            // expected
-        }
+    private static <T> List<T> elements(Iterator<T> iterator) {
+        var elements = Streams.stream(iterator).toList();
+        assertThatThrownBy(iterator::next).isInstanceOf(NoSuchElementException.class);
+        return elements;
     }
 }
