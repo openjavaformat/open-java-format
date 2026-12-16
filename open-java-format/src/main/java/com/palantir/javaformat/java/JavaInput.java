@@ -666,24 +666,29 @@ public final class JavaInput extends Input {
         for (var rawTok : rawToks) {
             var start = rawTok.pos();
             var end = rawTok.endPos();
-            var lineEnd = text.startsWith("//", start) ? Newlines.lineEnd(text, start, end) : end;
-            if (lineEnd == end || lineBefore(text, start).isBlank()) {
+            if (!text.startsWith("//", start)) {
                 result.add(rawTok);
                 continue;
             }
-            var lineStart = start;
-            do {
-                // The next line's slashes, after the blanks, tabs and form feeds that javac skips there.
-                var next = lineEnd + Newlines.hasNewlineAt(text, lineEnd);
-                while (next < end && " \t\f".indexOf(text.charAt(next)) != -1) {
+            var lines = new Newlines.LineCursor(text, start, end);
+            if (!lines.hasNextLine() || lineBefore(text, start).isBlank()) {
+                result.add(rawTok);
+                continue;
+            }
+            var commentStart = start;
+            while (lines.hasNextLine()) {
+                var commentEnd = lines.end();
+                lines.advance();
+                // javac skips blanks, tabs and form feeds before the next line's slashes.
+                var next = lines.start();
+                while (next < lines.end() && " \t\f".indexOf(text.charAt(next)) != -1) {
                     next++;
                 }
-                result.add(new RawTok(null, lineStart, lineEnd));
-                result.add(new RawTok(null, lineEnd, next));
-                lineStart = next;
-                lineEnd = Newlines.lineEnd(text, lineStart, end);
-            } while (lineEnd < end);
-            result.add(new RawTok(null, lineStart, end));
+                result.add(new RawTok(null, commentStart, commentEnd));
+                result.add(new RawTok(null, commentEnd, next));
+                commentStart = next;
+            }
+            result.add(new RawTok(null, commentStart, end));
         }
         return result;
     }

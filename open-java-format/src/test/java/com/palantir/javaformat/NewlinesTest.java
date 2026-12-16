@@ -50,6 +50,29 @@ final class NewlinesTest {
         assertThatThrownBy(() -> Newlines.lineEnd("\n", 0, 2)).isInstanceOf(IndexOutOfBoundsException.class);
     }
 
+    @Test
+    void cursorStaysInsideItsRangeEvenWhenTheLimitSplitsCrLf() {
+        var lines = new Newlines.LineCursor("x\na\r\nb\r\noutside", 2, 7);
+        assertThat(lines.start()).isEqualTo(2);
+        assertThat(lines.end()).isEqualTo(3);
+        assertThat(lines.hasNextLine()).isTrue();
+        lines.advance();
+        assertThat(lines.start()).isEqualTo(5);
+        assertThat(lines.end()).isEqualTo(6);
+        lines.advance();
+        assertThat(lines.start()).isEqualTo(7);
+        assertThat(lines.end()).isEqualTo(7);
+        assertThat(lines.hasNextLine()).isFalse();
+    }
+
+    @Test
+    void emptyLinesHaveOffsetsButThereIsNoLineAfterATerminalBreak() {
+        assertThat(elements(Newlines.lineOffsetIterator(""))).containsExactly(0);
+        assertThat(elements(Newlines.lineIterator(""))).isEmpty();
+        assertThat(elements(Newlines.lineOffsetIterator("\r\n\n"))).containsExactly(0, 2, 3);
+        assertThat(elements(Newlines.lineIterator("\r\n\n"))).containsExactly("\r\n", "\n");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r", "\r\n"})
     void theFirstBreakDeterminesTheSeparatorAndTheNextLineStart(String separator) {
