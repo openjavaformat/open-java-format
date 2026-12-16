@@ -187,7 +187,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
         if (verbatimLineStarts.isEmpty()) {
             return verbatim;
         }
-        var lines = commentLines(tok);
+        var lines = MarkdownRuns.lines(tok);
         for (var i = 0; i < lines.size(); i++) {
             if (verbatimLineStarts.contains(lines.get(i).start())) {
                 verbatim.set(i);
@@ -196,79 +196,29 @@ public final class JavaCommentsHelper implements CommentsHelper {
         return verbatim;
     }
 
-    /** Between two lines of one {@code ///} comment, javac allows a line break and blanks before the slashes. */
-    private static final Pattern MARKDOWN_LINE_BREAK = Pattern.compile("(?:\\r\\n|\\r|\\n)[ \\t\\f]*");
-
     /**
-     * Where the {@code ///} lines of the input start that javadoc keeps as written. A run of {@code ///} lines is one
-     * comment to javac 23 and later: the lines that follow one another, with only blanks before their slashes, as in
-     * {@code JavaTokenizer}. A line with more slashes belongs to the run too.
+     * Where the {@code ///} lines of the input start that javadoc keeps as written, see {@link MarkdownRuns} for how
+     * the comments are put together.
      */
     private static Set<Integer> findVerbatimLineStarts(JavaInput input) {
-        var text = input.getText();
-        var starts = new HashSet<Integer>();
-        var run = new ArrayList<CommentLine>();
+        var toks = new ArrayList<Tok>();
         for (var token : input.getTokens()) {
-            for (var toks : List.of(token.getToksBefore(), token.getToksAfter())) {
-                for (var tok : toks) {
-                    if (!tok.isSlashSlashComment()) {
-                        continue;
-                    }
-                    for (var line : commentLines(tok)) {
-                        // A line that is not a `///` line is not added, and the next one no longer follows the run.
-                        if (!run.isEmpty() && !followsRun(text, run, line)) {
-                            addVerbatimLineStarts(run, starts);
-                            run.clear();
-                        }
-                        if (line.text().startsWith(MarkdownLineBreaks.PREFIX)) {
-                            run.add(line);
-                        }
-                    }
-                }
+            toks.addAll(token.getToksBefore());
+            toks.addAll(token.getToksAfter());
+        }
+        var starts = new HashSet<Integer>();
+        for (var run : MarkdownRuns.of(input.getText(), toks)) {
+            // The lines as wrapLineComments writes them, so that the next run of the formatter reads the same.
+            var lines = new ArrayList<String>();
+            for (var line : run) {
+                lines.add(addMissingSpace(CharMatcher.whitespace().trimTrailingFrom(line.text())));
+            }
+            var verbatim = MarkdownLineBreaks.verbatimLines(lines);
+            for (var i = verbatim.nextSetBit(0); i >= 0; i = verbatim.nextSetBit(i + 1)) {
+                starts.add(run.get(i).start());
             }
         }
-        addVerbatimLineStarts(run, starts);
         return starts;
-    }
-
-    /** Whether {@code line} starts on the line after the last line of {@code run}, with only blanks before it. */
-    private static boolean followsRun(String text, List<CommentLine> run, CommentLine line) {
-        var gapStart = run.get(run.size() - 1).end();
-        var gapEnd = line.start();
-        return MARKDOWN_LINE_BREAK.matcher(text).region(gapStart, gapEnd).matches();
-    }
-
-    private static void addVerbatimLineStarts(List<CommentLine> run, Set<Integer> starts) {
-        // The lines as wrapLineComments writes them, so that the next run of the formatter reads the same.
-        var lines = new ArrayList<String>();
-        for (var line : run) {
-            lines.add(addMissingSpace(CharMatcher.whitespace().trimTrailingFrom(line.text())));
-        }
-        var verbatim = MarkdownLineBreaks.verbatimLines(lines);
-        for (var i = verbatim.nextSetBit(0); i >= 0; i = verbatim.nextSetBit(i + 1)) {
-            starts.add(run.get(i).start());
-        }
-    }
-
-    /**
-     * A line of a line comment tok: where its slashes start in the input, where it ends before its line break, and its
-     * text from the slashes on.
-     */
-    private record CommentLine(int start, int end, String text) {}
-
-    private static List<CommentLine> commentLines(Tok tok) {
-        var lines = new ArrayList<CommentLine>();
-        var lineStart = tok.getPosition();
-        for (var it = Newlines.lineIterator(tok.getOriginalText()); it.hasNext(); ) {
-            var line = it.next();
-            var lineBreak = Newlines.getLineEnding(line);
-            var withoutBreak = lineBreak == null ? line : line.substring(0, line.length() - lineBreak.length());
-            var indentation = Math.max(0, CharMatcher.whitespace().negate().indexIn(withoutBreak));
-            lines.add(new CommentLine(
-                    lineStart + indentation, lineStart + withoutBreak.length(), withoutBreak.substring(indentation)));
-            lineStart += line.length();
-        }
-        return lines;
     }
 
     // Remove leading whitespace (trailing was already removed), and re-indent.
