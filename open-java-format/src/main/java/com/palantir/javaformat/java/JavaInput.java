@@ -658,21 +658,28 @@ public final class JavaInput extends Input {
      * comment) precedes the run on its first line, split it into one comment per line with the line break and
      * indentation between them, as on earlier JDKs. This lets {@link #continuesTrailingComment} decide which lines
      * continue the trailing comment. Without the split, the formatter would align every line with the first.
-     * A run that starts on a line of its own stays intact.
+     * A run that starts on a line of its own stays intact. If nothing needs splitting, reuse javac's token list.
      */
-    private static List<RawTok> splitTrailingLineComments(String text, List<RawTok> rawToks) {
-        var result = new ArrayList<RawTok>(rawToks.size());
-        for (var rawTok : rawToks) {
+    @VisibleForTesting
+    static List<RawTok> splitTrailingLineComments(String text, List<RawTok> rawToks) {
+        List<RawTok> result = null;
+        for (var i = 0; i < rawToks.size(); i++) {
+            var rawTok = rawToks.get(i);
             var start = rawTok.pos();
             var end = rawTok.endPos();
-            if (!text.startsWith("//", start)) {
-                result.add(rawTok);
+            var lines = text.startsWith("//", start) ? new Newlines.LineCursor(text, start, end) : null;
+            if (lines == null || !lines.hasNextLine() || lineBefore(text, start).isBlank()) {
+                if (result != null) {
+                    result.add(rawTok);
+                }
                 continue;
             }
-            var lines = new Newlines.LineCursor(text, start, end);
-            if (!lines.hasNextLine() || lineBefore(text, start).isBlank()) {
-                result.add(rawTok);
-                continue;
+            if (result == null) {
+                result = new ArrayList<>(rawToks.size());
+                // Copy the unchanged prefix once, without the temporary array addAll would make from a sublist.
+                for (var j = 0; j < i; j++) {
+                    result.add(rawToks.get(j));
+                }
             }
             var commentStart = start;
             while (lines.hasNextLine()) {
@@ -689,7 +696,7 @@ public final class JavaInput extends Input {
             }
             result.add(new RawTok(null, commentStart, end));
         }
-        return result;
+        return result == null ? rawToks : result;
     }
 
     /**
