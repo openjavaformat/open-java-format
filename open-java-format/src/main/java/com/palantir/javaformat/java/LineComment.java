@@ -55,8 +55,11 @@ final class LineComment {
     // A `//` line comment whose first word is a path: the command a shell runs.
     private static final Pattern SHELL_COMMAND = Pattern.compile("//+[^\\s/]+/");
 
-    // The words that make a line of three slashes or more the shell line of a JBang script.
-    private static final Set<String> JBANG_SHELL_WORDS = Set.of("jbang", "$0", "$@");
+    // The first word of a shell line of three slashes or more: a path to `env`, such as `usr/bin/env`.
+    private static final Pattern ENV_PATH = Pattern.compile("(?:[^\\s/]+/)+env");
+
+    // The arguments that a shell line of three slashes or more passes on: the script and the arguments it got.
+    private static final Set<String> SHELL_ARGUMENTS = Set.of("$0", "$@");
 
     // Unicode whitespace counts as a space already. IDE markers must follow the slashes directly.
     private static final Pattern KEEP_AFTER_SLASHES = Pattern.compile("(?U:\\s)|noinspection|\\$NON-NLS-\\d+\\$");
@@ -94,20 +97,26 @@ final class LineComment {
 
     /**
      * Whether this line, if it is the first line of the file, is the command a shell runs. A line of three slashes or
-     * more is Markdown in a {@code ///} comment, so it is the shell line of a JBang script only with the words
-     * {@code jbang}, {@code $0} and {@code $@}, each maybe in quotes, as in {@code ///usr/bin/env jbang "$0" "$@" ; exit
-     * $?}: a first line such as {@code ///I/O helpers.} is Markdown. A {@code //} line is one whose first word is a path,
-     * such as {@code //usr/bin/env jbang "$0" "$@" ; exit $?}.
+     * more is Markdown in a {@code ///} comment, so it is a shell line only when its first word is a path to
+     * {@code env} and it passes on {@code $0} and {@code $@}, each maybe in quotes: the shell line of a JBang script,
+     * {@code ///usr/bin/env jbang "$0" "$@" ; exit $?}, or of one that the java launcher runs (JEP 330),
+     * {@code ///usr/bin/env java --source 21 "$0" "$@" ; exit $?}. A first line such as {@code ///I/O helpers.} is
+     * Markdown. A {@code //} line is one whose first word is a path, such as
+     * {@code //usr/bin/env jbang "$0" "$@" ; exit $?}.
      */
     boolean isShellCommand() {
         if (prefix.length() < MarkdownLineBreaks.PREFIX.length()) {
             return SHELL_COMMAND.matcher(text).lookingAt();
         }
-        var words = new HashSet<String>();
-        for (var word : text.substring(prefix.length()).split("\\s+", -1)) {
-            words.add(CharMatcher.anyOf("\"';").trimFrom(word));
+        var words = text.substring(prefix.length()).split("\\s+", -1);
+        if (!ENV_PATH.matcher(words[0]).matches()) {
+            return false;
         }
-        return words.containsAll(JBANG_SHELL_WORDS);
+        var arguments = new HashSet<String>();
+        for (var word : words) {
+            arguments.add(CharMatcher.anyOf("\"';").trimFrom(word));
+        }
+        return arguments.containsAll(SHELL_ARGUMENTS);
     }
 
     /**
@@ -115,8 +124,9 @@ final class LineComment {
      * a JBang script, which stays as written: a directive before the first line of code, the token with index
      * {@code firstTokenIndex}, or the shell line, the first line of the file. JBang reads the directives of a script,
      * such as {@code //DEPS info.picocli:picocli:4.7.6}, from the line comments before its first line of code, and a
-     * shell runs the first line, {@code ///usr/bin/env jbang "$0" "$@" ; exit $?}, when the file is executed. A space
-     * after the slashes or a wrapped line breaks both. Each line is checked by itself: from JDK 23 on, javac puts the
+     * shell runs the first line, {@code ///usr/bin/env jbang "$0" "$@" ; exit $?}, when the file is executed, as it runs
+     * {@code ///usr/bin/env java --source 21 "$0" "$@" ; exit $?} for the java launcher, see {@link #isShellCommand}. A
+     * space after the slashes or a wrapped line breaks both. Each line is checked by itself: from JDK 23 on, javac puts the
      * shell line in one tok with the {@code ///} lines after it, and on every JDK {@link JavaInput} can join aligned
      * line comments after a block comment into one tok. Such a line is not Markdown to the formatter, see
      * {@link MarkdownRuns#of(JavaInput)}.

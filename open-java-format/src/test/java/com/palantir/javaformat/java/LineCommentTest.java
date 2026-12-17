@@ -30,16 +30,25 @@ final class LineCommentTest {
     }
 
     @Test
-    void aLineOfThreeSlashesIsAShellCommandOnlyWithTheWordsOfJBang() {
+    void aLineOfThreeSlashesIsAShellCommandWithAPathToEnvThatPassesOnTheArguments() {
+        // JBang runs the script, or the java launcher does (JEP 330).
         assertThat(new LineComment("///usr/bin/env jbang \"$0\" \"$@\" ; exit $?").isShellCommand())
+                .isTrue();
+        assertThat(new LineComment("///usr/bin/env java --source 21 \"$0\" \"$@\" ; exit $?").isShellCommand())
                 .isTrue();
         assertThat(new LineComment("///usr/bin/env bash -c 'exec jbang \"$0\" \"$@\"' \"$0\" \"$@\"; exit $?")
                         .isShellCommand())
                 .isTrue();
         assertThat(new LineComment("////usr/bin/env jbang $0 $@").isShellCommand())
                 .isTrue();
-        assertThat(new LineComment("///usr/bin/env jbang").isShellCommand()).isFalse();
-        assertThat(new LineComment("///usr/bin/env java \"$0\" \"$@\"").isShellCommand())
+        // Without `$@`, without `$0`, or without a path to env for its first word, it is Markdown.
+        assertThat(new LineComment("///usr/bin/env java --source 21 \"$0\"").isShellCommand())
+                .isFalse();
+        assertThat(new LineComment("///usr/bin/env jbang \"$@\"").isShellCommand())
+                .isFalse();
+        assertThat(new LineComment("///usr/bin/jbang \"$0\" \"$@\"").isShellCommand())
+                .isFalse();
+        assertThat(new LineComment("///env java \"$0\" \"$@\"").isShellCommand())
                 .isFalse();
         assertThat(new LineComment("///I/O helpers.").isShellCommand()).isFalse();
         // A `//` line needs only a path for its first word, as before.

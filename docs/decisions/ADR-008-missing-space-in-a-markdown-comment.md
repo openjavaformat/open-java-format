@@ -49,9 +49,10 @@ For 240 generated runs that trail a field it changed 27.
    after all its slashes.
 4. A line of a JBang script's header is not Markdown. It stays as written, it is no line of a run, and it takes no
    part in the shared indentation: the `///` lines after the shell line are a run of their own, spaced by rule 1. A
-   first line of three slashes or more is the shell line only with the words `jbang`, `$0` and `$@`; a first line
-   such as `///I/O helpers.` is Markdown. A `//` first line is the shell line when its first word is a path, as
-   before. Whether a line is code is still read as javadoc reads it, with the shell line. The
+   first line of three slashes or more is the shell line only when its first word is a path to `env` and it passes on
+   `$0` and `$@`: the shell line of a JBang script, `///usr/bin/env jbang "$0" "$@" ; exit $?`, and of one that the
+   java launcher runs (JEP 330), `///usr/bin/env java --source 21 "$0" "$@" ; exit $?`. A first line such as
+   `///I/O helpers.` is Markdown. A `//` first line is the shell line when its first word is a path, as before. Whether a line is code is still read as javadoc reads it, with the shell line. The
    price is deliberate: javac still reads the shell line with that run, at no indentation, so once the run gets its
    blank every line of it is one blank further in for javadoc. A line three blanks in becomes code, a code block
    shows one blank more at the start of its lines, and a code fence three blanks in is no longer a fence.

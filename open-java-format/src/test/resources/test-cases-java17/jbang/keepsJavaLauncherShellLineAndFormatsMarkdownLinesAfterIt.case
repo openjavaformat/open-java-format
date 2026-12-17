@@ -1,0 +1,21 @@
+# A script that the java launcher runs (JEP 330) starts with a shell line too: its first word is a path to `env`, and
+# it passes on `$0` and `$@`. The shell runs it as written, so it stays so; the `///` lines after it are a run of their
+# own, and as one of them lacks the blank after its slashes, every line of that run gets one. #348
+----------
+///usr/bin/env java --source 21 "$0" "$@" ; exit $?
+///Prints a greeting.
+/// It is said to everyone who runs the script.
+class Hello {
+  public static void main(String... args) {
+    System.out.println("Hello");
+  }
+}
+----------
+///usr/bin/env java --source 21 "$0" "$@" ; exit $?
+/// Prints a greeting.
+///  It is said to everyone who runs the script.
+class Hello {
+    public static void main(String... args) {
+        System.out.println("Hello");
+    }
+}
