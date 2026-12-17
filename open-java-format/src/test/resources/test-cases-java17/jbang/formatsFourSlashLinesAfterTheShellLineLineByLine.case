@@ -1,0 +1,12 @@
+# Without the shell line, which is not Markdown to the formatter, the run after it has lines of four slashes only, a
+# comment the formatter takes for ordinary line comments: each line gets the blank after all its slashes. #348
+----------
+///usr/bin/env jbang "$0" "$@" ; exit $?
+////foo
+////bar
+class Hello {}
+----------
+///usr/bin/env jbang "$0" "$@" ; exit $?
+//// foo
+//// bar
+class Hello {}
