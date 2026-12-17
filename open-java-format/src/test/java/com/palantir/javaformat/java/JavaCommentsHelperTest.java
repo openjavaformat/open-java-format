@@ -585,19 +585,31 @@ final class JavaCommentsHelperTest {
 
     @Test
     @SuppressWarnings("FormatStringConcatenation") // Written out like the input, not as a template
-    void addMissingSpacesSpacesTheLinesOfARunTok() {
-        // The flat text of a comment, as the layout measures it; the line breaks and the blanks before the slashes
-        // stay.
+    void flatTextSpacesTheLinesOfATokAsTheirRunsDo() throws Exception {
+        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
         for (var lineBreak : List.of("\n", "\r\n", "\r")) {
-            assertThat(JavaCommentsHelper.addMissingSpaces("/// a" + lineBreak + "    ///b"))
-                    .isEqualTo("///  a" + lineBreak + "    /// b");
-            assertThat(JavaCommentsHelper.addMissingSpaces("//a" + lineBreak + "    // b"))
+            // The run of the trailing comment goes on in a line of its own that is not in its column, and that line
+            // lacks the blank: the trailing comment gets one too, as rewrite gives it. #348
+            var source = String.join(
+                    lineBreak, "class T {", "    int y; ///    code();", "    ///b", "    void n() {}", "}");
+            var trailing = "///    code();";
+            var tok = new JavaInput.Tok(1, trailing, trailing, source.indexOf(trailing), 11, false, null);
+            assertThat(new JavaCommentsHelper(new JavaInput(source), options).flatText(tok))
+                    .isEqualTo("///     code();");
+
+            // Lines that are not in a run of `///` lines get the space each by itself; the line breaks and the blanks
+            // before the slashes stay.
+            var helper = new JavaCommentsHelper(new JavaInput("class T {}" + lineBreak), options);
+            var text = "//a" + lineBreak + "    // b";
+            assertThat(helper.flatText(new JavaInput.Tok(0, text, text, 0, COLUMN, false, null)))
                     .isEqualTo("// a" + lineBreak + "    // b");
         }
-        assertThat(JavaCommentsHelper.addMissingSpaces("///foo")).isEqualTo("/// foo");
-        assertThat(JavaCommentsHelper.addMissingSpaces("////foo")).isEqualTo("//// foo");
-        assertThat(JavaCommentsHelper.addMissingSpaces("//noinspection unchecked"))
-                .isEqualTo("//noinspection unchecked");
+        var helper = new JavaCommentsHelper(new JavaInput("class T {}\n"), options);
+        for (var comment : List.of("///foo", "////foo", "//noinspection unchecked")) {
+            assertThat(helper.flatText(new JavaInput.Tok(0, comment, comment, 0, COLUMN, false, null)))
+                    .as(comment)
+                    .isEqualTo(JavaCommentsHelper.addMissingSpace(comment));
+        }
     }
 
     @Test

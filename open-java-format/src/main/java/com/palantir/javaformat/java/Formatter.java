@@ -165,7 +165,7 @@ public final class Formatter {
         // A trailing line comment that came out wrapped did not fit however the code before it was broken. Laid
         // out again by its first word only, as the next run lays out the wrapped comment it reads, it leaves that
         // code as it would be without the comment, and the next run gives the same layout.
-        List<Op> ops = opsOutput.ops();
+        List<Op> ops = withFlatText(opsOutput.ops(), commentsHelper);
         Level doc;
         Sink sink;
         State finalState;
@@ -219,6 +219,13 @@ public final class Formatter {
             }
         }
         return wrapped;
+    }
+
+    /** {@code ops} with each comment given its flat text by {@code commentsHelper}, see {@link Comment#withFlatText}. */
+    private static List<Op> withFlatText(List<Op> ops, CommentsHelper commentsHelper) {
+        return ops.stream()
+                .map(op -> op instanceof Comment comment ? comment.withFlatText(commentsHelper) : op)
+                .toList();
     }
 
     /** {@code ops} with each of the {@code wrapped} comments laid out by its first word only. */

@@ -27,6 +27,7 @@ import com.palantir.javaformat.Output;
 import com.palantir.javaformat.java.JavaCommentsHelper;
 import com.palantir.javaformat.java.NonNlsMarkers;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /** A leaf node in a {@link Doc} for a non-token. */
 public final class Comment extends Doc implements Op {
@@ -41,11 +42,20 @@ public final class Comment extends Doc implements Op {
     /** Set by {@link #withFirstWordOnly}. */
     private final boolean firstWordOnly;
 
-    private Comment(Input.Tok tok, List<Integer> nonNlsLiterals, boolean trailing, boolean firstWordOnly) {
+    /** Set by {@link #withFlatText}; until then the flat text is the comment's original text. */
+    private final @Nullable String flatText;
+
+    private Comment(
+            Input.Tok tok,
+            List<Integer> nonNlsLiterals,
+            boolean trailing,
+            boolean firstWordOnly,
+            @Nullable String flatText) {
         this.tok = tok;
         this.nonNlsLiterals = nonNlsLiterals;
         this.trailing = trailing;
         this.firstWordOnly = firstWordOnly;
+        this.flatText = flatText;
     }
 
     /**
@@ -55,12 +65,12 @@ public final class Comment extends Doc implements Op {
      * @return the new {@code Tok}
      */
     public static Comment make(Input.Tok tok) {
-        return new Comment(tok, List.of(), false, false);
+        return new Comment(tok, List.of(), false, false, null);
     }
 
     /** A comment that trails code on its line. */
     public static Comment makeTrailing(Input.Tok tok) {
-        return new Comment(tok, List.of(), true, false);
+        return new Comment(tok, List.of(), true, false, null);
     }
 
     /**
@@ -71,7 +81,7 @@ public final class Comment extends Doc implements Op {
      * @param literals for each marker, the index of the string literal it marks, or -1
      */
     public static Comment makeNonNlsMarkers(Input.Tok tok, List<Integer> literals) {
-        return new Comment(tok, List.copyOf(literals), false, false);
+        return new Comment(tok, List.copyOf(literals), false, false, null);
     }
 
     /**
@@ -80,7 +90,19 @@ public final class Comment extends Doc implements Op {
      * both runs the same layout, and the code before it is not broken for room that the comment does not get.
      */
     public Comment withFirstWordOnly() {
-        return new Comment(tok, nonNlsLiterals, trailing, true);
+        return new Comment(tok, nonNlsLiterals, trailing, true, flatText);
+    }
+
+    /**
+     * This comment with the flat text that {@code commentsHelper} gives it, see {@link CommentsHelper#flatText}. A level
+     * that fits on one line is written from its flat text, and {@code commentsHelper.rewrite} is not called for the
+     * comments in it, so the flat text must add the space after the slashes of a line comment as {@code rewrite} does:
+     * a trailing {@code //foo} and a trailing {@code //$NON-NLS-1$} then come out the same either way, and a
+     * {@code ///} line that starts a run gets the blank as the other lines of its run do, which can be toks of their
+     * own.
+     */
+    public Comment withFlatText(CommentsHelper commentsHelper) {
+        return new Comment(tok, nonNlsLiterals, trailing, firstWordOnly, commentsHelper.flatText(tok));
     }
 
     /**
@@ -139,14 +161,9 @@ public final class Comment extends Doc implements Op {
 
     @Override
     protected String computeFlat() {
-        // A level that fits on one line is written from its flat text, and commentsHelper.rewrite is not called for
-        // the comments in it. So the space a line comment gets after its slashes is added here as well, by the rule
-        // that rewrite applies: a trailing `//foo` and a trailing `//$NON-NLS-1$` then come out the same either way.
-        // Of a comment that spans lines, which is never written flat, computeWidth measures the first line.
-        if (tok.isSlashSlashComment()) {
-            return JavaCommentsHelper.addMissingSpaces(tok.getOriginalText());
-        }
-        return tok.getOriginalText();
+        // See withFlatText. Of a comment that spans lines, which is never written flat, computeWidth measures the first
+        // line.
+        return flatText != null ? flatText : tok.getOriginalText();
     }
 
     @Override

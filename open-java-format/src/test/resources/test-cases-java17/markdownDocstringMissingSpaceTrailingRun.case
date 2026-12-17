@@ -1,0 +1,50 @@
+# The run of a trailing `///` comment can go on in lines that are not in the comment's column; those are comments of
+# their own on every JDK. Whether a line of the run gets a blank after its slashes depends on all of them: the trailing
+# comment gets it when a later line lacks it, and keeps the run as written when a line of four slashes follows. The
+# flat text of the trailing comment, which a level that fits on one line is written from and whose first word the
+# layout measures, gets the blank the same way. Before, it got the blank by itself: `code();` lost its code block,
+# and the code line or the call came out differently on a second run. #348
+----------
+public class T {
+  public int x; ///a
+  ////
+  public void slashes() {}
+
+  public int y; ///    code();
+  ///b
+  public void code() {}
+
+  public int z; ///    code();
+  ///    moreCode(); // and a comment in the code that goes on and on until the line is longer than the limit of a line
+  ///b
+  public void wrapped() {}
+
+  public void trailing() {
+        call(aVariableWhoseNameIsJustLongEnoughThatTheTrailingCommentAfterThisCallEndsOneColumnPastTheLimit, b); /// foo bar
+                                                                                                                 /// baz
+        ///qux
+  }
+}
+----------
+public class T {
+    public int x; ///a
+    ////
+    public void slashes() {}
+
+    public int y; ///     code();
+    /// b
+    public void code() {}
+
+    public int z; ///     code();
+    ///     moreCode(); // and a comment in the code that goes on and on until the line is longer than the limit of a line
+    /// b
+    public void wrapped() {}
+
+    public void trailing() {
+        call(
+                aVariableWhoseNameIsJustLongEnoughThatTheTrailingCommentAfterThisCallEndsOneColumnPastTheLimit,
+                b); ///  foo bar
+                    ///  baz
+        /// qux
+    }
+}

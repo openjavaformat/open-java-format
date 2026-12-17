@@ -203,25 +203,30 @@ public final class JavaCommentsHelper implements CommentsHelper {
     }
 
     /**
-     * {@code text}, a line comment tok, with the missing space added after the slashes of its lines as {@link #rewrite}
-     * adds it, see {@link #addMissingSpaces(List)}: this is the flat text of the comment, which a level that fits on one
-     * line is written from without calling {@code rewrite}, and whose first line the layout measures. A tok that spans
-     * lines holds a whole run of {@code ///} lines, or a trailing comment and its continuations, which {@link JavaInput}
-     * joins on every JDK.
+     * The text of {@code tok} with the missing space after the slashes of a line comment added as {@link #rewrite} adds
+     * it: the lines of a run of {@code ///} lines as {@link #spacedRunLines} has them, the others by
+     * {@link #addMissingSpace}. The run of a trailing comment can go on in lines that are not in its column, which are
+     * toks of their own, so the tok alone does not tell whether its lines get a blank. The line breaks and the blanks
+     * before the slashes stay.
      */
-    public static String addMissingSpaces(String text) {
-        var lines = new ArrayList<String>();
-        var comments = new ArrayList<String>();
-        for (var it = Newlines.lineIterator(text); it.hasNext(); ) {
-            var line = it.next();
-            lines.add(line);
-            comments.add(CharMatcher.whitespace().trimLeadingFrom(line));
+    @Override
+    public String flatText(Tok tok) {
+        var text = tok.getOriginalText();
+        if (!tok.isSlashSlashComment()) {
+            return text;
         }
-        var written = addMissingSpaces(comments);
+        var spaced = spacedLines(tok);
         var result = new StringBuilder();
-        for (var i = 0; i < lines.size(); i++) {
-            var indentation = lines.get(i).length() - comments.get(i).length();
-            result.append(lines.get(i).substring(0, indentation)).append(written.get(i));
+        var i = 0;
+        for (var it = Newlines.lineIterator(text); it.hasNext(); i++) {
+            var line = it.next();
+            var lineBreak = Newlines.getLineEnding(line);
+            var withoutBreak = lineBreak == null ? line : line.substring(0, line.length() - lineBreak.length());
+            var comment = CharMatcher.whitespace().trimLeadingFrom(withoutBreak);
+            var spacedLine = spaced.get(i);
+            result.append(withoutBreak, 0, withoutBreak.length() - comment.length())
+                    .append(spacedLine != null ? spacedLine : addMissingSpace(comment))
+                    .append(lineBreak == null ? "" : lineBreak);
         }
         return result.toString();
     }
