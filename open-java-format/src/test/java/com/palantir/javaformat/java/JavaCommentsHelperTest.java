@@ -576,7 +576,8 @@ final class JavaCommentsHelperTest {
     void theShellLineOfAJBangScriptIsNotALineOfTheRunAfterIt() throws Exception {
         // The shell line stays as written and is not Markdown: the lines after it are a run of their own, spaced as a
         // whole, as if the shell line were not there. javac reads it as the first line of that run, at no indentation,
-        // so `///   three`, four blanks in afterwards, is code to javadoc; the maintainer chose that (ADR-008).
+        // so every line of the run is one blank further in for javadoc afterwards: `///   three`, four blanks in, is
+        // code. The maintainer chose that price (ADR-008).
         var source = "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?\n///text\n///\n///   three\nclass Hello {}\n";
         var options = JavaFormatterOptions.builder().style(Style.OJF).build();
         var helper = new JavaCommentsHelper(new JavaInput(source), options);

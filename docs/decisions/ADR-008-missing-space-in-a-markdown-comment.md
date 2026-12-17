@@ -49,7 +49,8 @@ For 240 generated runs that trail a field it changed 27.
 4. A line of a JBang script's header is not Markdown. It stays as written, it is no line of a run, and it takes no
    part in the shared indentation: the `///` lines after the shell line are a run of their own, spaced by rule 1. The
    price is deliberate: javac still reads the shell line with that run, at no indentation, so once the run gets its
-   blank a line three blanks in after the shell line is four blanks in, and javadoc shows it as code.
+   blank every line of it is one blank further in for javadoc. A line three blanks in becomes code, a code block
+   shows one blank more at the start of its lines, and a code fence three blanks in is no longer a fence.
 5. `//` comments keep the rule for a line on its own, IDE markers included (`//noinspection`, `//$NON-NLS-n$`).
 6. A run is decided as a whole wherever its lines end up. This covers a trailing comment whose run goes on in lines
    outside its column, which are comments of their own: both when the comment is written flat and when the layout
@@ -83,7 +84,7 @@ shows:
 - Rejected.
 
 ### Keep the run after the JBang shell line as written, as a run with a line of four slashes
-- Pros: javadoc shows the comment as before; a line three blanks in after the shell line stays text.
+- Pros: javadoc shows the comment as before: no line after the shell line moves.
 - Cons: the shell line is not Markdown, and the lines after it would never get the missing blank:
   `///Prints a greeting.` kept none.
 - Rejected by the maintainer, who chose rule 4.
