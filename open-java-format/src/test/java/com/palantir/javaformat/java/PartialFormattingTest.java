@@ -1007,61 +1007,85 @@ public final class PartialFormattingTest {
         // relative
         // to `///text`; formatting the trailing comment alone moved the code line to three blanks, which made it text.
         // #348
-        String input = lines(
-                "class Foo {", //
-                "    int x; ///text",
-                "    ///",
-                "    ///    code();",
-                "    void m() {}",
-                "}",
-                "");
-        String expectedOutput = lines(
-                "class Foo {", //
-                "    int x; /// text",
-                "    ///",
-                "    ///     code();",
-                "    void m() {}",
-                "}",
-                "");
+        assertThat(formatLines(
+                        "2:2",
+                        lines(
+                                "class Foo {", //
+                                "    int x; ///text",
+                                "    ///",
+                                "    ///    code();",
+                                "    void m() {}",
+                                "}",
+                                "")))
+                .isEqualTo(lines(
+                        "class Foo {", //
+                        "    int x; /// text",
+                        "    ///",
+                        "    ///     code();",
+                        "    void m() {}",
+                        "}",
+                        ""));
+        assertThat(formatLines(
+                        "4:4",
+                        lines(
+                                "class Foo {", //
+                                "    int x; ///text",
+                                "    ///",
+                                "    ///    code();",
+                                "    void m() {}",
+                                "}",
+                                "")))
+                .isEqualTo(lines(
+                        "class Foo {", //
+                        "    int x; /// text",
+                        "    ///",
+                        "    ///     code();",
+                        "    void m() {}",
+                        "}",
+                        ""));
+    }
 
+    /** What the command line prints for {@code input}, formatting the lines {@code range} of it. */
+    private String formatLines(String range, String input) throws Exception {
         Path path = testFolder.resolve("Foo.java");
         Files.write(path, input.getBytes(UTF_8));
+        StringWriter out = new StringWriter();
+        StringWriter err = new StringWriter();
+        Main main = new Main(new PrintWriter(out, true), new PrintWriter(err, true), System.in);
 
-        for (var line : List.of("2:2", "4:4")) {
-            StringWriter out = new StringWriter();
-            StringWriter err = new StringWriter();
-            Main main = new Main(new PrintWriter(out, true), new PrintWriter(err, true), System.in);
-            assertWithMessage(line)
-                    .that(main.format("-lines", line, path.toString()))
-                    .isEqualTo(0);
-            assertWithMessage(line).that(out.toString()).isEqualTo(expectedOutput);
-        }
+        assertWithMessage(range)
+                .that(main.format("-lines", range, path.toString()))
+                .isEqualTo(0);
+        return out.toString();
     }
 
     @TestTemplate
     public void theCursorOnALineOfATrailingMarkdownRunFormatsTheWholeRun() throws Exception {
         // An empty range formats the line under the cursor; on a line of a trailing `///` run, that is the whole run.
-        String input = lines(
-                "class Foo {", //
-                "  int x; ///text",
-                "  ///",
-                "  ///    code();",
-                "  void m() {}",
-                "}",
-                "");
-        String expectedOutput = lines(
-                "class Foo {", //
-                "  int x; /// text",
-                "  ///",
-                "  ///     code();",
-                "  void m() {}",
-                "}",
-                "");
-        int cursor = input.indexOf("code();");
+        assertThat(formatAtCursor(
+                        "code();",
+                        lines(
+                                "class Foo {", //
+                                "  int x; ///text",
+                                "  ///",
+                                "  ///    code();",
+                                "  void m() {}",
+                                "}",
+                                "")))
+                .isEqualTo(lines(
+                        "class Foo {", //
+                        "  int x; /// text",
+                        "  ///",
+                        "  ///     code();",
+                        "  void m() {}",
+                        "}",
+                        ""));
+    }
 
-        String output = Formatter.create().formatSource(input, List.of(Range.closedOpen(cursor, cursor)));
-
-        assertThat(output).isEqualTo(expectedOutput);
+    /** {@code input} formatted with the cursor at the first {@code text} in it: an empty range there. */
+    private static String formatAtCursor(String text, String input) throws Exception {
+        int cursor = input.indexOf(text);
+        return Formatter.create().formatSource(input, List.of(Range.closedOpen(cursor, cursor)));
     }
 
     @TestTemplate
