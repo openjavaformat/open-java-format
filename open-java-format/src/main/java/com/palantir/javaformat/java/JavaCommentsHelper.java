@@ -189,10 +189,10 @@ public final class JavaCommentsHelper implements CommentsHelper {
 
     /**
      * The text of {@code tok} with the missing space after the slashes of a line comment added as {@link #rewrite} adds
-     * it: the lines of a run of {@code ///} lines as {@link #spacedRunLines} has them, the others by
-     * {@link #addMissingSpace}. The run of a trailing comment can go on in lines that are not in its column, which are
-     * toks of their own, so the tok alone does not tell whether its lines get a blank. The line breaks and the blanks
-     * before the slashes stay.
+     * it: a line of a JBang script's header as written, see {@link LineComment#isJBangHeader}, the lines of a run of
+     * {@code ///} lines as {@link #spacedRunLines} has them, the others by {@link #addMissingSpace}. The run of a
+     * trailing comment can go on in lines that are not in its column, which are toks of their own, so the tok alone
+     * does not tell whether its lines get a blank. The line breaks and the blanks before the slashes stay.
      */
     @Override
     public String flatText(Tok tok) {
@@ -210,7 +210,9 @@ public final class JavaCommentsHelper implements CommentsHelper {
             var comment = CharMatcher.whitespace().trimLeadingFrom(withoutBreak);
             var spacedLine = spaced.get(i);
             String flat;
-            if (new LineComment(comment).isJBangHeader(tok.getIndex(), i, firstTokenIndex)) {
+            // Checked as rewrite checks it, without the whitespace at the end of the line.
+            var trimmed = CharMatcher.whitespace().trimTrailingFrom(comment);
+            if (new LineComment(trimmed).isJBangHeader(tok.getIndex(), i, firstTokenIndex)) {
                 flat = comment;
             } else {
                 flat = spacedLine != null ? spacedLine : addMissingSpace(comment);
