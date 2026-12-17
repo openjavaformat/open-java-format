@@ -1,0 +1,18 @@
+# A trailing line comment that comes out wrapped is laid out again by its first word, as the next run reads it, and
+# that first word is measured with the space the comment gets after its slashes: `// foo` ends one column past the
+# limit after the call, so the call breaks. Measured without the space, the call stayed on one line.
+----------
+class T {
+  void m() {
+        call(aVariableWhoseNameIsLongEnoughThatTheFirstWordOfTheCommentAfterThisCallEndsOneColumnPastTheLimit, b); //foo bar baz qux quux corge grault garply waldo fred plugh xyzzy thud and on and on until it is longer than any line of this file can be
+  }
+}
+----------
+class T {
+    void m() {
+        call(
+                aVariableWhoseNameIsLongEnoughThatTheFirstWordOfTheCommentAfterThisCallEndsOneColumnPastTheLimit,
+                b); // foo bar baz qux quux corge grault garply waldo fred plugh xyzzy thud and on and on until it is
+                    // longer than any line of this file can be
+    }
+}
