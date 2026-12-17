@@ -128,20 +128,6 @@ public final class JavaCommentsHelper implements CommentsHelper {
         return builder.toString();
     }
 
-    // JBang reads the directives of a script, such as `//DEPS info.picocli:picocli:4.7.6`, from the line comments
-    // before its first line of code, and a shell runs the first line, `///usr/bin/env jbang "$0" "$@" ; exit $?`, when
-    // the file is executed. A space after the slashes or a wrapped line breaks both, so these lines stay as written.
-    // Check each line separately. From JDK 23 on, javac puts the shell line in one tok with the following `///`
-    // lines. On every JDK, JavaInput can join aligned line comments after a block comment into one tok.
-    // https://www.jbang.dev/documentation/jbang/latest/script-directives.html
-    private boolean isJBangHeaderLine(LineComment line, int tokIndex, int lineIndex) {
-        if (tokIndex >= firstTokenIndex) {
-            return false;
-        }
-        var firstLine = tokIndex == 0 && lineIndex == 0;
-        return line.isJBangDirective() || (firstLine && line.isShellCommand());
-    }
-
     /**
      * Adds the missing space after the slashes of a line comment: {@code //foo} becomes {@code // foo}. Any Unicode
      * space counts as one, so a no-break space after the slashes is kept as it is. The IDE markers
@@ -220,8 +206,14 @@ public final class JavaCommentsHelper implements CommentsHelper {
             var withoutBreak = lineBreak == null ? line : line.substring(0, line.length() - lineBreak.length());
             var comment = CharMatcher.whitespace().trimLeadingFrom(withoutBreak);
             var spacedLine = spaced.get(i);
+            String flat;
+            if (new LineComment(comment).isJBangHeader(tok.getIndex(), i, firstTokenIndex)) {
+                flat = comment;
+            } else {
+                flat = spacedLine != null ? spacedLine : addMissingSpace(comment);
+            }
             result.append(withoutBreak, 0, withoutBreak.length() - comment.length())
-                    .append(spacedLine != null ? spacedLine : addMissingSpace(comment))
+                    .append(flat)
                     .append(lineBreak == null ? "" : lineBreak);
         }
         return result.toString();
@@ -251,7 +243,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
             // javac 23+ keeps source indentation on continuations. Read the slashes and measure the
             // width after removing it, since indentLineComments supplies the new indentation.
             var line = new LineComment(CharMatcher.whitespace().trimLeadingFrom(lines.get(i)));
-            if (isJBangHeaderLine(line, tokIndex, i)) {
+            if (line.isJBangHeader(tokIndex, i, firstTokenIndex)) {
                 result.add(line.text());
                 continue;
             }
@@ -317,14 +309,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
         for (var line : run) {
             lines.add(CharMatcher.whitespace().trimTrailingFrom(line.text()));
         }
-        // The shell line of a JBang script stays as written, see isJBangHeaderLine. Like a line of more slashes, it
-        // holds the shared indentation of the run at none, so a blank added to the lines after it would move them
-        // relative to it, and the run stays as written, see addMissingSpaces(List).
-        var shellLine = run.get(0).start() == 0 && new LineComment(lines.get(0)).isShellCommand();
         // The lines as wrapLineComments writes them, so that the next run of the formatter reads the same.
-        if (!shellLine) {
-            lines = new ArrayList<>(addMissingSpaces(lines));
-        }
+        lines = new ArrayList<>(addMissingSpaces(lines));
         for (var i = 0; i < run.size(); i++) {
             spacedRunLines.put(run.get(i).start(), lines.get(i));
         }

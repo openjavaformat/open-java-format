@@ -92,6 +92,26 @@ final class LineComment {
         return SHELL_COMMAND.matcher(text).lookingAt();
     }
 
+    /**
+     * Whether this line, line {@code lineIndex} of the comment tok with index {@code tokIndex}, belongs to the header of
+     * a JBang script, which stays as written: a directive before the first line of code, the token with index
+     * {@code firstTokenIndex}, or the shell line, the first line of the file. JBang reads the directives of a script,
+     * such as {@code //DEPS info.picocli:picocli:4.7.6}, from the line comments before its first line of code, and a
+     * shell runs the first line, {@code ///usr/bin/env jbang "$0" "$@" ; exit $?}, when the file is executed. A space
+     * after the slashes or a wrapped line breaks both. Each line is checked by itself: from JDK 23 on, javac puts the
+     * shell line in one tok with the {@code ///} lines after it, and on every JDK {@link JavaInput} can join aligned
+     * line comments after a block comment into one tok. Such a line is not Markdown to the formatter, see
+     * {@link MarkdownRuns#of(JavaInput)}.
+     *
+     * @see <a href="https://www.jbang.dev/documentation/jbang/latest/script-directives.html">JBang script directives</a>
+     */
+    boolean isJBangHeader(int tokIndex, int lineIndex, int firstTokenIndex) {
+        if (tokIndex >= firstTokenIndex) {
+            return false;
+        }
+        return isJBangDirective() || (tokIndex == 0 && lineIndex == 0 && isShellCommand());
+    }
+
     LineComment withMissingSpace() {
         var length = prefix.length();
         if (length < 2

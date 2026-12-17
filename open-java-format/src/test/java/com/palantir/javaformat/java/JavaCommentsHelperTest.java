@@ -570,17 +570,30 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
-    void aRunAfterTheShellLineOfAJBangScriptStaysAsWritten() throws Exception {
-        // javac reads the shell line, which stays as written, as the first line of the run, at no indentation: a blank
-        // added to the lines after it would move them relative to it, and `///   three` would become code.
+    @SuppressWarnings("FormatStringConcatenation") // Written out like the input, not as a template
+    void theShellLineOfAJBangScriptIsNotALineOfTheRunAfterIt() throws Exception {
+        // The shell line stays as written and is not Markdown: the lines after it are a run of their own, spaced as a
+        // whole, as if the shell line were not there. javac reads it as the first line of that run, at no indentation,
+        // so `///   three`, four blanks in afterwards, is code to javadoc; the maintainer chose that (ADR-008).
         var source = "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?\n///text\n///\n///   three\nclass Hello {}\n";
         var options = JavaFormatterOptions.builder().style(Style.OJF).build();
         var helper = new JavaCommentsHelper(new JavaInput(source), options);
 
+        // One tok per line, as before JDK 23.
+        var shell = source.substring(0, source.indexOf('\n'));
+        var shellTok = new JavaInput.Tok(0, shell, shell, 0, 0, false, null);
+        assertThat(helper.rewrite(shellTok, options.maxLineLength(), 0)).isEqualTo(shell);
+        assertThat(helper.flatText(shellTok)).isEqualTo(shell);
         for (var line : List.of("///text", "///   three")) {
             var tok = new JavaInput.Tok(1, line, line, source.indexOf(line), 0, false, null);
-            assertThat(helper.rewrite(tok, options.maxLineLength(), 0)).isEqualTo(line);
+            assertThat(helper.rewrite(tok, options.maxLineLength(), 0)).isEqualTo("/// " + line.substring(3));
         }
+
+        // The whole comment as one tok, as from JDK 23 on.
+        var comment = source.substring(0, source.indexOf("\nclass"));
+        var commentTok = new JavaInput.Tok(0, comment, comment, 0, 0, false, null);
+        assertThat(helper.rewrite(commentTok, options.maxLineLength(), 0))
+                .isEqualTo(shell + "\n/// text\n///\n///    three");
     }
 
     @Test

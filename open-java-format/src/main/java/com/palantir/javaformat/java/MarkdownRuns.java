@@ -44,14 +44,25 @@ final class MarkdownRuns {
 
     private MarkdownRuns() {}
 
-    /** The runs of {@code ///} lines among the comments of {@code input}. */
+    /**
+     * The runs of {@code ///} lines among the comments of {@code input}, as the formatter reads them. A line of the
+     * header of a JBang script, such as the shell line {@code ///usr/bin/env jbang "$0" "$@" ; exit $?}, stays as
+     * written and is not Markdown to the formatter: it is no line of a run, and the run after it starts with the next
+     * line, see {@link LineComment#isJBangHeader}. javac reads the shell line as the first line of that run, and so
+     * does {@link #of(String, Iterable)}, which the imports follow.
+     */
     static List<List<Line>> of(JavaInput input) {
         var toks = new ArrayList<Input.Tok>();
         for (var token : input.getTokens()) {
             toks.addAll(token.getToksBefore());
             toks.addAll(token.getToksAfter());
         }
-        return of(input.getText(), toks);
+        var firstTokenIndex = input.getTokens().get(0).getTok().getIndex();
+        return of(
+                input.getText(),
+                toks,
+                (tok, lineIndex, line) ->
+                        new LineComment(line.text()).isJBangHeader(tok.getIndex(), lineIndex, firstTokenIndex));
     }
 
     /**
@@ -81,21 +92,33 @@ final class MarkdownRuns {
         return result;
     }
 
-    /** The runs of {@code ///} lines among {@code toks}, toks of {@code text} in their order. */
+    /** The runs of {@code ///} lines among {@code toks}, toks of {@code text} in their order, as javac reads them. */
     static List<List<Line>> of(String text, Iterable<? extends Input.Tok> toks) {
+        return of(text, toks, (tok, lineIndex, line) -> false);
+    }
+
+    /** Which lines of the comment toks are left out of the runs. */
+    private interface LeftOut {
+        boolean test(Input.Tok tok, int lineIndex, Line line);
+    }
+
+    private static List<List<Line>> of(String text, Iterable<? extends Input.Tok> toks, LeftOut leftOut) {
         var runs = new ArrayList<List<Line>>();
         var run = new ArrayList<Line>();
         for (var tok : toks) {
             if (!tok.isSlashSlashComment()) {
                 continue;
             }
-            for (var line : lines(tok)) {
-                // A line that is not a `///` line is not added, and the next one no longer follows the run.
+            var lines = lines(tok);
+            for (var i = 0; i < lines.size(); i++) {
+                var line = lines.get(i);
+                // A line that is not added, as one that is not a `///` line, ends the run: the next one no longer
+                // follows it.
                 if (!run.isEmpty() && !follows(text, run.get(run.size() - 1), line)) {
                     runs.add(run);
                     run = new ArrayList<>();
                 }
-                if (line.text().startsWith(MarkdownLineBreaks.PREFIX)) {
+                if (line.text().startsWith(MarkdownLineBreaks.PREFIX) && !leftOut.test(tok, i, line)) {
                     run.add(line);
                 }
             }

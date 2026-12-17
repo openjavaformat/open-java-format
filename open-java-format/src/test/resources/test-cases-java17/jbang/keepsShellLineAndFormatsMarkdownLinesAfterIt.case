@@ -1,7 +1,7 @@
 # The shell runs the first line as written, and the `///` lines after it are formatted like any other.
-# From JDK 23 on, javac hands them over with the shell line, as one comment. A line that lacks the blank after its
-# slashes keeps lacking it: javac reads the shell line as the first line of their comment, at no indentation, so a
-# blank added to them would move them relative to it. #348
+# From JDK 23 on, javac hands them over with the shell line, as one comment. The shell line is not Markdown to the
+# formatter: the lines after it are a run of their own, and as one of them lacks the blank after its slashes, every
+# line of that run gets one. #348
 ----------
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 ///Prints a greeting.
@@ -9,7 +9,7 @@
 class Hello {}
 ----------
 ///usr/bin/env jbang "$0" "$@" ; exit $?
-///Prints a greeting.
-/// It is said to everyone who runs the script, and this line goes on until it is longer than the limit of a line in
-/// this file.
+/// Prints a greeting.
+///  It is said to everyone who runs the script, and this line goes on until it is longer than the limit of a line in
+///  this file.
 class Hello {}
