@@ -52,15 +52,10 @@ final class MarkdownRuns {
      * does {@link #of(String, Iterable)}, which the imports follow.
      */
     static List<List<Line>> of(JavaInput input) {
-        var toks = new ArrayList<Input.Tok>();
-        for (var token : input.getTokens()) {
-            toks.addAll(token.getToksBefore());
-            toks.addAll(token.getToksAfter());
-        }
         var firstTokenIndex = input.getTokens().get(0).getTok().getIndex();
         return of(
                 input.getText(),
-                toks,
+                commentToks(input),
                 (tok, lineIndex, line) ->
                         new LineComment(line.text()).isJBangHeader(tok.getIndex(), lineIndex, firstTokenIndex));
     }
@@ -90,6 +85,24 @@ final class MarkdownRuns {
             }
         }
         return result;
+    }
+
+    /**
+     * The runs of {@code ///} lines among the comments of {@code input} as javac reads them, the shell line of a JBang
+     * script included, see {@link #of(JavaInput)}.
+     */
+    static List<List<Line>> asJavacReadsThem(JavaInput input) {
+        return of(input.getText(), commentToks(input));
+    }
+
+    /** The comment toks and the other non-token toks of {@code input}, in their order. */
+    private static List<Input.Tok> commentToks(JavaInput input) {
+        var toks = new ArrayList<Input.Tok>();
+        for (var token : input.getTokens()) {
+            toks.addAll(token.getToksBefore());
+            toks.addAll(token.getToksAfter());
+        }
+        return toks;
     }
 
     /** The runs of {@code ///} lines among {@code toks}, toks of {@code text} in their order, as javac reads them. */

@@ -1,0 +1,15 @@
+# The lines after the shell line are a run of their own for the blank after the slashes: `///Prints a greeting.` lacks
+# it, so every line gets one, and the line indented by three blanks is four blanks in from the shell line. javadoc then
+# shows it as code, the price ADR-008 accepts; it is not wrapped either, as javadoc shows code as written. #348
+----------
+///usr/bin/env jbang "$0" "$@" ; exit $?
+///Prints a greeting.
+///
+///   System.out.println("this is a code line that javadoc shows as code, and it is much longer than the limit of a line in this file");
+class Hello {}
+----------
+///usr/bin/env jbang "$0" "$@" ; exit $?
+/// Prints a greeting.
+///
+///    System.out.println("this is a code line that javadoc shows as code, and it is much longer than the limit of a line in this file");
+class Hello {}

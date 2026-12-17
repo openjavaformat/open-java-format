@@ -58,6 +58,9 @@ public final class JavaCommentsHelper implements CommentsHelper {
         for (var run : MarkdownRuns.of(javaInput)) {
             addRun(run);
         }
+        for (var run : MarkdownRuns.asJavacReadsThem(javaInput)) {
+            addVerbatimLines(run);
+        }
     }
 
     @Override
@@ -301,18 +304,32 @@ public final class JavaCommentsHelper implements CommentsHelper {
     }
 
     /**
-     * Adds the lines of {@code run} to {@link #spacedRunLines}, as they are written with the missing space after their
-     * slashes, and where those that javadoc keeps as written start to {@link #verbatimLineStarts}.
+     * Adds the lines of {@code run}, a run as the formatter reads it, to {@link #spacedRunLines}, as they are written
+     * with the missing space after their slashes.
      */
     private void addRun(List<MarkdownRuns.Line> run) {
         var lines = new ArrayList<String>();
         for (var line : run) {
             lines.add(CharMatcher.whitespace().trimTrailingFrom(line.text()));
         }
-        // The lines as wrapLineComments writes them, so that the next run of the formatter reads the same.
-        lines = new ArrayList<>(addMissingSpaces(lines));
+        var spaced = addMissingSpaces(lines);
         for (var i = 0; i < run.size(); i++) {
-            spacedRunLines.put(run.get(i).start(), lines.get(i));
+            spacedRunLines.put(run.get(i).start(), spaced.get(i));
+        }
+    }
+
+    /**
+     * Adds where the lines of {@code run} that javadoc keeps as written start to {@link #verbatimLineStarts}. Whether a
+     * line is code depends on the lines javadoc reads with it, so {@code run} is a run as javac reads it, with the shell
+     * line of a JBang script, see {@link MarkdownRuns#asJavacReadsThem}. Its lines are read as wrapLineComments writes
+     * them, so that the next run of the formatter reads the same: with their missing space, and a JBang header line as
+     * written.
+     */
+    private void addVerbatimLines(List<MarkdownRuns.Line> run) {
+        var lines = new ArrayList<String>();
+        for (var line : run) {
+            var spaced = spacedRunLines.get(line.start());
+            lines.add(spaced != null ? spaced : CharMatcher.whitespace().trimTrailingFrom(line.text()));
         }
         var verbatim = MarkdownLineBreaks.verbatimLines(lines);
         for (var i = verbatim.nextSetBit(0); i >= 0; i = verbatim.nextSetBit(i + 1)) {
