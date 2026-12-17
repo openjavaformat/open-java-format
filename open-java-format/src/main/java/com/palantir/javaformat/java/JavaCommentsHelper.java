@@ -55,12 +55,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
         this.options = options;
         this.firstTokenIndex = javaInput.getTokens().get(0).getTok().getIndex();
         this.javadocFormatter = options.formatJavadoc() ? new JavadocFormatter(options.maxLineLength()) : null;
-        var toks = new ArrayList<Tok>();
-        for (var token : javaInput.getTokens()) {
-            toks.addAll(token.getToksBefore());
-            toks.addAll(token.getToksAfter());
-        }
-        for (var run : MarkdownRuns.of(javaInput.getText(), toks)) {
+        for (var run : MarkdownRuns.of(javaInput)) {
             addRun(run);
         }
     }

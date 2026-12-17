@@ -15,9 +15,12 @@
 package com.palantir.javaformat.java;
 
 import com.google.common.base.CharMatcher;
+import com.google.common.collect.DiscreteDomain;
+import com.google.common.collect.Range;
 import com.palantir.javaformat.Input;
 import com.palantir.javaformat.Newlines;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -40,6 +43,43 @@ final class MarkdownRuns {
     private static final Pattern LINE_BREAK = Pattern.compile("(?:\\r\\n|\\r|\\n)[ \\t\\f]*");
 
     private MarkdownRuns() {}
+
+    /** The runs of {@code ///} lines among the comments of {@code input}. */
+    static List<List<Line>> of(JavaInput input) {
+        var toks = new ArrayList<Input.Tok>();
+        for (var token : input.getTokens()) {
+            toks.addAll(token.getToksBefore());
+            toks.addAll(token.getToksAfter());
+        }
+        return of(input.getText(), toks);
+    }
+
+    /**
+     * {@code characterRanges}, the ranges of {@code input} to format, with each run of {@code ///} lines that one of
+     * them touches added in whole. Whether a line of a run gets a blank after its slashes depends on the other lines of
+     * the run, see {@link JavaCommentsHelper#addMissingSpaces(List)}, and the lines of a trailing comment's run belong
+     * to two tokens, the one the comment trails and the next: formatting one part of the run would move it relative to
+     * the other part.
+     */
+    static List<Range<Integer>> wholeRuns(JavaInput input, Collection<Range<Integer>> characterRanges) {
+        var result = new ArrayList<Range<Integer>>(characterRanges);
+        for (var run : of(input)) {
+            var span =
+                    Range.closedOpen(run.get(0).start(), run.get(run.size() - 1).end());
+            for (var range : characterRanges) {
+                var canonical = range.canonical(DiscreteDomain.integers());
+                // An empty range formats the line under the cursor, see JavaInput.characterRangeToTokenRange.
+                var touched = canonical.isEmpty()
+                        ? Range.closedOpen(canonical.lowerEndpoint(), canonical.lowerEndpoint() + 1)
+                        : canonical;
+                if (touched.isConnected(span) && !touched.intersection(span).isEmpty()) {
+                    result.add(span);
+                    break;
+                }
+            }
+        }
+        return result;
+    }
 
     /** The runs of {@code ///} lines among {@code toks}, toks of {@code text} in their order. */
     static List<List<Line>> of(String text, Iterable<? extends Input.Tok> toks) {

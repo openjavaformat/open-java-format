@@ -416,7 +416,8 @@ public final class Formatter {
         } catch (FormattingError e) {
             throw new FormatterException(e.diagnostics());
         }
-        RangeSet<Integer> tokenRangeSet = javaInput.characterRangesToTokenRanges(characterRanges);
+        RangeSet<Integer> tokenRangeSet =
+                javaInput.characterRangesToTokenRanges(MarkdownRuns.wholeRuns(javaInput, characterRanges));
         return javaOutput.getFormatReplacements(tokenRangeSet);
     }
 
