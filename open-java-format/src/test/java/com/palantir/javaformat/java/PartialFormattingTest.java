@@ -1039,6 +1039,32 @@ public final class PartialFormattingTest {
     }
 
     @TestTemplate
+    public void theCursorOnALineOfATrailingMarkdownRunFormatsTheWholeRun() throws Exception {
+        // An empty range formats the line under the cursor; on a line of a trailing `///` run, that is the whole run.
+        String input = lines(
+                "class Foo {", //
+                "  int x; ///text",
+                "  ///",
+                "  ///    code();",
+                "  void m() {}",
+                "}",
+                "");
+        String expectedOutput = lines(
+                "class Foo {", //
+                "  int x; /// text",
+                "  ///",
+                "  ///     code();",
+                "  void m() {}",
+                "}",
+                "");
+        int cursor = input.indexOf("code();");
+
+        String output = Formatter.create().formatSource(input, List.of(Range.closedOpen(cursor, cursor)));
+
+        assertThat(output).isEqualTo(expectedOutput);
+    }
+
+    @TestTemplate
     public void testOutOfRangeLines() throws Exception {
         String input = lines(
                 "class Foo {", //
