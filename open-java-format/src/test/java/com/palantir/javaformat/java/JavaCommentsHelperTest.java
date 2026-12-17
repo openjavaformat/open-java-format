@@ -148,12 +148,14 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
-    @SuppressWarnings("FormatStringConcatenation") // Written out like the input, not as a template
     void onlyTheFirstLineOfTheFirstTokCanBeAShellCommand() throws Exception {
-        var shell = "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?";
-        var rewritten = rewriteInHeader(shell + "\n" + shell, 0);
-
-        assertThat(rewritten).isEqualTo(shell + "\n/// " + shell.substring("///".length()));
+        assertThat(rewriteInHeader("""
+            ///usr/bin/env jbang "$0" "$@" ; exit $?
+            ///usr/bin/env jbang "$0" "$@" ; exit $?\
+            """, 0)).isEqualTo("""
+                ///usr/bin/env jbang "$0" "$@" ; exit $?
+                /// usr/bin/env jbang "$0" "$@" ; exit $?\
+                """);
     }
 
     @Test
@@ -454,6 +456,43 @@ final class JavaCommentsHelperTest {
         return oneTok.lines().map(String::strip).toList();
     }
 
+    /** {@link #rewrittenRun} of the lines of {@code run}, a text block, as a text block again. */
+    private static String rewrittenText(String run) throws FormatterException {
+        return String.join("\n", rewrittenRun(run.split("\n"))) + "\n";
+    }
+
+    /**
+     * Rewrites {@code comment}, a text block of {@code ///} lines that starts a file, as one comment tok, as javac 23
+     * and later hand it over, and as one tok per line, as earlier javac does; both, and the flat text of the one tok,
+     * must come out the same.
+     */
+    private static String rewrittenHeader(String comment) throws FormatterException {
+        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
+        var helper = new JavaCommentsHelper(new JavaInput(comment + "class Hello {}\n"), options);
+        var text = comment.substring(0, comment.length() - 1);
+        var oneTok = new JavaInput.Tok(0, text, text, 0, 0, false, null);
+        var rewritten = helper.rewrite(oneTok, options.maxLineLength(), 0);
+        var tokPerLine = new ArrayList<String>();
+        var position = 0;
+        var index = 0;
+        for (var line : text.split("\n")) {
+            var tok = new JavaInput.Tok(index++, line, line, position, 0, false, null);
+            tokPerLine.add(helper.rewrite(tok, options.maxLineLength(), 0));
+            position += line.length() + 1;
+        }
+
+        assertThat(String.join("\n", tokPerLine)).isEqualTo(rewritten);
+        assertThat(helper.flatText(oneTok)).isEqualTo(rewritten);
+        return rewritten + "\n";
+    }
+
+    /** The flat text of {@code comment}, a comment tok of {@code source}, the first that starts with its text. */
+    private static String flatText(String source, String comment) throws FormatterException {
+        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
+        var tok = new JavaInput.Tok(1, comment, comment, source.indexOf(comment), 0, false, null);
+        return new JavaCommentsHelper(new JavaInput(source), options).flatText(tok);
+    }
+
     @Test
     void aCodeLineOfARunIsNotWrapped() throws Exception {
         // Javadoc shows code as it is written, so a wrap would change the example, and the continuation of an indented
@@ -500,10 +539,15 @@ final class JavaCommentsHelperTest {
     void theRunIsReadWithTheSpaceTheWrapperAddsAfterTheSlashes() throws Exception {
         // Written `/// Summary.`, the first line gets a blank, and so does every other line with text (#348): the last
         // line stays indented by four blanks more than the first and is code, which is not wrapped, as on the next run.
-        var text = "///    " + wordsOfLength(Style.OJF.maxLineLength()).strip();
-
-        assertThat(rewrittenRun("///Summary.", "///", text))
-                .containsExactly("/// Summary.", "///", "/// " + text.substring("///".length()));
+        assertThat(rewrittenText("""
+            ///Summary.
+            ///
+            ///    var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+            """)).isEqualTo("""
+                /// Summary.
+                ///
+                ///     var client = Client.builder().endpoint(URI.create("https://example.com/api/v2")).timeout(Duration.ofSeconds(30)).build();
+                """);
     }
 
     @Test
@@ -535,9 +579,9 @@ final class JavaCommentsHelperTest {
     @Test
     void aRunInWhichNoLineLacksTheBlankStaysAsItIs() throws Exception {
         // An IDE marker and a blank other than U+0020 after the slashes do not lack it.
-        var run = List.of("/// text", "///", "///    code();", "///noinspection foo", "///\u00a0bar", "///\tbaz");
-
-        assertThat(rewrittenRun(run.toArray(String[]::new))).containsExactlyElementsOf(run);
+        assertThat(rewrittenRun("/// text", "///", "///    code();", "///noinspection foo", "///\u00a0bar", "///\tbaz"))
+                .containsExactly(
+                        "/// text", "///", "///    code();", "///noinspection foo", "///\u00a0bar", "///\tbaz");
     }
 
     @Test
@@ -561,71 +605,57 @@ final class JavaCommentsHelperTest {
 
     @Test
     void aWrappedLineOfASpacedRunKeepsTheBlank() throws Exception {
-        var text = "///" + wordsOfLength(Style.OJF.maxLineLength() - COLUMN - "///".length() + 5);
-
-        var lines = rewrittenRun(text, "/// More.");
-
-        assertThat(lines).hasSize(3);
-        assertThat(lines.get(0)).startsWith("/// word");
-        assertThat(lines.get(1)).startsWith("/// word");
-        assertThat(lines.get(2)).isEqualTo("///  More.");
+        assertThat(rewrittenText("""
+            ///The summary of a method that says what it does and goes on until the line is longer than the limit of a line in this file.
+            /// More.
+            """)).isEqualTo("""
+                /// The summary of a method that says what it does and goes on until the line is longer than the limit of a line in
+                /// this file.
+                ///  More.
+                """);
     }
 
     @Test
-    @SuppressWarnings("FormatStringConcatenation") // Written out like the input, not as a template
     void theShellLineOfAJBangScriptIsNotALineOfTheRunAfterIt() throws Exception {
         // The shell line stays as written and is not Markdown: the lines after it are a run of their own, spaced as a
         // whole, as if the shell line were not there. javac reads it as the first line of that run, at no indentation,
         // so every line of the run is one blank further in for javadoc afterwards: `///   three`, four blanks in, is
         // code. The maintainer chose that price (ADR-008).
-        var source = "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?\n///text\n///\n///   three\nclass Hello {}\n";
-        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
-        var helper = new JavaCommentsHelper(new JavaInput(source), options);
-
-        // One tok per line, as before JDK 23.
-        var shell = source.substring(0, source.indexOf('\n'));
-        var shellTok = new JavaInput.Tok(0, shell, shell, 0, 0, false, null);
-        assertThat(helper.rewrite(shellTok, options.maxLineLength(), 0)).isEqualTo(shell);
-        assertThat(helper.flatText(shellTok)).isEqualTo(shell);
-        for (var line : List.of("///text", "///   three")) {
-            var tok = new JavaInput.Tok(1, line, line, source.indexOf(line), 0, false, null);
-            assertThat(helper.rewrite(tok, options.maxLineLength(), 0)).isEqualTo("/// " + line.substring(3));
-        }
-
-        // The whole comment as one tok, as from JDK 23 on.
-        var comment = source.substring(0, source.indexOf("\nclass"));
-        var commentTok = new JavaInput.Tok(0, comment, comment, 0, 0, false, null);
-        assertThat(helper.rewrite(commentTok, options.maxLineLength(), 0))
-                .isEqualTo(shell + "\n/// text\n///\n///    three");
+        assertThat(rewrittenHeader("""
+            ///usr/bin/env jbang "$0" "$@" ; exit $?
+            ///text
+            ///
+            ///   three
+            """)).isEqualTo("""
+                ///usr/bin/env jbang "$0" "$@" ; exit $?
+                /// text
+                ///
+                ///    three
+                """);
     }
 
     @Test
-    @SuppressWarnings("FormatStringConcatenation") // Written out like the input, not as a template
     void flatTextSpacesTheLinesOfATokAsTheirRunsDo() throws Exception {
-        var options = JavaFormatterOptions.builder().style(Style.OJF).build();
-        for (var lineBreak : List.of("\n", "\r\n", "\r")) {
-            // The run of the trailing comment goes on in a line of its own that is not in its column, and that line
-            // lacks the blank: the trailing comment gets one too, as rewrite gives it. #348
-            var source = String.join(
-                    lineBreak, "class T {", "    int y; ///    code();", "    ///b", "    void n() {}", "}");
-            var trailing = "///    code();";
-            var tok = new JavaInput.Tok(1, trailing, trailing, source.indexOf(trailing), 11, false, null);
-            assertThat(new JavaCommentsHelper(new JavaInput(source), options).flatText(tok))
-                    .isEqualTo("///     code();");
+        // The run of the trailing comment goes on in a line of its own that is not in its column, and that line lacks
+        // the blank: the trailing comment gets one too, as rewrite gives it. #348
+        assertThat(flatText("""
+            class T {
+                int y; ///    code();
+                ///b
+                void n() {}
+            }
+            """, "///    code();")).isEqualTo("///     code();");
 
-            // Lines that are not in a run of `///` lines get the space each by itself; the line breaks and the blanks
-            // before the slashes stay.
-            var helper = new JavaCommentsHelper(new JavaInput("class T {}" + lineBreak), options);
-            var text = "//a" + lineBreak + "    // b";
-            assertThat(helper.flatText(new JavaInput.Tok(0, text, text, 0, COLUMN, false, null)))
-                    .isEqualTo("// a" + lineBreak + "    // b");
-        }
-        var helper = new JavaCommentsHelper(new JavaInput("class T {}\n"), options);
-        for (var comment : List.of("///foo", "////foo", "//noinspection unchecked")) {
-            assertThat(helper.flatText(new JavaInput.Tok(0, comment, comment, 0, COLUMN, false, null)))
-                    .as(comment)
-                    .isEqualTo(JavaCommentsHelper.addMissingSpace(comment));
-        }
+        // Lines that are not in a run of `///` lines get the space each by itself; the line breaks and the blanks
+        // before the slashes stay.
+        assertThat(flatText("//a\n    // b\nclass T {}\n", "//a\n    // b")).isEqualTo("// a\n    // b");
+        assertThat(flatText("//a\r\n    // b\r\nclass T {}\r\n", "//a\r\n    // b"))
+                .isEqualTo("// a\r\n    // b");
+        assertThat(flatText("//a\r    // b\rclass T {}\r", "//a\r    // b")).isEqualTo("// a\r    // b");
+        assertThat(flatText("///foo\nclass T {}\n", "///foo")).isEqualTo("/// foo");
+        assertThat(flatText("////foo\nclass T {}\n", "////foo")).isEqualTo("//// foo");
+        assertThat(flatText("//noinspection unchecked\nclass T {}\n", "//noinspection unchecked"))
+                .isEqualTo("//noinspection unchecked");
     }
 
     @Test
