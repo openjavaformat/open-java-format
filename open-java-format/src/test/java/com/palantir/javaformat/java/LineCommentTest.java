@@ -30,6 +30,22 @@ final class LineCommentTest {
     }
 
     @Test
+    void aLineOfThreeSlashesIsAShellCommandOnlyWithTheWordsOfJBang() {
+        for (var line : List.of(
+                "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?",
+                "///usr/bin/env bash -c 'exec jbang \"$0\" \"$@\"' \"$0\" \"$@\"; exit $?",
+                "////usr/bin/env jbang $0 $@")) {
+            assertThat(new LineComment(line).isShellCommand()).as(line).isTrue();
+        }
+        for (var line : List.of("///usr/bin/env jbang", "///usr/bin/env java \"$0\" \"$@\"", "///I/O helpers.")) {
+            assertThat(new LineComment(line).isShellCommand()).as(line).isFalse();
+        }
+        // A `//` line needs only a path for its first word, as before.
+        assertThat(new LineComment("//usr/bin/env jbang \"$0\" \"$@\" ; exit $?").isShellCommand())
+                .isTrue();
+    }
+
+    @Test
     void firstIsTheBlankAfterTheFirstWord() {
         assertThat(new LineComment("// foo bar").firstBreak()).isEqualTo("// foo".length());
         assertThat(new LineComment("/// a b").firstBreak()).isEqualTo("/// a".length());

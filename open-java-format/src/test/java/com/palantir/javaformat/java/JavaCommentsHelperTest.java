@@ -148,10 +148,12 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    @SuppressWarnings("FormatStringConcatenation") // Written out like the input, not as a template
     void onlyTheFirstLineOfTheFirstTokCanBeAShellCommand() throws Exception {
-        var rewritten = rewriteInHeader("///usr/bin/env jbang\n///usr/bin/env java", 0);
+        var shell = "///usr/bin/env jbang \"$0\" \"$@\" ; exit $?";
+        var rewritten = rewriteInHeader(shell + "\n" + shell, 0);
 
-        assertThat(rewritten).isEqualTo("///usr/bin/env jbang\n/// usr/bin/env java");
+        assertThat(rewritten).isEqualTo(shell + "\n/// " + shell.substring("///".length()));
     }
 
     @Test

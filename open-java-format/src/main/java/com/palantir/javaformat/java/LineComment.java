@@ -15,6 +15,7 @@
 package com.palantir.javaformat.java;
 
 import com.google.common.base.CharMatcher;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -51,8 +52,11 @@ final class LineComment {
     // such as Quarkus's `//Q:CONFIG`, belongs to a build integration, so it is kept whatever follows the prefix.
     private static final Pattern JBANG_DIRECTIVE = Pattern.compile("//([A-Z]+:)?([A-Z_]+)(?=\\s|$)");
 
-    // A line comment whose first word is a path: the command a shell runs.
+    // A `//` line comment whose first word is a path: the command a shell runs.
     private static final Pattern SHELL_COMMAND = Pattern.compile("//+[^\\s/]+/");
+
+    // The words that make a line of three slashes or more the shell line of a JBang script.
+    private static final Set<String> JBANG_SHELL_WORDS = Set.of("jbang", "$0", "$@");
 
     // Unicode whitespace counts as a space already. IDE markers must follow the slashes directly.
     private static final Pattern KEEP_AFTER_SLASHES = Pattern.compile("(?U:\\s)|noinspection|\\$NON-NLS-\\d+\\$");
@@ -88,8 +92,22 @@ final class LineComment {
         return matcher.lookingAt() && (matcher.group(1) != null || JBANG_DIRECTIVE_NAMES.contains(matcher.group(2)));
     }
 
+    /**
+     * Whether this line, if it is the first line of the file, is the command a shell runs. A line of three slashes or
+     * more is Markdown in a {@code ///} comment, so it is the shell line of a JBang script only with the words
+     * {@code jbang}, {@code $0} and {@code $@}, each maybe in quotes, as in {@code ///usr/bin/env jbang "$0" "$@" ; exit
+     * $?}: a first line such as {@code ///I/O helpers.} is Markdown. A {@code //} line is one whose first word is a path,
+     * such as {@code //usr/bin/env jbang "$0" "$@" ; exit $?}.
+     */
     boolean isShellCommand() {
-        return SHELL_COMMAND.matcher(text).lookingAt();
+        if (prefix.length() < MarkdownLineBreaks.PREFIX.length()) {
+            return SHELL_COMMAND.matcher(text).lookingAt();
+        }
+        var words = new HashSet<String>();
+        for (var word : text.substring(prefix.length()).split("\\s+", -1)) {
+            words.add(CharMatcher.anyOf("\"';").trimFrom(word));
+        }
+        return words.containsAll(JBANG_SHELL_WORDS);
     }
 
     /**
