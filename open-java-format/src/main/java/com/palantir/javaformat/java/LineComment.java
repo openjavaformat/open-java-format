@@ -105,15 +105,10 @@ final class LineComment {
         return new LineComment(prefix + " " + text.substring(length), prefix);
     }
 
-    /** Appends wrapped lines directly to the result shared by all lines of the comment tok. */
-    void wrapInto(List<String> result, int width) {
-        withMissingSpace().wrapAsWritten(result, width);
-    }
-
     /**
-     * Appends the line, wrapped, to {@code result} with the slashes and the spacing after them as it has them: a line
-     * of a run of {@code ///} lines gets its space by the rule for the run, see
-     * {@link JavaCommentsHelper#addMissingSpaces(List)}.
+     * Appends the line, wrapped, to {@code result}, the lines of the comment tok so far, with the slashes and the
+     * spacing after them as it has them: the caller adds the missing space first, by {@link #withMissingSpace} or, for a
+     * line of a run of {@code ///} lines, by the rule for the run, see {@link JavaCommentsHelper#addMissingSpaces(List)}.
      */
     void wrapAsWritten(List<String> result, int width) {
         var line = this;

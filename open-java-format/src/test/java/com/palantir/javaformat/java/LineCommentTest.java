@@ -25,7 +25,7 @@ final class LineCommentTest {
     @Test
     void wrappingKeepsThePrefixAndAddsTheMissingSpaceOnlyOnce() {
         var lines = new ArrayList<String>();
-        new LineComment("///one two three four five").wrapInto(lines, 9);
+        new LineComment("///one two three four five").withMissingSpace().wrapAsWritten(lines, 9);
         assertThat(lines).containsExactly("/// one", "/// two", "/// three", "/// four", "/// five");
     }
 
