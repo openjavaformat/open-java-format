@@ -15,9 +15,12 @@
 package com.palantir.javaformat.java;
 
 import com.google.common.base.CharMatcher;
+import com.google.common.collect.DiscreteDomain;
+import com.google.common.collect.Range;
 import com.palantir.javaformat.Input;
 import com.palantir.javaformat.Newlines;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -41,21 +44,94 @@ final class MarkdownRuns {
 
     private MarkdownRuns() {}
 
-    /** The runs of {@code ///} lines among {@code toks}, toks of {@code text} in their order. */
+    /**
+     * The runs of {@code ///} lines among the comments of {@code input}, as the formatter reads them. A line of the
+     * header of a JBang script, such as the shell line {@code ///usr/bin/env jbang "$0" "$@" ; exit $?}, stays as
+     * written and is not Markdown to the formatter: it is no line of a run, and the run after it starts with the next
+     * line, see {@link LineComment#isJBangHeader}. javac reads the shell line as the first line of that run, and so
+     * does {@link #of(String, Iterable)}, which the imports follow.
+     */
+    static List<List<Line>> of(JavaInput input) {
+        var firstTokenIndex = input.getTokens().get(0).getTok().getIndex();
+        return of(
+                input.getText(),
+                commentToks(input),
+                (tok, lineIndex, line) ->
+                        new LineComment(line.text()).isJBangHeader(tok.getIndex(), lineIndex, firstTokenIndex));
+    }
+
+    /**
+     * {@code characterRanges}, the ranges of {@code input} to format, with each run of {@code ///} lines that one of
+     * them touches added in whole. Whether a line of a run gets a blank after its slashes depends on the other lines of
+     * the run, see {@link JavaCommentsHelper#addMissingSpaces(List)}, and the lines of a trailing comment's run belong
+     * to two tokens, the one the comment trails and the next: formatting one part of the run would move it relative to
+     * the other part.
+     */
+    static List<Range<Integer>> wholeRuns(JavaInput input, Collection<Range<Integer>> characterRanges) {
+        var result = new ArrayList<Range<Integer>>(characterRanges);
+        for (var run : of(input)) {
+            var span =
+                    Range.closedOpen(run.get(0).start(), run.get(run.size() - 1).end());
+            for (var range : characterRanges) {
+                var canonical = range.canonical(DiscreteDomain.integers());
+                // An empty range formats the line under the cursor, see JavaInput.characterRangeToTokenRange.
+                var touched = canonical.isEmpty()
+                        ? Range.closedOpen(canonical.lowerEndpoint(), canonical.lowerEndpoint() + 1)
+                        : canonical;
+                if (touched.isConnected(span) && !touched.intersection(span).isEmpty()) {
+                    result.add(span);
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The runs of {@code ///} lines among the comments of {@code input} as javac reads them, the shell line of a JBang
+     * script included, see {@link #of(JavaInput)}.
+     */
+    static List<List<Line>> asJavacReadsThem(JavaInput input) {
+        return of(input.getText(), commentToks(input));
+    }
+
+    /** The comment toks and the other non-token toks of {@code input}, in their order. */
+    private static List<Input.Tok> commentToks(JavaInput input) {
+        var toks = new ArrayList<Input.Tok>();
+        for (var token : input.getTokens()) {
+            toks.addAll(token.getToksBefore());
+            toks.addAll(token.getToksAfter());
+        }
+        return toks;
+    }
+
+    /** The runs of {@code ///} lines among {@code toks}, toks of {@code text} in their order, as javac reads them. */
     static List<List<Line>> of(String text, Iterable<? extends Input.Tok> toks) {
+        return of(text, toks, (tok, lineIndex, line) -> false);
+    }
+
+    /** Which lines of the comment toks are left out of the runs. */
+    private interface LeftOut {
+        boolean test(Input.Tok tok, int lineIndex, Line line);
+    }
+
+    private static List<List<Line>> of(String text, Iterable<? extends Input.Tok> toks, LeftOut leftOut) {
         var runs = new ArrayList<List<Line>>();
         var run = new ArrayList<Line>();
         for (var tok : toks) {
             if (!tok.isSlashSlashComment()) {
                 continue;
             }
-            for (var line : lines(tok)) {
-                // A line that is not a `///` line is not added, and the next one no longer follows the run.
+            var lines = lines(tok);
+            for (var i = 0; i < lines.size(); i++) {
+                var line = lines.get(i);
+                // A line that is not added, as one that is not a `///` line, ends the run: the next one no longer
+                // follows it.
                 if (!run.isEmpty() && !follows(text, run.get(run.size() - 1), line)) {
                     runs.add(run);
                     run = new ArrayList<>();
                 }
-                if (line.text().startsWith(MarkdownLineBreaks.PREFIX)) {
+                if (line.text().startsWith(MarkdownLineBreaks.PREFIX) && !leftOut.test(tok, i, line)) {
                     run.add(line);
                 }
             }

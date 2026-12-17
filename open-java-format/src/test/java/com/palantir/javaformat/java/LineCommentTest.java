@@ -25,8 +25,35 @@ final class LineCommentTest {
     @Test
     void wrappingKeepsThePrefixAndAddsTheMissingSpaceOnlyOnce() {
         var lines = new ArrayList<String>();
-        new LineComment("///one two three four five").wrapInto(lines, 9);
+        new LineComment("///one two three four five").withMissingSpace().wrapAsWritten(lines, 9);
         assertThat(lines).containsExactly("/// one", "/// two", "/// three", "/// four", "/// five");
+    }
+
+    @Test
+    void aLineOfThreeSlashesIsAShellCommandWithAPathToEnvThatPassesOnTheArguments() {
+        // JBang runs the script, or the java launcher does (JEP 330).
+        assertThat(new LineComment("///usr/bin/env jbang \"$0\" \"$@\" ; exit $?").isShellCommand())
+                .isTrue();
+        assertThat(new LineComment("///usr/bin/env java --source 21 \"$0\" \"$@\" ; exit $?").isShellCommand())
+                .isTrue();
+        assertThat(new LineComment("///usr/bin/env bash -c 'exec jbang \"$0\" \"$@\"' \"$0\" \"$@\"; exit $?")
+                        .isShellCommand())
+                .isTrue();
+        assertThat(new LineComment("////usr/bin/env jbang $0 $@").isShellCommand())
+                .isTrue();
+        // Without `$@`, without `$0`, or without a path to env for its first word, it is Markdown.
+        assertThat(new LineComment("///usr/bin/env java --source 21 \"$0\"").isShellCommand())
+                .isFalse();
+        assertThat(new LineComment("///usr/bin/env jbang \"$@\"").isShellCommand())
+                .isFalse();
+        assertThat(new LineComment("///usr/bin/jbang \"$0\" \"$@\"").isShellCommand())
+                .isFalse();
+        assertThat(new LineComment("///env java \"$0\" \"$@\"").isShellCommand())
+                .isFalse();
+        assertThat(new LineComment("///I/O helpers.").isShellCommand()).isFalse();
+        // A `//` line needs only a path for its first word, as before.
+        assertThat(new LineComment("//usr/bin/env jbang \"$0\" \"$@\" ; exit $?").isShellCommand())
+                .isTrue();
     }
 
     @Test

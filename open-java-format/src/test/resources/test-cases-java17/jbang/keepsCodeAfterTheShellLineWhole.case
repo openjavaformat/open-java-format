@@ -1,0 +1,15 @@
+# javac reads the shell line as the first line of the `///` run after it, at no indentation, so the line indented by
+# four blanks is code to javadoc, and javadoc shows code as written: it is not wrapped. The shell line is not Markdown to
+# the formatter's spacing, but whether a line is code is read as javadoc reads it, the shell line included. #348
+----------
+///usr/bin/env jbang "$0" "$@" ; exit $?
+/// Prints a greeting.
+///
+///    System.out.println("this is a code line that javadoc shows as code, and it is much longer than the limit of a line in this file");
+class Hello {}
+----------
+///usr/bin/env jbang "$0" "$@" ; exit $?
+/// Prints a greeting.
+///
+///    System.out.println("this is a code line that javadoc shows as code, and it is much longer than the limit of a line in this file");
+class Hello {}

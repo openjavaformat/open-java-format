@@ -15,6 +15,7 @@
 package com.palantir.javaformat.java;
 
 import com.google.common.base.CharMatcher;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -51,8 +52,14 @@ final class LineComment {
     // such as Quarkus's `//Q:CONFIG`, belongs to a build integration, so it is kept whatever follows the prefix.
     private static final Pattern JBANG_DIRECTIVE = Pattern.compile("//([A-Z]+:)?([A-Z_]+)(?=\\s|$)");
 
-    // A line comment whose first word is a path: the command a shell runs.
+    // A `//` line comment whose first word is a path: the command a shell runs.
     private static final Pattern SHELL_COMMAND = Pattern.compile("//+[^\\s/]+/");
+
+    // The first word of a shell line of three slashes or more: a path to `env`, such as `usr/bin/env`.
+    private static final Pattern ENV_PATH = Pattern.compile("(?:[^\\s/]+/)+env");
+
+    // The arguments that a shell line of three slashes or more passes on: the script and the arguments it got.
+    private static final Set<String> SHELL_ARGUMENTS = Set.of("$0", "$@");
 
     // Unicode whitespace counts as a space already. IDE markers must follow the slashes directly.
     private static final Pattern KEEP_AFTER_SLASHES = Pattern.compile("(?U:\\s)|noinspection|\\$NON-NLS-\\d+\\$");
@@ -88,8 +95,49 @@ final class LineComment {
         return matcher.lookingAt() && (matcher.group(1) != null || JBANG_DIRECTIVE_NAMES.contains(matcher.group(2)));
     }
 
+    /**
+     * Whether this line, if it is the first line of the file, is the command a shell runs. A line of three slashes or
+     * more is Markdown in a {@code ///} comment, so it is a shell line only when its first word is a path to
+     * {@code env} and it passes on {@code $0} and {@code $@}, each maybe in quotes: the shell line of a JBang script,
+     * {@code ///usr/bin/env jbang "$0" "$@" ; exit $?}, or of one that the java launcher runs (JEP 330),
+     * {@code ///usr/bin/env java --source 21 "$0" "$@" ; exit $?}. A first line such as {@code ///I/O helpers.} is
+     * Markdown. A {@code //} line is one whose first word is a path, such as
+     * {@code //usr/bin/env jbang "$0" "$@" ; exit $?}.
+     */
     boolean isShellCommand() {
-        return SHELL_COMMAND.matcher(text).lookingAt();
+        if (prefix.length() < MarkdownLineBreaks.PREFIX.length()) {
+            return SHELL_COMMAND.matcher(text).lookingAt();
+        }
+        var words = text.substring(prefix.length()).split("\\s+", -1);
+        if (!ENV_PATH.matcher(words[0]).matches()) {
+            return false;
+        }
+        var arguments = new HashSet<String>();
+        for (var word : words) {
+            arguments.add(CharMatcher.anyOf("\"';").trimFrom(word));
+        }
+        return arguments.containsAll(SHELL_ARGUMENTS);
+    }
+
+    /**
+     * Whether this line, line {@code lineIndex} of the comment tok with index {@code tokIndex}, belongs to the header of
+     * a JBang script, which stays as written: a directive before the first line of code, the token with index
+     * {@code firstTokenIndex}, or the shell line, the first line of the file. JBang reads the directives of a script,
+     * such as {@code //DEPS info.picocli:picocli:4.7.6}, from the line comments before its first line of code, and a
+     * shell runs the first line, {@code ///usr/bin/env jbang "$0" "$@" ; exit $?}, when the file is executed, as it runs
+     * {@code ///usr/bin/env java --source 21 "$0" "$@" ; exit $?} for the java launcher, see {@link #isShellCommand}. A
+     * space after the slashes or a wrapped line breaks both. Each line is checked by itself: from JDK 23 on, javac puts the
+     * shell line in one tok with the {@code ///} lines after it, and on every JDK {@link JavaInput} can join aligned
+     * line comments after a block comment into one tok. Such a line is not Markdown to the formatter, see
+     * {@link MarkdownRuns#of(JavaInput)}.
+     *
+     * @see <a href="https://www.jbang.dev/documentation/jbang/latest/script-directives.html">JBang script directives</a>
+     */
+    boolean isJBangHeader(int tokIndex, int lineIndex, int firstTokenIndex) {
+        if (tokIndex >= firstTokenIndex) {
+            return false;
+        }
+        return isJBangDirective() || (tokIndex == 0 && lineIndex == 0 && isShellCommand());
     }
 
     LineComment withMissingSpace() {
@@ -105,9 +153,13 @@ final class LineComment {
         return new LineComment(prefix + " " + text.substring(length), prefix);
     }
 
-    /** Appends wrapped lines directly to the result shared by all lines of the comment tok. */
-    void wrapInto(List<String> result, int width) {
-        var line = withMissingSpace();
+    /**
+     * Appends the line, wrapped, to {@code result}, the lines of the comment tok so far, with the slashes and the
+     * spacing after them as it has them: the caller adds the missing space first, by {@link #withMissingSpace} or, for a
+     * line of a run of {@code ///} lines, by the rule for the run, see {@link JavaCommentsHelper#addMissingSpaces(List)}.
+     */
+    void wrapAsWritten(List<String> result, int width) {
+        var line = this;
         // Eclipse reads the markers only on the line of their literal.
         if (NonNlsMarkers.isMarkersOnly(line.text)) {
             result.add(line.text);

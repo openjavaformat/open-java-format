@@ -28,4 +28,15 @@ public interface CommentsHelper {
      * @return the rewritten comment
      */
     String rewrite(Input.Tok tok, int maxWidth, int column0);
+
+    /**
+     * The text of {@code tok}, a comment, as a level that fits on one line writes it without calling {@link #rewrite}.
+     * The layout also measures its first line for a line comment that spans lines. The original text by default.
+     *
+     * @param tok the comment's tok
+     * @return the comment's flat text
+     */
+    default String flatText(Input.Tok tok) {
+        return tok.getOriginalText();
+    }
 }

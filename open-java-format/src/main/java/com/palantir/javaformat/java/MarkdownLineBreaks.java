@@ -44,7 +44,10 @@ import java.util.regex.Pattern;
  */
 final class MarkdownLineBreaks {
 
-    /** The slashes of a Markdown doc comment line; four or more make an ordinary line comment. */
+    /**
+     * The slashes of a Markdown doc comment line. A line with four or more belongs to the doc comment too, but a comment
+     * of such lines only is formatted as an ordinary line comment.
+     */
     static final String PREFIX = "///";
 
     /** The markers of the block quotes and list items that a line starts with, and the whitespace around them. */
@@ -349,8 +352,9 @@ final class MarkdownLineBreaks {
             contents.add(expandTabs(line.length() > start ? line.substring(start) : ""));
         }
         // Javadoc reads a line with more slashes as Markdown with a slash in front, and a wrap would continue it with
-        // all its slashes, which javadoc shows as a slash in the text. A comment of such lines only is not taken for
-        // Markdown, though, see JavaCommentsHelper.
+        // all its slashes, which javadoc shows as a slash in the text. A comment of such lines only, which javadoc
+        // reads with a slash in front of each line too, is wrapped as an ordinary line comment, though, see
+        // JavaCommentsHelper.addMissingSpaces.
         var markdown = false;
         for (var line : run) {
             markdown |= !line.startsWith("/", PREFIX.length());
