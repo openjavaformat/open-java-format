@@ -163,7 +163,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
      * <p>A line with more slashes is a line of the comment too, which javadoc shows with a slash in front, so it holds
      * the shared indentation at none. A blank after all its slashes would change its text, and one after its first three
      * would turn a line of slashes into {@code /// ///}: a run with such a line stays as written. A run of such lines
-     * only is not Markdown, and each of its lines gets the space by {@link #addMissingSpace}, as a {@code //} comment's.
+     * only, which javadoc also reads with a slash in front of each line, is formatted as ordinary line comments are:
+     * each of its lines gets the space after all its slashes by {@link #addMissingSpace}, as a {@code //} comment's.
      */
     static List<String> addMissingSpaces(List<String> run) {
         var markdown = false;
