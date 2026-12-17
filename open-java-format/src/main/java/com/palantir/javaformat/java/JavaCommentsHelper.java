@@ -148,7 +148,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
      * {@code //noinspection} and {@code //$NON-NLS-n$} stay as written, since their tools recognise them only without
      * the space. A run of {@code ///} lines gets the space by {@link #addMissingSpaces(List)} instead.
      */
-    public static String addMissingSpace(String line) {
+    static String addMissingSpace(String line) {
         return new LineComment(line).withMissingSpace().text();
     }
 
