@@ -30,8 +30,11 @@ import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/** A wrapper around javac's lexer. */
-class JavacTokens {
+/**
+ * The tokens from javac's lexer and the source offset of the first backslash it translated into a line terminator,
+ * or -1. Only the first matters because the formatter rejects it.
+ */
+record JavacTokens(List<RawTok> tokens, int firstEscapedLineTerminator) {
 
     /** The lexer eats terminal comments, so feed it one we don't care about. */
     // TODO(b/33103797): fix javac and remove the work-around
@@ -68,14 +71,21 @@ class JavacTokens {
         }
     }
 
-    /** Lex the input and return a list of {@link RawTok}s. */
-    public static List<RawTok> getTokens(String source, Context context, Set<TokenKind> stopTokens) {
+    /** Returns the absolute offset of the escaped line terminator in this token, or -1. */
+    int escapedLineTerminatorIn(RawTok token) {
+        return token.pos() <= firstEscapedLineTerminator && firstEscapedLineTerminator < token.endPos()
+                ? firstEscapedLineTerminator
+                : -1;
+    }
+
+    static JavacTokens lex(String source, Context context, Set<TokenKind> stopTokens) {
         if (source == null) {
-            return List.of();
+            return new JavacTokens(List.of(), -1);
         }
         ScannerFactory fac = ScannerFactory.instance(context);
         char[] buffer = (source + EOF_COMMENT).toCharArray();
-        Scanner scanner = new AccessibleScanner(fac, new CommentSavingTokenizer(fac, buffer, buffer.length));
+        var tokenizer = new CommentSavingTokenizer(fac, buffer, buffer.length);
+        Scanner scanner = new AccessibleScanner(fac, tokenizer);
         var tokens = new ArrayList<RawTok>();
         int end = source.length();
         int last = 0;
@@ -112,16 +122,32 @@ class JavacTokens {
         if (last < end) {
             tokens.add(new RawTok(null, last, end));
         }
-        return List.copyOf(tokens);
+        return new JavacTokens(List.copyOf(tokens), tokenizer.firstEscapedLineTerminator);
     }
 
     /** A {@link JavaTokenizer} that records where each comment starts and ends. */
     static class CommentSavingTokenizer extends JavaTokenizer {
         private final char[] buffer;
+        private int firstEscapedLineTerminator = -1;
 
         CommentSavingTokenizer(ScannerFactory fac, char[] buffer, int length) {
             super(fac, buffer, length);
             this.buffer = buffer;
+        }
+
+        @Override
+        protected void processLineTerminator(int pos, int endPos) {
+            // javac calls this even inside a run of /// comments and inside text blocks. In a CRLF either
+            // character may be escaped, so use the first backslash in the raw line terminator.
+            if (firstEscapedLineTerminator != -1) {
+                return;
+            }
+            for (var i = pos; i < endPos; i++) {
+                if (buffer[i] == '\\') {
+                    firstEscapedLineTerminator = i;
+                    return;
+                }
+            }
         }
 
         @Override

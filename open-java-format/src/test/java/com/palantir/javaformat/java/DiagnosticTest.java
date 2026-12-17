@@ -208,6 +208,15 @@ final class DiagnosticTest {
 
     @Test
     void unicodeEscapes() throws Exception {
+        assertStdinError(
+                "\\u0020class T {}\n",
+                "<stdin>:1:1: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError(
+                "class T { String s = \"x\"\\u000a; }\n",
+                "<stdin>:1:25: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError(
+                "class T {\r\\u002f\\u002f comment\r}\r",
+                "<stdin>:2:1: error: Unicode escapes not allowed in whitespace or comment delimiters");
         assertStdinError("""
             class Foo {
               // \\u000D
@@ -335,6 +344,61 @@ final class DiagnosticTest {
               \""";
             }
             """, "<stdin>:3:14: error: Unicode escapes not allowed in text block line terminators");
+    }
+
+    @Test
+    void unicodeLineTerminatorsBetweenMarkdownComments() throws Exception {
+        assertStdinError("""
+            class T {
+                int x; /// a\\u000a           /// b
+                int y;
+            }
+            """, "<stdin>:2:17: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError("""
+            class T {
+                /// a\\u000a    /// b
+                int y;
+            }
+            """, "<stdin>:2:10: error: Unicode escapes not allowed in whitespace or comment delimiters");
+        assertStdinError("""
+            class T {
+                /// a\\u005c\\\\u000a    /// b
+                int y;
+            }
+            """, "<stdin>:2:17: error: Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
+    void reportsTheFirstEscapedLineTerminatorInAMarkdownRun() throws Exception {
+        assertStdinError("""
+            class T {
+                /// \\u005C\\\\u000a    /// b\\u000d    /// c
+                int y;
+            }
+            """, "<stdin>:2:16: error: Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
+    void nonAsciiDigitsInMarkdownCommentsFollowJavacUnicodeTranslation() throws Exception {
+        var input = """
+            class T {
+                /// a\\u０００a    /// b
+                int y;
+            }
+            """;
+        // Starting in JDK 28, javac rejects non-ASCII hex digits before the formatter sees a line break.
+        assertStdinError(
+                input,
+                Runtime.version().feature() >= 28
+                        ? "<stdin>:2:12: error: illegal unicode escape"
+                        : "<stdin>:2:10: error: Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
+    void escapedLfAfterLiteralCrBetweenMarkdownComments() throws Exception {
+        var expected = "<stdin>:3:1: error: Unicode escapes not allowed in whitespace";
+        assertStdinError("class T {\n    /// a\r\\u000a    /// b\n    int y;\n}\n", expected);
+        assertStdinError("class T {\n    int x; /// a\r\\uu000A    /// b\n    int y;\n}\n", expected);
     }
 
     @Test

@@ -16,6 +16,7 @@ package com.palantir.javaformat.java;
 
 import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.palantir.javaformat.java.JavacTokens.RawTok;
 import com.sun.tools.javac.parser.Tokens.TokenKind;
@@ -177,6 +178,16 @@ final class JavaInputTest {
     void aBlockCommentAfterCodeKeepsItsLineBreaks() throws Exception {
         var text = "int x; /* first\r\n       /// second */\n";
         assertThat(comments(text)).containsExactly("/* first\r\n       /// second */");
+    }
+
+    @Test
+    void aMergedRunReportsTheEscapedLineBreakAfterAnOrdinaryEscape() {
+        var text = "/// \\u221e\\uuu000D    /// next";
+        var run = new RawTok(null, 0, text.length());
+
+        assertThatThrownBy(() -> JavaInput.buildToks(text, Set.of(), tokens -> List.of(run)))
+                .isInstanceOf(FormatterException.class)
+                .hasMessage("1:11: error: Unicode escapes not allowed in whitespace or comment delimiters");
     }
 
     @Test
