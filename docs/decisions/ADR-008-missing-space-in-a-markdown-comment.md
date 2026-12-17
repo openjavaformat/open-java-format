@@ -24,15 +24,16 @@ became `/// text` with the code line unchanged. The code line was then three bla
 block. A list item's second paragraph left the item, and a line of a fenced code block lost a leading blank. The
 opposite also happens: a line can become code.
 
-Two kinds of line sit at no indentation and must not get the blank:
+Two kinds of line must not get the blank:
 
 - A line of four slashes or more belongs to the run. javac takes its first three slashes, so its text starts with a
   slash: `////foo` is `/foo` to javadoc. A blank after all its slashes changes that text, and a blank after the first
   three turns a row of slashes into `/// /////`. With such a line in the run, the shared indentation stays at none
   whatever the formatter does, so a blank added to the other lines moves them relative to it.
 - The lines of a JBang script's header stay as written for JBang: the shell line `///usr/bin/env jbang "$0" "$@" ;
-  exit $?`, which a shell runs, and the directives such as `//DEPS`, which are `//` comments. javac reads the shell
-  line as the first line of the `///` run that follows it.
+  exit $?`, which a shell runs, and the directives such as `//DEPS`. Only the shell line can be in a `///` run: the
+  directives are `//` comments. javac reads the shell line as the first line of the run that follows it, at no
+  indentation.
 
 Formatting 600 generated `///` comments with the base, `17eacecc`, changed what JDK 25 javadoc shows for 90 of them.
 For 240 generated runs that trail a field it changed 27.
@@ -47,7 +48,10 @@ For 240 generated runs that trail a field it changed 27.
 3. A comment of four-slash lines only is formatted as ordinary line comments, as before: each line gets the blank
    after all its slashes.
 4. A line of a JBang script's header is not Markdown. It stays as written, it is no line of a run, and it takes no
-   part in the shared indentation: the `///` lines after the shell line are a run of their own, spaced by rule 1. The
+   part in the shared indentation: the `///` lines after the shell line are a run of their own, spaced by rule 1. A
+   first line of three slashes or more is the shell line only with the words `jbang`, `$0` and `$@`; a first line
+   such as `///I/O helpers.` is Markdown. A `//` first line is the shell line when its first word is a path, as
+   before. Whether a line is code is still read as javadoc reads it, with the shell line. The
    price is deliberate: javac still reads the shell line with that run, at no indentation, so once the run gets its
    blank every line of it is one blank further in for javadoc. A line three blanks in becomes code, a code block
    shows one blank more at the start of its lines, and a code fence three blanks in is no longer a fence.
@@ -74,7 +78,7 @@ shows:
 | `////////` / `///- item` / `///` / `///  para` | as written | `/// - item`: the paragraph leaves the list item | every line one blank more, javadoc unchanged |
 
 ### D: add the blank line by line in such a run, as before
-- Pros: no existing case changes; google-java-format's B38241237 keeps its expectation.
+- Pros: google-java-format's B38241237 keeps its expectation.
 - Cons: javadoc changes, in the second and third rows.
 - Rejected.
 
@@ -99,8 +103,8 @@ shows:
 
 - Two cases change their expected output. In google-java-format's B38241237 (LF, CR and CRLF), `///baz` next to
   `////` keeps no blank. In `jbang/keepsShellLineAndFormatsMarkdownLinesAfterIt` from #357, the lines after the shell
-  line are a run that lacks a blank: `///Prints a greeting.` gets one, and so does the next line, which had one
-  already (`///  It is said ...`).
+  line are a run that lacks a blank: `///Prints a greeting.` gets one, as before, and the next line, which had one
+  already, now gets a second (`///  It is said ...`).
 - A `///` comment written mostly with the blank but with one line without it gets a second blank on the other lines
   (`/// a` / `///b` becomes `///  a` / `/// b`). Javadoc shows the same text; the source shows the extra blank until
   the author takes it out on every line.
