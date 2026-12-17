@@ -239,11 +239,11 @@ public final class JavaCommentsHelper implements CommentsHelper {
 
     /**
      * {@code lines}, the lines of a line comment tok, wrapped, except those set in {@code verbatim}, and with the
-     * missing space after the slashes added: the lines of a run of {@code ///} lines as {@code spaced} has them, see
-     * {@link #addMissingSpaces(List)}, the others by {@link #addMissingSpace}.
+     * missing space after the slashes added: the lines of a run of {@code ///} lines as {@code spaced} has them by their
+     * index, see {@link #addMissingSpaces(List)}, the others by {@link #addMissingSpace}.
      */
     private List<String> wrapLineComments(
-            List<String> lines, BitSet verbatim, List<@Nullable String> spaced, int column0, int tokIndex) {
+            List<String> lines, BitSet verbatim, Map<Integer, String> spaced, int column0, int tokIndex) {
         var result = new ArrayList<String>();
         var width = options.maxLineLength() - column0;
         for (var i = 0; i < lines.size(); i++) {
@@ -288,14 +288,21 @@ public final class JavaCommentsHelper implements CommentsHelper {
     }
 
     /**
-     * The lines of {@code tok}, a line comment, as they are written with the missing space after their slashes, or
-     * null for a line that is not in a run of {@code ///} lines. Like {@link #verbatimLines}, this is looked up from the
-     * runs: a blank added to one line of a run depends on the other lines.
+     * The lines of {@code tok}, a line comment, that are in a run of {@code ///} lines, by their index in the tok, as
+     * they are written with the missing space after their slashes. Like {@link #verbatimLines}, this is looked up from
+     * the runs: a blank added to one line of a run depends on the other lines.
      */
-    private List<@Nullable String> spacedLines(Tok tok) {
-        var spaced = new ArrayList<@Nullable String>();
-        for (var line : MarkdownRuns.lines(tok)) {
-            spaced.add(spacedRunLines.get(line.start()));
+    private Map<Integer, String> spacedLines(Tok tok) {
+        if (spacedRunLines.isEmpty()) {
+            return Map.of();
+        }
+        var spaced = new HashMap<Integer, String>();
+        var lines = MarkdownRuns.lines(tok);
+        for (var i = 0; i < lines.size(); i++) {
+            var line = spacedRunLines.get(lines.get(i).start());
+            if (line != null) {
+                spaced.put(i, line);
+            }
         }
         return spaced;
     }
