@@ -392,8 +392,8 @@ public final class OpsBuilder {
 
     /** Return whether an upcoming {@link Input.Token} is followed by a line comment. */
     public boolean tokenFollowedByLineComment(int skip) {
-        List<? extends Input.Token> tokens = input.getTokens();
-        int idx = tokenI + skip;
+        var tokens = input.getTokens();
+        var idx = tokenI + skip;
         return idx < tokens.size() && tokens.get(idx).getToksAfter().stream().anyMatch(Tok::isSlashSlashComment);
     }
 
