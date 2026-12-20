@@ -911,9 +911,10 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         builder.open(ZERO);
         visitAndBreakModifiers(
                 node.getModifiers(), Direction.VERTICAL, /* declarationAnnotationBreak= */ Optional.empty());
-        // A line comment after the name breaks the line after the levels that close there. With an implements clause,
-        // a level around the name and the clause takes that break, so the clause on the next line keeps the
-        // continuation indent; the clause's own level then adds none, or the indent would count twice.
+        // A line comment after the name forces a newline before the implements clause. Wrap the name and the clause in
+        // one more plusFour level so that the clause keeps the continuation indent, and open the clause's own level at
+        // ZERO so that the indent is not counted twice. Do this only when that comment is present: otherwise the extra
+        // level would add indent to the break after "enum" when a long header wraps.
         boolean lineCommentBeforeImplements =
                 !node.getImplementsClause().isEmpty() && builder.tokenFollowedByLineComment(1);
         if (lineCommentBeforeImplements) {
