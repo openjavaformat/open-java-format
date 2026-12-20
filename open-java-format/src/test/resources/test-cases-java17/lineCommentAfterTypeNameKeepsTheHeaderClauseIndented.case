@@ -1,0 +1,83 @@
+# A line comment right after the name of a class, interface, record or enum ends that line. The extends, implements
+# or permits clause on the next line keeps the continuation indent (#364).
+----------
+public class Test // comment
+implements Runnable, Cloneable {}
+
+class A // comment
+extends B {}
+
+class G<T> // comment
+extends B<T> {}
+
+@Ann
+class C // comment
+extends Base implements FirstInterfaceWithLongName, SecondInterfaceWithLongName, ThirdInterfaceWithLongName, Fourth {}
+
+interface I // comment
+extends J, K {}
+
+sealed interface S // comment
+permits P {}
+
+record R(int x) // comment
+implements Runnable {}
+
+enum E // comment
+implements Runnable {
+    ONE
+}
+
+enum F // comment
+implements FirstInterfaceWithLongName, SecondInterfaceWithLongName, ThirdInterfaceWithLongName, FourthInterfaceWithLongName {
+    ONE
+}
+
+class Outer {
+    enum Inner // comment
+    implements Runnable {
+        ONE
+    }
+}
+----------
+public class Test // comment
+        implements Runnable, Cloneable {}
+
+class A // comment
+        extends B {}
+
+class G<T> // comment
+        extends B<T> {}
+
+@Ann
+class C // comment
+        extends Base
+        implements FirstInterfaceWithLongName, SecondInterfaceWithLongName, ThirdInterfaceWithLongName, Fourth {}
+
+interface I // comment
+        extends J, K {}
+
+sealed interface S // comment
+        permits P {}
+
+record R(int x) // comment
+        implements Runnable {}
+
+enum E // comment
+        implements Runnable {
+    ONE
+}
+
+enum F // comment
+        implements
+                FirstInterfaceWithLongName, SecondInterfaceWithLongName, ThirdInterfaceWithLongName,
+                FourthInterfaceWithLongName {
+    ONE
+}
+
+class Outer {
+    enum Inner // comment
+            implements Runnable {
+        ONE
+    }
+}

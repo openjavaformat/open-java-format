@@ -911,14 +911,21 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         builder.open(ZERO);
         visitAndBreakModifiers(
                 node.getModifiers(), Direction.VERTICAL, /* declarationAnnotationBreak= */ Optional.empty());
+        // A line comment after the name breaks the line after the levels that close there. With an implements clause,
+        // a level around the name and the clause takes that break, so the clause on the next line keeps the
+        // continuation indent; the clause's own level then adds none, or the indent would count twice.
+        boolean lineCommentBeforeImplements =
+                !node.getImplementsClause().isEmpty() && builder.tokenFollowedByLineComment(1);
+        if (lineCommentBeforeImplements) {
+            builder.open(plusFour);
+        }
         builder.open(plusFour);
         token("enum");
         builder.breakOp(" ");
         visit(node.getSimpleName());
         builder.close();
-        builder.close();
         if (!node.getImplementsClause().isEmpty()) {
-            builder.open(plusFour);
+            builder.open(lineCommentBeforeImplements ? ZERO : plusFour);
             builder.breakOp(" ");
             builder.open(plusFour);
             token("implements");
@@ -937,6 +944,10 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
             builder.close();
             builder.close();
         }
+        if (lineCommentBeforeImplements) {
+            builder.close();
+        }
+        builder.close();
         builder.space();
         tokenBreakTrailingComment("{", plusTwo);
         ArrayList<VariableTree> enumConstants = new ArrayList<>();
@@ -2219,11 +2230,13 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         builder.addAll(breaks);
         token(node.getKind() == Tree.Kind.INTERFACE ? "interface" : "class");
         builder.space();
+        // Open the level before the name: a line comment after the name then breaks inside it, and the clauses on
+        // the next line keep the continuation indent.
+        builder.open(plusFour);
         visit(node.getSimpleName());
         if (!node.getTypeParameters().isEmpty()) {
             token("<");
         }
-        builder.open(plusFour);
         {
             if (!node.getTypeParameters().isEmpty()) {
                 typeParametersRest(

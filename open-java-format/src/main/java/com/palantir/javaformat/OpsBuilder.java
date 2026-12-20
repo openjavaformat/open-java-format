@@ -390,6 +390,13 @@ public final class OpsBuilder {
                 || tokens.get(tokenI).getToksBefore().stream().anyMatch(Tok::isComment);
     }
 
+    /** Return whether an upcoming {@link Input.Token} is followed by a line comment. */
+    public boolean tokenFollowedByLineComment(int skip) {
+        List<? extends Input.Token> tokens = input.getTokens();
+        int idx = tokenI + skip;
+        return idx < tokens.size() && tokens.get(idx).getToksAfter().stream().anyMatch(Tok::isSlashSlashComment);
+    }
+
     /** Return the text of an upcoming {@link Input.Token}, or absent if there is none. */
     public Optional<String> peekToken(int skip) {
         List<? extends Input.Token> tokens = input.getTokens();
