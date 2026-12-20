@@ -1,0 +1,31 @@
+# Without a line comment right after its name, an enum header wraps as before: a name too long for the line moves to
+# the continuation indent, and the implements clause follows at the same indent. A block comment after the name does
+# not count as a line comment (#364).
+----------
+public enum VeryLongEnumNameNumberOneAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA implements First {
+    ONE
+}
+
+enum E /* comment */ implements Runnable {
+    ONE
+}
+
+public enum VeryLongEnumNameNumberTwoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA /* comment */ implements First {
+    ONE
+}
+----------
+public enum
+        VeryLongEnumNameNumberOneAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+        implements First {
+    ONE
+}
+
+enum E /* comment */ implements Runnable {
+    ONE
+}
+
+public enum
+        VeryLongEnumNameNumberTwoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA /* comment */
+        implements First {
+    ONE
+}
