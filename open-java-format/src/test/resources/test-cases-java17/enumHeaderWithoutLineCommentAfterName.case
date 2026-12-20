@@ -1,0 +1,12 @@
+# Without a line comment right after its name, an enum header wraps as before: a name too long for the line moves to
+# the continuation indent, and the implements clause follows at the same indent (#364).
+----------
+public enum VeryLongEnumNameNumberOneAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA implements First {
+    ONE
+}
+----------
+public enum
+        VeryLongEnumNameNumberOneAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+        implements First {
+    ONE
+}
