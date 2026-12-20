@@ -446,11 +446,11 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         builder.addAll(breaks);
         token("record");
         builder.space();
+        builder.open(plusFour);
         visit(node.getSimpleName());
         if (!node.getTypeParameters().isEmpty()) {
             token("<");
         }
-        builder.open(plusFour);
         {
             if (!node.getTypeParameters().isEmpty()) {
                 typeParametersRest(node.getTypeParameters(), hasSuperInterfaceTypes ? plusFour : ZERO);

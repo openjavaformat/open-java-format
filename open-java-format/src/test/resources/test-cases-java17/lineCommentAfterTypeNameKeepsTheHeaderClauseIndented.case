@@ -23,6 +23,9 @@ permits P {}
 record R(int x) // comment
 implements Runnable {}
 
+record N // comment
+(int x) {}
+
 enum E // comment
 implements Runnable {
     ONE
@@ -62,6 +65,9 @@ sealed interface S // comment
 
 record R(int x) // comment
         implements Runnable {}
+
+record N // comment
+        (int x) {}
 
 enum E // comment
         implements Runnable {
