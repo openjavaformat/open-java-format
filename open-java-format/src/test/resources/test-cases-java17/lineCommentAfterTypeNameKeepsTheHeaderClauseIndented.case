@@ -10,6 +10,9 @@ extends B {}
 class G<T> // comment
 extends B<T> {}
 
+class Empty // comment
+{}
+
 @Ann
 class C // comment
 extends Base implements FirstInterfaceWithLongName, SecondInterfaceWithLongName, ThirdInterfaceWithLongName, Fourth {}
@@ -51,6 +54,9 @@ class A // comment
 
 class G<T> // comment
         extends B<T> {}
+
+class Empty // comment
+{}
 
 @Ann
 class C // comment
