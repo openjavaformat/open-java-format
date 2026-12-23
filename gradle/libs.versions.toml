@@ -34,10 +34,10 @@ immutables-value = { module = "org.immutables:value", version = "2.12.3" }
 # release each 3.x minor names (2.23 for 3.3). The JDK 8 types and parameter names are part of databind now.
 # Dependabot updates them together, in one pull request (.github/dependabot.yml).
 jackson-annotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version = "2.23" }
-jackson-core = { module = "tools.jackson.core:jackson-core", version = "3.3.0" }
-jackson-databind = { module = "tools.jackson.core:jackson-databind", version = "3.3.0" }
-jackson-dataformat-xml = { module = "tools.jackson.dataformat:jackson-dataformat-xml", version = "3.3.0" }
-jackson-datatype-guava = { module = "tools.jackson.datatype:jackson-datatype-guava", version = "3.3.0" }
+jackson-core = { module = "tools.jackson.core:jackson-core", version = "3.3.1" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version = "3.3.1" }
+jackson-dataformat-xml = { module = "tools.jackson.dataformat:jackson-dataformat-xml", version = "3.3.1" }
+jackson-datatype-guava = { module = "tools.jackson.datatype:jackson-datatype-guava", version = "3.3.1" }
 jmh-core = { module = "org.openjdk.jmh:jmh-core", version = "1.37" }
 jmh-generator-annprocess = { module = "org.openjdk.jmh:jmh-generator-annprocess", version = "1.37" }
 jspecify = { module = "org.jspecify:jspecify", version = "1.0.1" }
