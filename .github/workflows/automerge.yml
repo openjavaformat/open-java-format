@@ -5,8 +5,8 @@ name: Approve and auto-merge
 # else when abashev comments "approve". Every pull request into 21.X.X or 17.X.X gets auto-merge when it is
 # opened, and update-pr-branch.yml keeps an approved one up to date. The approval covers later pushes too.
 #
-# This file is the same in both lines: GitHub runs the jobs approve and auto-merge from the line the pull request
-# goes into, and the job comment from 21.X.X, the default branch.
+# This file is the same in both lines: GitHub takes the jobs approve and auto-merge from the pull request merged
+# into its line, and the job comment from 21.X.X, the default branch.
 #
 # openjavaformat-bot is our GitHub App. It turns on auto-merge, because a merge made with the workflow's own
 # token starts no push-triggered workflow: neither CI on the release line nor update-pr-branch.yml.
