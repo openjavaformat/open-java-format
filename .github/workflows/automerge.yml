@@ -21,6 +21,10 @@ permissions: {}
 env:
   GH_REPO: ${{ github.repository }}
   PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+  # Dependabot's pull requests become one commit, all others keep their commits.
+  METHOD: >-
+    ${{ (github.event.pull_request.user.login || github.event.issue.user.login) == 'dependabot[bot]'
+    && '--squash' || '--merge' }}
 
 jobs:
   approve:
@@ -78,7 +82,7 @@ jobs:
       - name: Enable auto-merge
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
-        run: gh pr merge "$PR" --auto --squash
+        run: gh pr merge "$PR" --auto "$METHOD"
 
   comment:
     name: comment
@@ -115,7 +119,7 @@ jobs:
       - name: Enable auto-merge
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
-        run: gh pr merge "$PR" --auto --squash
+        run: gh pr merge "$PR" --auto "$METHOD"
 
       - name: Approve
         env:
