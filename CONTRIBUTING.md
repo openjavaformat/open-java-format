@@ -7,7 +7,9 @@ The team welcomes contributions!  To make changes:
   (`mise run build` locally, `mise run ci:build` to exercise the workflow itself)
 - Open a PR (optionally linking to a github issue)
 - A pull request into `21.X.X` or `17.X.X` is merged by itself once abashev has commented `approve` on it and `build` passes,
-  [as in the docs repository](https://github.com/openjavaformat/docs#merging-pull-requests)
+  [as in the docs repository](https://github.com/openjavaformat/docs#merging-pull-requests). Its commits must be
+  [signed](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits) and all
+  review conversations resolved
 
 ## Local development
 
