@@ -9,7 +9,7 @@ name: Approve and auto-merge
 # goes into, and the job comment from 21.X.X, the default branch.
 #
 # openjavaformat-bot is our GitHub App. It turns on auto-merge, because a merge made with the workflow's own
-# token starts no push-triggered workflow: neither the deploy nor update-pr-branch.yml.
+# token starts no push-triggered workflow: neither CI on the release line nor update-pr-branch.yml.
 on:
   pull_request:
   # Runs from the default branch and checks out nothing, so no code of the pull request is run.
