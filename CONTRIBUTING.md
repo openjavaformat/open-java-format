@@ -6,7 +6,7 @@ The team welcomes contributions!  To make changes:
 - Write your code (ideally with tests) and make sure the GitHub Actions build passes
   (`mise run build` locally, `mise run ci:build` to exercise the workflow itself)
 - Open a PR (optionally linking to a github issue)
-- A pull request into `21.X.X` is merged by itself once abashev has commented `approve` on it and `build` passes,
+- A pull request into `21.X.X` or `17.X.X` is merged by itself once abashev has commented `approve` on it and `build` passes,
   [as in the docs repository](https://github.com/openjavaformat/docs#merging-pull-requests)
 
 ## Local development

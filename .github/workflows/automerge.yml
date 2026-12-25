@@ -2,8 +2,11 @@ name: Approve and auto-merge
 
 # The required check approve is red until github-actions has approved the pull request. It does so for
 # Dependabot's patch and minor updates and for openjavaformat-bot's pull requests at once, and for everything
-# else when abashev comments "approve". Every pull request into 21.X.X gets auto-merge when it is opened, and
-# update-pr-branch.yml keeps an approved one up to date with it. The approval covers later pushes too.
+# else when abashev comments "approve". Every pull request into 21.X.X or 17.X.X gets auto-merge when it is
+# opened, and update-pr-branch.yml keeps an approved one up to date. The approval covers later pushes too.
+#
+# This file is the same in both lines: GitHub runs the jobs approve and auto-merge from the line the pull request
+# goes into, and the job comment from 21.X.X, the default branch.
 #
 # openjavaformat-bot is our GitHub App. It turns on auto-merge, because a merge made with the workflow's own
 # token starts no push-triggered workflow: neither the deploy nor update-pr-branch.yml.
@@ -54,12 +57,12 @@ jobs:
           fi
 
   # The comment turns it on for the rest: runs of forks get no secrets, GitHub refuses it for drafts, and
-  # the rulesets require the approve check on the default branch only.
+  # only the two release lines have a ruleset that holds a pull request back.
   auto-merge:
     name: auto-merge
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft &&
-      github.base_ref == '21.X.X'
+      contains(fromJSON('["21.X.X", "17.X.X"]'), github.base_ref)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -93,6 +96,12 @@ jobs:
         env:
           BODY: ${{ github.event.comment.body }}
         run: tr -d '[:space:]' <<< "$BODY" | grep -ix approve
+
+      # Any other branch has no ruleset, and the pull request would be merged at once.
+      - name: Check that the pull request goes into a release line
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr view "$PR" --json baseRefName --jq .baseRefName | grep -xE '(21|17)\.X\.X'
 
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: bot
