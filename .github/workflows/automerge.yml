@@ -79,6 +79,7 @@ jobs:
           permission-workflows: write # the pull request may change a workflow
 
       # Merges at once if nothing holds the pull request back, so the branch must keep its ruleset.
+      # Turn auto-merge off before changing the base of a pull request to a branch without one.
       - name: Enable auto-merge
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
