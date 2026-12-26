@@ -200,8 +200,11 @@ for the tests next to JDK 21 for the plugin, and downloads the IDE, about 1.7 GB
 
 On Linux the IDE runs on a display of its own when `DISPLAY` is not set; that takes `xvfb` and `fluxbox`. On a Mac it
 opens on your screen and takes over the mouse and the keyboard until the test ends, and the terminal needs the
-Accessibility permission. CI runs the tests in its `idea-ui` job. The screenshots and the IDE's logs are under
+Accessibility permission. The screenshots and the IDE's logs are under
 `open-java-format-idea-ui-tests/build/out/ide-tests/tests`.
+
+On GitHub the workflow `idea-ui.yml` runs them for pull requests that change the plugin or these tests, and for every
+push to `21.X.X`. Start it by hand before a release.
 
 Without `-PideaUiTests=true` the subproject is not part of the build.
 

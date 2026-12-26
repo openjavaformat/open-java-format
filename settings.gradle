@@ -16,7 +16,7 @@ if (Boolean.parseBoolean(providers.gradleProperty('wasm').getOrElse('false'))) {
 }
 
 // The tests that start a real IntelliJ IDEA. They need Kotlin, Java 25 and an IDE to download, so they are part of the
-// build only with -PideaUiTests=true, as CI's `idea-ui` job passes.
+// build only with -PideaUiTests=true, as idea-ui.yml passes.
 if (Boolean.parseBoolean(providers.gradleProperty('ideaUiTests').getOrElse('false'))) {
     include ':open-java-format-idea-ui-tests'
 }
