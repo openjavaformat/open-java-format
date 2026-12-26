@@ -14,7 +14,10 @@
 
 package dev.openjavaformat.idea.ui
 
+import com.intellij.driver.client.Remote
+import com.intellij.driver.client.service
 import com.intellij.driver.sdk.ManualWaitForIndicators
+import com.intellij.driver.sdk.VirtualFile
 import com.intellij.driver.sdk.getOpenProjects
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.openFile
@@ -68,7 +71,11 @@ class NewProjectTest : IdeTest() {
         }
         val project = singleProject()
         waitForIndicators(project, 5.minutes)
-        Path(project.getBasePath()).resolve("Greeting.java").writeText(UNFORMATTED)
+        val file = Path(project.getBasePath()).resolve("Greeting.java")
+        file.writeText(UNFORMATTED)
+        // Once the IDE has read the directory, it learns of a new file only from the system's file watcher, and that did
+        // not report this one in time once. This looks on the disk.
+        service<VirtualFileManager>().refreshAndFindFileByUrl("file://$file")
         openFile("Greeting.java", project, waitForCodeAnalysis = false)
         ideFrame {
             val editor = codeEditor()
@@ -80,6 +87,11 @@ class NewProjectTest : IdeTest() {
             waitFor("the file is reformatted", timeout = 1.minutes) { document.getText() != UNFORMATTED }
             assertThat(document.getText()).isEqualTo(FORMATTED)
         }
+    }
+
+    @Remote("com.intellij.openapi.vfs.VirtualFileManager")
+    private interface VirtualFileManager {
+        fun refreshAndFindFileByUrl(url: String): VirtualFile?
     }
 
     private companion object {
