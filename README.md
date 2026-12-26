@@ -188,6 +188,23 @@ jwebserver -d "$PWD/open-java-format-wasm/build/wasm-dev"
 Without `-Pwasm=true` the subproject is not part of the build at all: it compiles against
 `org.graalvm.webimage.api`, a module of Oracle GraalVM that no other JDK has.
 
+### IntelliJ plugin in a real IDE
+
+`open-java-format-idea-ui-tests` installs the built plugin into IntelliJ IDEA and clicks through it, with JetBrains'
+[Starter and Driver](https://plugins.jetbrains.com/docs/intellij/integration-tests-intro.html). It needs a JDK 25
+for the tests next to JDK 21 for the plugin, and downloads the IDE, about 1.7 GB, on the first run:
+
+```bash
+./gradlew -PideaUiTests=true :open-java-format-idea-ui-tests:test
+```
+
+On Linux the IDE runs on a display of its own when `DISPLAY` is not set; that takes `xvfb` and `fluxbox`. On a Mac it
+opens on your screen and takes over the mouse and the keyboard until the test ends, and the terminal needs the
+Accessibility permission. CI runs the tests in its `idea-ui` job. The screenshots and the IDE's logs are under
+`open-java-format-idea-ui-tests/build/out/ide-tests/tests`.
+
+Without `-PideaUiTests=true` the subproject is not part of the build.
+
 ### Running CI locally
 
 The workflows run under act in Docker, so a change to `.github/workflows` can be checked before it
