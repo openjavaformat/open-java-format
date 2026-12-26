@@ -14,29 +14,38 @@
 
 package com.palantir.javaformat.intellij;
 
+import static com.google.common.collect.MoreCollectors.onlyElement;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.intellij.configurationStore.StoreUtil;
 import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.ex.ConfigurableExtensionPointUtil;
 import com.intellij.openapi.options.ex.ConfigurableWrapper;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.project.ex.ProjectManagerEx;
+import com.intellij.openapi.roots.ProjectRootManager;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor;
 import com.intellij.testFramework.fixtures.IdeaProjectTestFixture;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
+import com.intellij.ui.SimpleColoredComponent;
 import com.palantir.javaformat.intellij.PalantirJavaFormatSettings.StoredSettings;
 import java.awt.Component;
 import java.awt.Container;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JList;
+import javax.swing.JTextArea;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +60,7 @@ final class SettingsForNewProjectsTest {
     @TempDir
     private Path dir;
 
+    private final Disposable untilTheTestEnds = Disposer.newDisposable();
     private IdeaProjectTestFixture fixture;
     private Project defaultProject;
     private PalantirJavaFormatSettings defaultSettings;
@@ -72,6 +82,7 @@ final class SettingsForNewProjectsTest {
         // The default project outlives a test, and the IDE keeps it in a file.
         defaultSettings.loadState(new StoredSettings());
         saveTheDefaultProject();
+        Disposer.dispose(untilTheTestEnds);
         EdtTestUtil.runInEdtAndWait(fixture::tearDown);
     }
 
@@ -106,6 +117,33 @@ final class SettingsForNewProjectsTest {
         });
 
         withANewProject(settings -> assertThat(settings.isEnabled()).isFalse());
+    }
+
+    @Test
+    void newProjectsCanRunTheFormatterOnTheirOwnSdk() throws Throwable {
+        // The default project has no SDK, which says nothing of the projects created from it.
+        assertThat(ProjectRootManager.getInstance(defaultProject).getProjectSdk())
+                .isNull();
+        TestJdks.register("temurin-17", dir, "Eclipse Temurin 17.0.9", untilTheTestEnds);
+
+        onThePage(page -> {
+            button(page, "Enable open-java-format").setSelected(true);
+            button(page, "In a separate JVM").setSelected(true);
+            var jdk = only(page, JComboBox.class);
+            select(jdk, "Project SDK  of each new project");
+            assertThat(only(page, JTextArea.class).getText())
+                    .isEqualTo("The SDK of each new project, or the IDE's runtime where the formatter cannot run on"
+                            + " that SDK");
+
+            // A JDK of the IDE's is known here as well as in any project.
+            select(jdk, "temurin-17  Java 17");
+            assertThat(drawn(jdk, jdk.getSelectedItem())).isEqualTo("Project SDK  of each new project");
+        });
+
+        withANewProject(settings -> {
+            assertThat(settings.getFormatterMode()).isEqualTo(FormatterMode.JVM);
+            assertThat(settings.getJvmJdk()).isEqualTo(new FormatterJdk.ProjectSdk());
+        });
     }
 
     private interface Check<T> {
@@ -152,19 +190,39 @@ final class SettingsForNewProjectsTest {
         EdtTestUtil.runInEdtAndWait(() -> StoreUtil.saveSettings(defaultProject, true));
     }
 
+    private static void select(JComboBox<?> list, String text) {
+        var index = IntStream.range(0, list.getItemCount())
+                .filter(item -> text.equals(drawn(list, list.getItemAt(item))))
+                .findFirst()
+                .orElseThrow();
+        list.setSelectedIndex(index);
+    }
+
+    /** As the list draws the item, with what stands beside its name in grey. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static String drawn(JComboBox list, Object item) {
+        var drawn = (SimpleColoredComponent)
+                list.getRenderer().getListCellRendererComponent(new JList<>(), item, 0, false, false);
+        return drawn.getCharSequence(false).toString();
+    }
+
+    private static <T extends Component> T only(Component root, Class<T> type) {
+        return components(root).filter(type::isInstance).map(type::cast).collect(onlyElement());
+    }
+
     private static AbstractButton button(Component root, String text) {
-        return buttons(root)
+        return components(root)
+                .filter(AbstractButton.class::isInstance)
+                .map(AbstractButton.class::cast)
                 .filter(button -> text.equals(button.getText()))
                 .findFirst()
                 .orElseThrow();
     }
 
-    private static Stream<AbstractButton> buttons(Component root) {
-        if (root instanceof AbstractButton button) {
-            return Stream.of(button);
-        }
-        return root instanceof Container container
-                ? Arrays.stream(container.getComponents()).flatMap(SettingsForNewProjectsTest::buttons)
-                : Stream.empty();
+    private static Stream<Component> components(Component root) {
+        var children = root instanceof Container container
+                ? Arrays.stream(container.getComponents()).flatMap(SettingsForNewProjectsTest::components)
+                : Stream.<Component>empty();
+        return Stream.concat(Stream.of(root), children);
     }
 }

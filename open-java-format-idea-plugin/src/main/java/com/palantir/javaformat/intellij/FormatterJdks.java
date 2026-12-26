@@ -68,6 +68,8 @@ final class FormatterJdks {
     static Label label(Project project, FormatterJdk jdk) {
         return switch (jdk) {
             case IdeRuntime ideRuntime -> new Label("IDE runtime", "Java " + System.getProperty("java.version"));
+            case ProjectSdk projectSdk
+            when isOfEachNewProject(project, jdk) -> new Label("Project SDK", "of each new project");
             case ProjectSdk projectSdk -> {
                 var sdk = projectSdk(project);
                 yield new Label(
@@ -83,6 +85,14 @@ final class FormatterJdks {
                 yield new Label(named.name(), sdk == null ? "not found" : java(sdk));
             }
         };
+    }
+
+    /**
+     * Whether the JDK is not known yet: in the settings for new projects, the project SDK is the one each new project
+     * gets, and not the one of the default project, which often has none.
+     */
+    static boolean isOfEachNewProject(Project project, FormatterJdk jdk) {
+        return project.isDefault() && jdk instanceof ProjectSdk;
     }
 
     /**
