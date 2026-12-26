@@ -198,7 +198,7 @@ for the tests next to JDK 21 for the plugin, and downloads the IDE, about 1.7 GB
 ./gradlew -PideaUiTests=true :open-java-format-idea-ui-tests:test
 ```
 
-On Linux the IDE runs on a display of its own when `DISPLAY` is not set; that takes `xvfb` and `fluxbox`. On a Mac it
+On Linux the IDE runs on a display of its own when `DISPLAY` is not set; that takes `xvfb`. On a Mac it
 opens on your screen and takes over the mouse and the keyboard until the test ends, and the terminal needs the
 Accessibility permission. The screenshots and the IDE's logs are under
 `open-java-format-idea-ui-tests/build/out/ide-tests/tests`.

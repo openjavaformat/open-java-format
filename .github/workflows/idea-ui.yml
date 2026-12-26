@@ -52,11 +52,11 @@ jobs:
           java-version: '25'
           problem-matcher: false
 
-      # Starter runs the IDE through xvfb-run when there is no display, with fluxbox as the window manager.
+      # Starter runs the IDE through xvfb-run when there is no display.
       - name: Install a virtual display
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends xvfb fluxbox
+          sudo apt-get install --yes --no-install-recommends xvfb
 
       # The same cache as in ci.yml's `build`. The IDE is not in it: Starter keeps it in the module's build directory.
       - name: Cache Gradle's downloads
