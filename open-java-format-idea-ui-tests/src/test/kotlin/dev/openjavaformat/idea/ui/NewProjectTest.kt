@@ -15,6 +15,7 @@
 package dev.openjavaformat.idea.ui
 
 import com.intellij.driver.sdk.ManualWaitForIndicators
+import com.intellij.driver.sdk.getOpenProjects
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.openFile
 import com.intellij.driver.sdk.singleProject
@@ -61,10 +62,14 @@ class NewProjectTest : IdeTest() {
             createButton.click()
         }
 
-        ideFrame { waitFound(2.minutes) }
-        waitForIndicators(5.minutes)
-        Path(singleProject().getBasePath()).resolve("Greeting.java").writeText(UNFORMATTED)
-        openFile("Greeting.java", waitForCodeAnalysis = false)
+        // By name: until the new project opens, the one open project is the welcome screen.
+        waitFor("the new project is open", timeout = 2.minutes) {
+            getOpenProjects().singleOrNull()?.getName() == "fresh"
+        }
+        val project = singleProject()
+        waitForIndicators(project, 5.minutes)
+        Path(project.getBasePath()).resolve("Greeting.java").writeText(UNFORMATTED)
+        openFile("Greeting.java", project, waitForCodeAnalysis = false)
         ideFrame {
             val editor = codeEditor()
             assertThat(editor.text).isEqualTo(UNFORMATTED)
