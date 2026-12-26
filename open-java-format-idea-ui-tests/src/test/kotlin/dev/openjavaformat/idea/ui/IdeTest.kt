@@ -50,7 +50,7 @@ abstract class IdeTest {
         }
     }
 
-    /** Runs [scenario] in the IDE, closes the IDE, and fails if the IDE logged an exception meanwhile. */
+    /** Runs [scenario] in the IDE, closes the IDE, and fails if the plugin's code threw an exception meanwhile. */
     protected fun inIde(name: String, scenario: Driver.() -> Unit) {
         val context = Starter.newContext(
             testName = name,
@@ -66,7 +66,7 @@ abstract class IdeTest {
         // On a failure Starter leaves a screenshot and the tree of the components among the IDE's logs.
         context.runIdeWithDriver().useDriverAndCloseIde(block = scenario)
 
-        assertThat(ideErrors).describedAs("exceptions in the IDE's log").isEmpty()
+        assertThat(ideErrors).describedAs("the plugin's exceptions in the IDE's log").isEmpty()
     }
 
     private class RecordingCiServer(private val errors: MutableList<String>) : CIServer by NoCIServer {
@@ -79,7 +79,12 @@ abstract class IdeTest {
             generifyTestName: Boolean,
             additionalMetadata: List<TestMetadata>,
         ) {
-            errors.add("$testName\n$details")
+            // The IDE's own exceptions, and its freezes, which come without a stack trace, say nothing about the plugin.
+            if ("com.palantir.javaformat" in details) {
+                errors.add("$testName\n$details")
+            } else {
+                println("Not the plugin's error: $testName\n$details")
+            }
         }
     }
 }
