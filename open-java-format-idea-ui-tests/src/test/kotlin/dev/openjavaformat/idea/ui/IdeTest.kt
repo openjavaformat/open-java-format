@@ -33,6 +33,7 @@ import org.kodein.di.DI
 import org.kodein.di.bindSingleton
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.Path
+import kotlin.time.Duration.Companion.minutes
 
 /** Starts IntelliJ IDEA with the plugin this build made installed in it, and no project open. */
 abstract class IdeTest {
@@ -64,7 +65,8 @@ abstract class IdeTest {
         }
 
         // On a failure Starter leaves a screenshot and the tree of the components among the IDE's logs.
-        context.runIdeWithDriver().useDriverAndCloseIde(block = scenario)
+        // It kills the IDE after 10 minutes by default, less than a scenario's waits can add up to.
+        context.runIdeWithDriver(runTimeout = 20.minutes).useDriverAndCloseIde(block = scenario)
 
         assertThat(ideErrors).describedAs("the plugin's exceptions in the IDE's log").isEmpty()
     }
