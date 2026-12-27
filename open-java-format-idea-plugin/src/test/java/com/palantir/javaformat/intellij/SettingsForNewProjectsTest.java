@@ -109,6 +109,16 @@ final class SettingsForNewProjectsTest {
     }
 
     @Test
+    void newProjectsFormatInsideTheIdeUnlessThePageSaysOtherwise() throws Throwable {
+        onThePage(page -> button(page, "Enable open-java-format").setSelected(true));
+
+        withANewProject(settings -> {
+            assertThat(settings.isEnabled()).isTrue();
+            assertThat(settings.getFormatterMode()).isEqualTo(FormatterMode.IN_PROCESS);
+        });
+    }
+
+    @Test
     void newProjectsStartWithItOffOnceItIsUntickedAgain() throws Throwable {
         onThePage(page -> button(page, "Enable open-java-format").setSelected(true));
         onThePage(page -> {

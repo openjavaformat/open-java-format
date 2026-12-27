@@ -33,6 +33,7 @@ import org.kodein.di.DI
 import org.kodein.di.bindSingleton
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.Path
+import kotlin.io.path.readLines
 import kotlin.time.Duration.Companion.minutes
 
 /** Starts IntelliJ IDEA with the plugin this build made installed in it, and no project open. */
@@ -51,8 +52,11 @@ abstract class IdeTest {
         }
     }
 
-    /** Runs [scenario] in the IDE, closes the IDE, and fails if the plugin's code threw an exception meanwhile. */
-    protected fun inIde(name: String, scenario: Driver.() -> Unit) {
+    /**
+     * Runs [scenario] in the IDE, closes the IDE, and fails if the plugin's code threw an exception meanwhile. Returns
+     * the plugin's own lines of the IDE's log.
+     */
+    protected fun inIde(name: String, scenario: Driver.() -> Unit): List<String> {
         val context = Starter.newContext(
             testName = name,
             testCase = TestCase(IdeInfo.IdeaUltimate, NoProject).withBuildNumber(System.getProperty("idea.build")),
@@ -66,9 +70,10 @@ abstract class IdeTest {
 
         // On a failure Starter leaves a screenshot and the tree of the components among the IDE's logs.
         // It kills the IDE after 10 minutes by default, less than a scenario's waits can add up to.
-        context.runIdeWithDriver(runTimeout = 20.minutes).useDriverAndCloseIde(block = scenario)
+        val run = context.runIdeWithDriver(runTimeout = 20.minutes).useDriverAndCloseIde(block = scenario)
 
         assertThat(ideErrors).describedAs("the plugin's exceptions in the IDE's log").isEmpty()
+        return run.runContext.logsDir.resolve("idea.log").readLines().filter { "open-java-format: " in it }
     }
 
     private class RecordingCiServer(private val errors: MutableList<String>) : CIServer by NoCIServer {

@@ -45,48 +45,56 @@ class NewProjectTest : IdeTest() {
     // pauseOnIndicators would wait before every step, for the welcome screen too: that is a project, and its background
     // task stands still while the settings dialog is open.
     @OptIn(ManualWaitForIndicators::class)
-    fun formatsWithTheSettingsForNewProjects() = inIde("new-project") {
-        welcomeScreen().waitFound(2.minutes)
-        invokeAction("TemplateProjectProperties", now = false)
-        welcomeScreen().settingsDialog {
-            waitFound(30.seconds)
-            openTreeSettingsSection("Tools", "open-java-format Settings")
-            checkBoxWithName("Enable open-java-format").check()
-            okButton.click()
-            waitNotFound(30.seconds)
+    fun formatsWithTheSettingsForNewProjects() {
+        val log = inIde("new-project") {
+            welcomeScreen().waitFound(2.minutes)
+            invokeAction("TemplateProjectProperties", now = false)
+            welcomeScreen().settingsDialog {
+                waitFound(30.seconds)
+                openTreeSettingsSection("Tools", "open-java-format Settings")
+                checkBoxWithName("Enable open-java-format").check()
+                okButton.click()
+                waitNotFound(30.seconds)
+            }
+
+            // Not through the New button: its menu sometimes closes before the item is clicked.
+            invokeAction("NewProject", now = false)
+            ui.newProjectDialog {
+                waitFound(30.seconds)
+                chooseProjectType("Empty Project")
+                setProjectName("fresh")
+                createButton.click()
+            }
+
+            // By name: until the new project opens, the one open project is the welcome screen.
+            waitFor("the new project is open", timeout = 2.minutes) {
+                getOpenProjects().singleOrNull()?.getName() == "fresh"
+            }
+            val project = singleProject()
+            waitForIndicators(project, 5.minutes)
+            val file = Path(project.getBasePath()).resolve("Greeting.java")
+            file.writeText(UNFORMATTED)
+            // Once the IDE has read the directory, it learns of a new file only from the system's file watcher, and
+            // that did not report this one in time once. This looks on the disk.
+            service<VirtualFileManager>().refreshAndFindFileByUrl("file://$file")
+            openFile("Greeting.java", project, waitForCodeAnalysis = false)
+            ideFrame {
+                val editor = codeEditor()
+                // The document and not editor.text, which looks for the editor in the window again on every read.
+                val document = editor.document
+                assertThat(document.getText()).isEqualTo(UNFORMATTED)
+                // On the editor itself: the action is disabled while the focus is elsewhere.
+                invokeAction("ReformatCode", component = editor.component)
+                waitFor("the file is reformatted", timeout = 1.minutes) { document.getText() != UNFORMATTED }
+                assertThat(document.getText()).isEqualTo(FORMATTED)
+            }
         }
 
-        // Not through the New button: its menu sometimes closes before the item is clicked.
-        invokeAction("NewProject", now = false)
-        ui.newProjectDialog {
-            waitFound(30.seconds)
-            chooseProjectType("Empty Project")
-            setProjectName("fresh")
-            createButton.click()
-        }
-
-        // By name: until the new project opens, the one open project is the welcome screen.
-        waitFor("the new project is open", timeout = 2.minutes) {
-            getOpenProjects().singleOrNull()?.getName() == "fresh"
-        }
-        val project = singleProject()
-        waitForIndicators(project, 5.minutes)
-        val file = Path(project.getBasePath()).resolve("Greeting.java")
-        file.writeText(UNFORMATTED)
-        // Once the IDE has read the directory, it learns of a new file only from the system's file watcher, and that did
-        // not report this one in time once. This looks on the disk.
-        service<VirtualFileManager>().refreshAndFindFileByUrl("file://$file")
-        openFile("Greeting.java", project, waitForCodeAnalysis = false)
-        ideFrame {
-            val editor = codeEditor()
-            // The document and not editor.text, which looks for the editor in the window again on every read.
-            val document = editor.document
-            assertThat(document.getText()).isEqualTo(UNFORMATTED)
-            // On the editor itself: the action is disabled while the focus is elsewhere.
-            invokeAction("ReformatCode", component = editor.component)
-            waitFor("the file is reformatted", timeout = 1.minutes) { document.getText() != UNFORMATTED }
-            assertThat(document.getText()).isEqualTo(FORMATTED)
-        }
+        // The page was left at its default mode. Where that cannot run, the plugin formats in a JVM of its own, with
+        // the same result, and only the log tells.
+        assertThat(log)
+            .anyMatch { "using in-process formatter" in it }
+            .noneMatch { "in a JVM of its own" in it }
     }
 
     @Remote("com.intellij.openapi.vfs.VirtualFileManager")
