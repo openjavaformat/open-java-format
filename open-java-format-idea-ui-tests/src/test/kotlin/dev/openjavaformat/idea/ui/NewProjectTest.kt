@@ -80,7 +80,8 @@ class NewProjectTest : IdeTest() {
             openFile("Greeting.java", project, waitForCodeAnalysis = false)
             ideFrame {
                 val editor = codeEditor()
-                // The document and not editor.text, which looks for the editor in the window again on every read.
+                // The document and not editor.text, which looks for the editor in the window again whenever the one
+                // it found is not showing.
                 val document = editor.document
                 assertThat(document.getText()).isEqualTo(UNFORMATTED)
                 // On the editor itself: the action is disabled while the focus is elsewhere.
