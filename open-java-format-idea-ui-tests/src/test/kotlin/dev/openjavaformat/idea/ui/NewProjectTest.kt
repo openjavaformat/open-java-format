@@ -74,8 +74,8 @@ class NewProjectTest : IdeTest() {
             waitForIndicators(project, 5.minutes)
             val file = Path(project.getBasePath()).resolve("Greeting.java")
             file.writeText(UNFORMATTED)
-            // Once the IDE has read the directory, it learns of a new file only from the system's file watcher, and
-            // that did not report this one in time once. This looks on the disk.
+            // Once the IDE has read the directory, it learns of a new file only from the system's file watcher or a
+            // refresh in the background, and neither reported this one in time once. This looks on the disk.
             service<VirtualFileManager>().refreshAndFindFileByUrl("file://$file")
             openFile("Greeting.java", project, waitForCodeAnalysis = false)
             ideFrame {
