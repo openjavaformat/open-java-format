@@ -18,11 +18,14 @@ import com.intellij.driver.sdk.ManualWaitForIndicators
 import com.intellij.driver.sdk.isPluginLoaded
 import com.intellij.driver.sdk.ui.components.UiComponent.Companion.waitFound
 import com.intellij.driver.sdk.ui.components.common.welcomeScreen
+import com.intellij.driver.sdk.ui.components.elements.accessibleList
 import com.intellij.driver.sdk.ui.components.elements.dialog
+import com.intellij.driver.sdk.ui.components.elements.fileChooser
 import com.intellij.driver.sdk.ui.components.settings.openPluginsSettings
 import com.intellij.driver.sdk.ui.components.settings.pluginsPage
 import com.intellij.driver.sdk.ui.ui
 import com.intellij.driver.sdk.waitForIndicators
+import com.intellij.driver.sdk.withRetries
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.minutes
@@ -46,7 +49,15 @@ class InstallTest : IdeTest() {
             openPluginsSettings()
             welcomeScreen().pluginsPage {
                 waitFound(30.seconds)
-                openGearSettingsPopup().installPluginFromDisk(pluginZip)
+                openGearSettingsPopup().accessibleList().clickItem("Install Plugin from Disk")
+                ui.fileChooser({ byAccessibleName("Choose Plugin File") }) {
+                    // The dialog selects a folder of its own some time after it opens, or never. If that comes after
+                    // the file is chosen, OK does nothing and the dialog stays: the file has to be chosen again.
+                    withRetries("Choose the plugin's zip", times = 3) {
+                        openPath(pluginZip)
+                        waitNotFound(15.seconds)
+                    }
+                }
                 ui.dialog(title = "Third-Party Plugins Notice") {
                     waitFound(30.seconds)
                     pressButton("Accept")
