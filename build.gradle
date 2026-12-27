@@ -125,6 +125,9 @@ def ktlintCheck = tasks.register('ktlintCheck', JavaExec) {
 
     classpath = configurations.ktlint
     mainClass = 'com.pinterest.ktlint.Main'
+    // So that `check ktlintFormat` checks what ktlintFormat left.
+    mustRunAfter 'ktlintFormat'
+
     args '--relative', '--reporter=plain', "--reporter=plain,output=${report.get().asFile}", '*/src/**/*.kt'
 }
 
