@@ -46,7 +46,10 @@ class InstallTest : IdeTest() {
                 }
                 checkAnyRestartBtnForPlugin(PLUGIN)
             }
-            ui.dialog(title = "Plugins").okButton.click()
+            ui.dialog(title = "Plugins") {
+                okButton.click()
+                waitNotFound(30.seconds)
+            }
         }
 
         // The IDE is closed and started here, and not with its Restart button: the test is connected to one process.
