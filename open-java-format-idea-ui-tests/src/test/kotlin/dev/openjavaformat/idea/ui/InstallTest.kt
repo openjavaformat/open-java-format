@@ -14,6 +14,7 @@
 
 package dev.openjavaformat.idea.ui
 
+import com.intellij.driver.sdk.ManualWaitForIndicators
 import com.intellij.driver.sdk.isPluginLoaded
 import com.intellij.driver.sdk.ui.components.UiComponent.Companion.waitFound
 import com.intellij.driver.sdk.ui.components.common.welcomeScreen
@@ -21,6 +22,7 @@ import com.intellij.driver.sdk.ui.components.elements.dialog
 import com.intellij.driver.sdk.ui.components.settings.openPluginsSettings
 import com.intellij.driver.sdk.ui.components.settings.pluginsPage
 import com.intellij.driver.sdk.ui.ui
+import com.intellij.driver.sdk.waitForIndicators
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.minutes
@@ -28,6 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class InstallTest : IdeTest() {
     /** The plugin installed from its zip on the Plugins page is there after a restart, and formats. */
+    @OptIn(ManualWaitForIndicators::class)
     @Test
     fun formatsOnceInstalledFromDisk() {
         val ide = newIde("install")
@@ -35,6 +38,10 @@ class InstallTest : IdeTest() {
         ide.run("install") {
             welcomeScreen().waitFound(2.minutes)
             assertThat(isPluginLoaded(PLUGIN)).isFalse()
+
+            // The welcome screen is a project, and the IDE looks for sources in it. If the Plugins page opens on top of
+            // that, the installation and the project's setup wait for each other for good.
+            waitForIndicators(2.minutes)
 
             openPluginsSettings()
             welcomeScreen().pluginsPage {
