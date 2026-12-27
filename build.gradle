@@ -97,3 +97,49 @@ subprojects {
         testImplementation platform(libs.junit.bom)
     }
 }
+
+// Kotlin is formatted with ktlint, in the style .editorconfig sets. The tasks are the root project's and not those of
+// the module with the Kotlin code, which is part of the build only with -PideaUiTests=true: `check` covers it anyway.
+configurations {
+    ktlint {
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    ktlint libs.ktlint.cli
+}
+
+def kotlinSources = fileTree(projectDir) {
+    include '*/src/**/*.kt'
+}
+
+def ktlintCheck = tasks.register('ktlintCheck', JavaExec) {
+    group = 'verification'
+    description = 'Checks the format of the Kotlin code.'
+
+    def report = layout.buildDirectory.file('reports/ktlint/ktlint.txt')
+    inputs.files(kotlinSources).withPropertyName('sources').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('.editorconfig').withPropertyName('style').withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(report).withPropertyName('report')
+
+    classpath = configurations.ktlint
+    mainClass = 'com.pinterest.ktlint.Main'
+    // So that `check ktlintFormat` checks what ktlintFormat left.
+    mustRunAfter 'ktlintFormat'
+
+    args '--relative', '--reporter=plain', "--reporter=plain,output=${report.get().asFile}", '*/src/**/*.kt'
+}
+
+tasks.register('ktlintFormat', JavaExec) {
+    group = 'formatting'
+    description = 'Formats the Kotlin code.'
+
+    classpath = configurations.ktlint
+    mainClass = 'com.pinterest.ktlint.Main'
+    args '--relative', '--format', '*/src/**/*.kt'
+}
+
+tasks.named('check') {
+    dependsOn ktlintCheck
+}

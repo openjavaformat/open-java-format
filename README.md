@@ -144,8 +144,11 @@ fixes made the output differ from upstream, that numbering lost its meaning.
 
 ```bash
 mise trust && mise install
-./gradlew check     # what the CI build job runs: the tests, Checkstyle and forbidden-apis
+./gradlew check     # what the CI build job runs: the tests, Checkstyle, forbidden-apis and ktlint
 ```
+
+The Kotlin code, which is the IntelliJ plugin's UI tests, is formatted with [ktlint](https://pinterest.github.io/ktlint/):
+`./gradlew ktlintFormat` formats it, `./gradlew ktlintCheck` is the part of `check` that fails when it is not.
 
 `-PjavaRuntime=25` runs the same tests on JDK 25, as CI's `jdk` jobs do for 25, 26 and 27, and for
 the early-access builds of 28, where value classes are a preview feature and the `value` modifier
@@ -190,7 +193,7 @@ Without `-Pwasm=true` the subproject is not part of the build at all: it compile
 
 ### IntelliJ plugin in a real IDE
 
-`open-java-format-idea-ui-tests` installs the built plugin into IntelliJ IDEA and clicks through it, with JetBrains'
+`open-java-format-idea-ui-tests` runs the built plugin in IntelliJ IDEA and clicks through it, with JetBrains'
 [Starter and Driver](https://plugins.jetbrains.com/docs/intellij/integration-tests-intro.html). It needs a JDK 25
 for the tests next to JDK 21 for the plugin, and downloads the IDE, about 1.7 GB, on the first run:
 
@@ -198,8 +201,17 @@ for the tests next to JDK 21 for the plugin, and downloads the IDE, about 1.7 GB
 ./gradlew -PideaUiTests=true :open-java-format-idea-ui-tests:test
 ```
 
+| Test | What it does in the IDE |
+|---|---|
+| `InstallTest` | installs the plugin's zip from the Plugins page, starts the IDE again, and formats |
+| `NewProjectTest` | turns the plugin on in Settings for New Projects, and formats in a project created after that |
+| `SwitchTest` | turns the plugin on and off again, and formats each time |
+| `ModesTest` | formats in the IDE process and in a separate JVM, and chooses the native binary without one to run |
+
+`--tests '*ModesTest'` runs one of them.
+
 On Linux the IDE runs on a display of its own when `DISPLAY` is not set; that takes `xvfb`. On a Mac it
-opens on your screen and takes over the mouse and the keyboard until the test ends, and the terminal needs the
+opens on your screen and takes over the mouse and the keyboard until the tests end, and the terminal needs the
 Accessibility permission. The screenshots and the IDE's logs are under
 `open-java-format-idea-ui-tests/build/out/ide-tests/tests`.
 

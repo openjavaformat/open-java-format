@@ -19,6 +19,7 @@ import com.intellij.ide.starter.ci.CIServer
 import com.intellij.ide.starter.ci.NoCIServer
 import com.intellij.ide.starter.di.di
 import com.intellij.ide.starter.driver.engine.runIdeWithDriver
+import com.intellij.ide.starter.ide.IDETestContext
 import com.intellij.ide.starter.models.IdeInfo
 import com.intellij.ide.starter.models.TestCase
 import com.intellij.ide.starter.path.GlobalPaths
@@ -36,7 +37,7 @@ import kotlin.io.path.Path
 import kotlin.io.path.readLines
 import kotlin.time.Duration.Companion.minutes
 
-/** Starts IntelliJ IDEA with the plugin this build made installed in it, and no project open. */
+/** Starts IntelliJ IDEA with no project open, by default with the plugin this build made installed in it. */
 abstract class IdeTest {
     private val ideErrors = CopyOnWriteArrayList<String>()
 
@@ -52,25 +53,38 @@ abstract class IdeTest {
         }
     }
 
-    /**
-     * Runs [scenario] in the IDE, closes the IDE, and fails if the plugin's code threw an exception meanwhile. Returns
-     * the lines of the IDE's log with the plugin's "open-java-format: " in them.
-     */
-    protected fun inIde(name: String, scenario: Driver.() -> Unit): List<String> {
-        val context = Starter.newContext(
-            testName = name,
-            testCase = TestCase(IdeInfo.IdeaUltimate, NoProject).withBuildNumber(System.getProperty("idea.build")),
-        )
-        PluginConfigurator(context).installPluginFromPath(Path(System.getProperty("plugin.zip")))
-        context.applyVMOptionsPatch {
-            withXmx(2048)
-            addSystemProperty("idea.trust.all.projects", true)
-            addSystemProperty("ide.show.tips.on.startup.default.value", false)
-        }
+    /** The zip with the plugin this build made. */
+    protected val pluginZip = Path(System.getProperty("plugin.zip"))
 
+    /** Runs [scenario] in a new IDE with the plugin in it, as [run] does. */
+    protected fun inIde(name: String, scenario: Driver.() -> Unit): List<String> {
+        val ide = newIde(name)
+        PluginConfigurator(ide).installPluginFromPath(pluginZip)
+        return ide.run(scenario = scenario)
+    }
+
+    /** An IDE with settings of its own and without the plugin. */
+    protected fun newIde(name: String): IDETestContext = Starter.newContext(
+        testName = name,
+        testCase = TestCase(IdeInfo.IdeaUltimate, NoProject).withBuildNumber(System.getProperty("idea.build")),
+    ).applyVMOptionsPatch {
+        withXmx(2048)
+        addSystemProperty("idea.trust.all.projects", true)
+        addSystemProperty("ide.show.tips.on.startup.default.value", false)
+    }
+
+    /**
+     * Starts the IDE, runs [scenario] in it, closes it, and fails if the plugin's code threw an exception meanwhile.
+     * Returns the lines of the IDE's log with the plugin's "open-java-format: " in them.
+     *
+     * An IDE that runs again keeps its settings and its plugins, and needs another [launchName], which the logs are
+     * under.
+     */
+    protected fun IDETestContext.run(launchName: String = "", scenario: Driver.() -> Unit): List<String> {
         // On a failure Starter leaves a screenshot and the tree of the components among the IDE's logs.
         // It kills the IDE after 10 minutes by default, less than a scenario's waits can add up to.
-        val run = context.runIdeWithDriver(runTimeout = 20.minutes).useDriverAndCloseIde(block = scenario)
+        val run = runIdeWithDriver(runTimeout = 20.minutes, launchName = launchName)
+            .useDriverAndCloseIde(block = scenario)
 
         assertThat(ideErrors).describedAs("the plugin's exceptions in the IDE's log").isEmpty()
         return run.runContext.logsDir.resolve("idea.log").readLines().filter { "open-java-format: " in it }
