@@ -57,9 +57,8 @@ class ModesTest : IdeTest() {
         }
 
         // The text is the same in every mode, so only the log tells which one ran.
-        assertThat(log)
-            .anyMatch { "using in-process formatter" in it }
-            .anyMatch { "using Java-based formatter on" in it }
-            .noneMatch { "in a JVM of its own" in it }
+        assertThat(log.mapNotNull { Regex("using (in-process|Java-based|native)").find(it)?.groupValues[1] })
+            .containsExactly("in-process", "Java-based")
+        assertThat(log).noneMatch { "in a JVM of its own" in it }
     }
 }
