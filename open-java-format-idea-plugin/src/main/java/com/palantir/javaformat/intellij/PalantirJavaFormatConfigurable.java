@@ -227,6 +227,7 @@ class PalantirJavaFormatConfigurable extends BaseConfigurable implements Searcha
         // A JDK that stopped being usable since it was chosen: the list lets no other such one be chosen.
         if (enable.isSelected()
                 && mode == FormatterMode.JVM
+                && !FormatterJdks.isOfEachNewProject(project, selectedJdk())
                 && FormatterJdks.resolve(project, selectedJdk()) instanceof Unusable unusable) {
             throw new ConfigurationException("Choose another JDK: " + unusable.reason());
         }
@@ -348,7 +349,8 @@ class PalantirJavaFormatConfigurable extends BaseConfigurable implements Searcha
             var jdkChoice = new JdkChoice(
                     choice,
                     FormatterJdks.label(project, choice),
-                    FormatterJdks.resolve(project, choice) instanceof Usable);
+                    FormatterJdks.isOfEachNewProject(project, choice)
+                            || FormatterJdks.resolve(project, choice) instanceof Usable);
             jdks.addElement(jdkChoice);
             if (choice.equals(stored)) {
                 jdks.show(jdkChoice);
@@ -392,6 +394,9 @@ class PalantirJavaFormatConfigurable extends BaseConfigurable implements Searcha
                         embeddedNativeImage.status(pluginVersion()) instanceof Status.NoImageForPlatform
                                 ? "Choose a native binary: none is published for this platform"
                                 : "Need to download version " + pluginVersion() + " from Maven Central";
+                    case FormatterSelection.SeparateJvm jvm
+                    when FormatterJdks.isOfEachNewProject(project, selectedJdk()) ->
+                        "The SDK of each new project, or the IDE's runtime where the formatter cannot run on that SDK";
                     case FormatterSelection.SeparateJvm jvm -> separateJvmText(jvm);
                 });
     }
@@ -465,7 +470,10 @@ class PalantirJavaFormatConfigurable extends BaseConfigurable implements Searcha
         return FormBuilder.createFormBuilder().setFormLeftIndent(JBUI.scale(20));
     }
 
-    /** usable: whether the formatter can run on it, which only Java 21 or later that is on this machine can. */
+    /**
+     * usable: whether the formatter can run on it, which only Java 21 or later that is on this machine can. The SDK of
+     * each new project counts as usable, since it is not known yet.
+     */
     private record JdkChoice(FormatterJdk jdk, FormatterJdks.Label label, boolean usable) {}
 
     /** Lets a JDK be chosen only if the formatter can run on it. The others stay in the list, greyed. */

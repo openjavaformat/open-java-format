@@ -1,0 +1,81 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+buildscript {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21'
+    }
+}
+
+apply plugin: 'org.jetbrains.kotlin.jvm'
+
+description = 'Tests that install the built plugin into a real IntelliJ IDEA and use it as a person would'
+
+// Starter downloads and starts the IDE, Driver clicks in it. Both are released with the IDE under its build number, so
+// this is the IDE under test too.
+def ideaBuild = '263.9005.84'
+
+repositories {
+    maven { url = 'https://www.jetbrains.com/intellij-repository/releases' }
+    maven { url = 'https://packages.jetbrains.team/maven/p/ij/intellij-dependencies' }
+}
+
+// Starter is compiled for Java 25, unlike the plugin it installs.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_25
+    }
+}
+
+configurations {
+    // ide-starter-squashed holds the classes of all of these.
+    testRuntimeClasspath {
+        exclude group: 'com.jetbrains.intellij.platform'
+        exclude group: 'com.jetbrains.intellij.tools', module: 'ide-starter'
+        exclude group: 'com.jetbrains.intellij.tools', module: 'ide-util-common'
+        // Starter calls methods that only JetBrains' build of the coroutines has.
+        exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-coroutines-core'
+        exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-coroutines-core-jvm'
+    }
+}
+
+dependencies {
+    testImplementation "com.jetbrains.intellij.tools:ide-starter-squashed:${ideaBuild}"
+    testImplementation "com.jetbrains.intellij.tools:ide-starter-junit5:${ideaBuild}"
+    testImplementation "com.jetbrains.intellij.tools:ide-starter-driver:${ideaBuild}"
+    testImplementation "com.jetbrains.intellij.tools:ide-starter-product-idea-ultimate:${ideaBuild}"
+    testImplementation "com.jetbrains.intellij.driver:driver-client:${ideaBuild}"
+    testImplementation "com.jetbrains.intellij.driver:driver-model:${ideaBuild}"
+    testImplementation "com.jetbrains.intellij.driver:driver-sdk:${ideaBuild}"
+    testImplementation 'org.kodein.di:kodein-di-jvm:7.33.0'
+    testImplementation libs.assertj
+}
+
+evaluationDependsOn(':open-java-format-idea-plugin')
+def buildPlugin = project(':open-java-format-idea-plugin').tasks.named('buildPlugin')
+
+tasks.named('test') {
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    // Starter unpacks the IDE with the platform's own file system, which extends the JDK's.
+    jvmArgs '--add-exports=java.base/sun.nio.fs=ALL-UNNAMED', '--add-opens=java.base/sun.nio.fs=ALL-UNNAMED'
+    // One IDE at a time: two would fight for the keyboard focus.
+    systemProperty 'junit.jupiter.execution.parallel.enabled', 'false'
+    systemProperty 'idea.build', ideaBuild
+    systemProperty 'ui.tests.home', layout.buildDirectory.get().asFile.path
+    def zip = buildPlugin.flatMap { it.archiveFile }
+    // Without this the tests are up to date after a change in the plugin.
+    inputs.file(zip).withPropertyName('plugin')
+    doFirst {
+        systemProperty 'plugin.zip', zip.get().asFile.path
+    }
+    testLogging.showStandardStreams = true
+}

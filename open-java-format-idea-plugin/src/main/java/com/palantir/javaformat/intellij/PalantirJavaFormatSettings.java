@@ -69,9 +69,9 @@ public class PalantirJavaFormatSettings implements PersistentStateComponent<Pala
     }
 
     /**
-     * The state that switches the plugin off. The default settings (inherited by new projects) are either 'enabled' or
-     * 'show notification'. There's no way to default new projects to disabled. If someone wants that, we can add
-     * another checkbox, I suppose.
+     * The state that switches the plugin off. The default project, whose settings new projects inherit, goes back to
+     * having no choice stored, and {@link InitialConfigurationStartupActivity} switches the plugin off in a project
+     * that opens without one.
      */
     static EnabledState disabledState(Project project) {
         return project.isDefault() ? EnabledState.UNKNOWN : EnabledState.DISABLED;

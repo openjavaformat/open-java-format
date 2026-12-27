@@ -205,6 +205,17 @@ final class PalantirJavaFormatConfigurableTest {
     }
 
     @Test
+    void greysTheProjectSdkOutInAProjectWithoutOne() throws Throwable {
+        TestJdks.setProjectSdk(fixture.getProject(), null, untilTheTestEnds);
+
+        EdtTestUtil.runInEdtAndWait(() -> {
+            configurable.reset();
+            jdk().setSelectedIndex(jdkLabels().indexOf("Project SDK"));
+            assertThat(selectedJdkLabel()).isEqualTo("IDE runtime");
+        });
+    }
+
+    @Test
     void readsAndWritesTheJdk() throws Throwable {
         TestJdks.running("this-jdk", untilTheTestEnds);
         settings.setFormatterMode(FormatterMode.JVM);

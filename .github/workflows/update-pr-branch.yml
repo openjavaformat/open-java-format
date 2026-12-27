@@ -8,7 +8,7 @@ on:
     branches: ['21.X.X']
   # A pull request that is behind when it is approved or built does not wait for the schedule. No code of it is run.
   workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: [Approve and auto-merge, CI, CodeQL]
+    workflows: [Approve and auto-merge, CI, CodeQL, IntelliJ UI tests]
     types: [completed]
   schedule:
     - cron: "32 * * * *" # catches stuck pull requests

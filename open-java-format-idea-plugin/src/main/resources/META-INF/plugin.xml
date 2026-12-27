@@ -29,11 +29,12 @@
             implementation="com.palantir.javaformat.intellij.PalantirJavaFormatFormattingService"/>
     <codeStyleSettingsModifier
             implementation="com.palantir.javaformat.intellij.PalantirJavaFormatCodeStyleSettingsModifier"/>
+    <!-- Also under New Projects Setup, Settings for New Projects: the IDE copies what is set there into each project
+         it creates (#374). -->
     <projectConfigurable parentId="tools"
                          instance="com.palantir.javaformat.intellij.PalantirJavaFormatConfigurable"
                          id="open-java-format.settings"
-                         displayName="open-java-format Settings"
-                         nonDefaultProject="true"/>
+                         displayName="open-java-format Settings"/>
     <projectService serviceImplementation="com.palantir.javaformat.intellij.PalantirJavaFormatSettings"/>
     <postStartupActivity implementation="com.palantir.javaformat.intellij.InitialConfigurationStartupActivity"/>
     <postStartupActivity implementation="com.palantir.javaformat.intellij.NativeImageNoticeStartupActivity"/>

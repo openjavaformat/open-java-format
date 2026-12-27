@@ -1,9 +1,10 @@
 name: Approve and auto-merge
 
 # The required check approve is red until github-actions has approved the pull request. It does so for
-# Dependabot's patch and minor updates and for openjavaformat-bot's pull requests at once, and for everything
-# else when abashev comments "approve". Every pull request into 21.X.X or 17.X.X gets auto-merge when it is
-# opened, and update-pr-branch.yml keeps an approved one up to date. The approval covers later pushes too.
+# Dependabot's patch and minor updates, those of the UI tests' dependencies aside, and for openjavaformat-bot's
+# pull requests at once, and for everything else when abashev comments "approve". Every pull request into 21.X.X
+# or 17.X.X gets auto-merge when it is opened, and update-pr-branch.yml keeps an approved one up to date. The
+# approval covers later pushes too.
 #
 # This file is the same in both lines: GitHub takes the jobs approve and auto-merge from the pull request merged
 # into its line, and the job comment from 21.X.X, the default branch.
@@ -40,11 +41,15 @@ jobs:
         continue-on-error: true
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
 
+      # Not the dependencies of the UI tests, Kotlin among them: the required check `build` does not compile that module.
       - name: Approve Dependabot's patch and minor updates and the bot's pull requests
         if: >-
           github.event.pull_request.user.login == 'openjavaformat-bot[bot]' ||
-          contains(fromJSON('["version-update:semver-patch", "version-update:semver-minor"]'),
-          steps.dependabot.outputs.update-type)
+          (contains(fromJSON('["version-update:semver-patch", "version-update:semver-minor"]'),
+          steps.dependabot.outputs.update-type) &&
+          !contains(steps.dependabot.outputs.dependency-names, 'com.jetbrains.intellij') &&
+          !contains(steps.dependabot.outputs.dependency-names, 'org.jetbrains.kotlin') &&
+          !contains(steps.dependabot.outputs.dependency-names, 'org.kodein.di'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr review "$PR" --approve
