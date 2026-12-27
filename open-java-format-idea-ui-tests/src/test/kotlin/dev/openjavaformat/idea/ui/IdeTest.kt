@@ -54,7 +54,7 @@ abstract class IdeTest {
 
     /**
      * Runs [scenario] in the IDE, closes the IDE, and fails if the plugin's code threw an exception meanwhile. Returns
-     * the plugin's own lines of the IDE's log.
+     * the lines of the IDE's log with the plugin's "open-java-format: " in them.
      */
     protected fun inIde(name: String, scenario: Driver.() -> Unit): List<String> {
         val context = Starter.newContext(
