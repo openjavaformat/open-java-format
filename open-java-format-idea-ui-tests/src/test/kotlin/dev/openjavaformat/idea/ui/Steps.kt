@@ -135,6 +135,8 @@ internal fun Driver.newProjectWithJavaFile(name: String) {
     // refresh in the background, and neither reported this one in time once. This looks on the disk.
     service<VirtualFileManager>().refreshAndFindFileByUrl("file://$file")
     openFile("Greeting.java", project, waitForCodeAnalysis = false)
+    // Here and not only in reformatted(), which puts the text back when it is another one.
+    assertThat(ideFrame().codeEditor().document.getText()).isEqualTo(UNFORMATTED)
 }
 
 /** What Reformat Code makes of [UNFORMATTED] in the open editor, whatever the editor had in it. */
