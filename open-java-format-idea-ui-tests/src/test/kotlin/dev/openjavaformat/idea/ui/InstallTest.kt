@@ -53,7 +53,7 @@ class InstallTest : IdeTest() {
         }
 
         // The IDE is closed and started here, and not with its Restart button: the test is connected to one process.
-        ide.run("restarted") {
+        val log = ide.run("restarted") {
             welcomeScreen().waitFound(2.minutes)
             assertThat(isPluginLoaded(PLUGIN)).isTrue()
 
@@ -61,6 +61,10 @@ class InstallTest : IdeTest() {
             formatterSettings { enablePlugin.check() }
             assertThat(reformatted()).isEqualTo(FORMATTED)
         }
+
+        assertThat(log)
+            .anyMatch { "using in-process formatter" in it }
+            .noneMatch { "in a JVM of its own" in it }
     }
 
     private companion object {
