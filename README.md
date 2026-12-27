@@ -144,8 +144,11 @@ fixes made the output differ from upstream, that numbering lost its meaning.
 
 ```bash
 mise trust && mise install
-./gradlew check     # what the CI build job runs: the tests, Checkstyle and forbidden-apis
+./gradlew check     # what the CI build job runs: the tests, Checkstyle, forbidden-apis and ktlint
 ```
+
+The Kotlin code, which is the IntelliJ plugin's UI tests, is formatted with [ktlint](https://pinterest.github.io/ktlint/):
+`./gradlew ktlintFormat` formats it, `./gradlew ktlintCheck` is the part of `check` that fails when it is not.
 
 `-PjavaRuntime=25` runs the same tests on JDK 25, as CI's `jdk` jobs do for 25, 26 and 27, and for
 the early-access builds of 28, where value classes are a preview feature and the `value` modifier

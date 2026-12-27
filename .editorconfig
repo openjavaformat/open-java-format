@@ -1,0 +1,6 @@
+root = true
+
+# How ktlint formats Kotlin: ./gradlew ktlintFormat. Java is formatted by open-java-format, which reads nothing here.
+[*.{kt,kts}]
+ktlint_code_style = intellij_idea
+max_line_length = 120

@@ -1,7 +1,8 @@
 # Working in this repository
 
 Building and testing: the README's "Building and testing locally" section. Gradle runs on the Temurin 21 that
-`mise install` provides, `./gradlew check` is what CI runs, and `./gradlew formatDiff` formats the files you changed.
+`mise install` provides, `./gradlew check` is what CI runs, and `./gradlew formatDiff` formats the Java files you
+changed; `./gradlew ktlintFormat` formats the Kotlin ones.
 
 ## Conventions for new code
 
