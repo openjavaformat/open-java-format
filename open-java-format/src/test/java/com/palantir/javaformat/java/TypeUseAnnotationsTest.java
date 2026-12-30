@@ -132,12 +132,27 @@ final class TypeUseAnnotationsTest {
                 "import static org.jspecify.annotations.Nullable.*;",
                 // An annotation of another library, which wins over the import of a package.
                 "import org.jetbrains.annotations.Nullable;",
-                "import org.jspecify.annotations.*; import javax.annotation.Nullable;"
+                "import org.jspecify.annotations.*; import javax.annotation.Nullable;",
+                // A static import can be one of a nested type.
+                "import org.jspecify.annotations.*; import static com.acme.Outer.Nullable;"
             })
     void leavesAnnotationsOfTheSameNameFromElsewhere(String imports) throws FormatterException {
         var source = imports + " class A { @Nullable public String a; }";
 
         assertMoved(source, source);
+    }
+
+    /** Next to the import of a type, a static import of the same name can only be one of a method or a field. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "import org.jspecify.annotations.Nullable; import static com.acme.Outer.Nullable;",
+                "import static com.acme.Outer.Nullable; import org.jspecify.annotations.Nullable;"
+            })
+    void knowsAnnotationsNextToAStaticImportOfTheirName(String imports) throws FormatterException {
+        assertMoved(
+                imports + " class A { @Nullable public String a; }",
+                imports + " class A { public @Nullable String a; }");
     }
 
     @Test

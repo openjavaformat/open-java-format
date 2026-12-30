@@ -240,11 +240,11 @@ final class TypeUseAnnotations {
         var importedPackages = new HashSet<String>();
         for (ImportTree importTree : unit.getImports()) {
             var name = importTree.getQualifiedIdentifier().toString();
-            if (importTree.isStatic()) {
-                continue;
-            }
             if (name.endsWith(".*")) {
                 importedPackages.add(packageName(name));
+            } else if (importTree.isStatic()) {
+                // Of a nested type perhaps, but if the name is imported as a type too, of a method or a field.
+                importedTypes.putIfAbsent(simpleName(name), name);
             } else {
                 importedTypes.put(simpleName(name), name);
             }
