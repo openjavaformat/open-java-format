@@ -1,0 +1,45 @@
+# A type-use annotation is part of the type of a pattern variable too (#382); `var` is no type to move next to.
+----------
+import org.jspecify.annotations.Nullable;
+
+class Patterns {
+    record Box(@Nullable Object value) {}
+
+    int size(Object o) {
+        if (o instanceof @Nullable final String s) {
+            return s.length();
+        }
+        if (o instanceof Box(@Nullable final String s) && s != null) {
+            return s.length();
+        }
+        return switch (o) {
+            case Box(@Nullable final Integer i) -> i;
+            case Box(final @Nullable Long l) -> 1;
+            case Box(@Nullable final var v) -> 2;
+            case @Nullable final Integer i -> i;
+            default -> 0;
+        };
+    }
+}
+----------
+import org.jspecify.annotations.Nullable;
+
+class Patterns {
+    record Box(@Nullable Object value) {}
+
+    int size(Object o) {
+        if (o instanceof final @Nullable String s) {
+            return s.length();
+        }
+        if (o instanceof Box(final @Nullable String s) && s != null) {
+            return s.length();
+        }
+        return switch (o) {
+            case Box(final @Nullable Integer i) -> i;
+            case Box(final @Nullable Long l) -> 1;
+            case Box(@Nullable final var v) -> 2;
+            case final @Nullable Integer i -> i;
+            default -> 0;
+        };
+    }
+}

@@ -79,12 +79,20 @@ final class TypeUseAnnotationsTest {
                 "@Nullable public A() {}",
                 "@Nullable public class B {}",
                 "void a() { @Nullable final var b = 1; }",
+                "enum E { @Nullable @Deprecated B }",
                 "@Deprecated public String a;"
             })
     void leavesOtherAnnotationsWhereTheyAre(String member) throws FormatterException {
         var source = IMPORTS + "class A { " + member + " }";
 
         assertMoved(source, source);
+    }
+
+    @Test
+    void movesFromTheStartOfTheText() throws FormatterException {
+        assertMoved(
+                "@org.jspecify.annotations.Nullable static String a() {} void main() {}",
+                "static @org.jspecify.annotations.Nullable String a() {} void main() {}");
     }
 
     /** javac does not accept an annotation after the type parameters of a method outside of any class. */
