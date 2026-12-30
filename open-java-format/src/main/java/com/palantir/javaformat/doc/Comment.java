@@ -168,7 +168,8 @@ public final class Comment extends Doc implements Op {
 
     @Override
     protected Range<Integer> computeRange() {
-        return Range.singleton(tok.getIndex()).canonical(INTEGERS);
+        var index = tok.getIndex();
+        return Range.closedOpen(index, index + 1);
     }
 
     @Override

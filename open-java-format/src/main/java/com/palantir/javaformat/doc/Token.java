@@ -120,7 +120,8 @@ public final class Token extends Doc implements Op {
 
     @Override
     protected Range<Integer> computeRange() {
-        return Range.singleton(token.getTok().getIndex()).canonical(INTEGERS);
+        var index = token.getTok().getIndex();
+        return Range.closedOpen(index, index + 1);
     }
 
     @Override
