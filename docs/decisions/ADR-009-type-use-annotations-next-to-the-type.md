@@ -34,11 +34,11 @@ it reads one source file without a classpath.
    `@Nullable public String a` becomes `public @Nullable String a`, `@Nullable @Deprecated String a` has `@Deprecated`
    above `@Nullable String a`, and `@Nullable public <T> T a()` becomes `public <T> @Nullable T a()`. This holds for
    the return types of methods and for the types of fields, parameters, record components and local variables. Moving
-   does not change the meaning: an annotation that applies only to types annotates the same type in either place.
+   does not change the meaning: javac gives the annotation the same targets in either place.
 3. The type-use annotations are a list in `TypeUseAnnotations`: `Nullable` and `NonNull` of JSpecify and of the Checker
    Framework, the list google-java-format has. An annotation is recognized by its qualified name or by the imports of
-   the file, those of a whole package included. Only annotations that apply to types and to no declaration but a type
-   parameter belong on the list: for one that applies to methods or fields too, the move could change the meaning.
+   the file, those of a whole package included. Only annotations that do not apply to methods, fields or other variables
+   belong on the list: one that does is conventionally written with the declaration, on a line of its own.
 4. An annotation with a comment right after it stays where it is and keeps the former layout, since the comment may be
    about the annotation: `@Nullable // null until started`.
 5. Where there is no type to move to, on classes, constructors, enum constants and `var`, nothing changes.
@@ -74,7 +74,8 @@ formatter keeps the blank lines it finds between fields.
 ### Add the annotations of JetBrains, JSR 305 and others to the list
 - Pros: more code gets the layout.
 - Cons: JetBrains' `@Nullable` also applies to methods, fields and parameters, and JSR 305's applies only to
-  declarations. Before the modifiers they annotate the declaration, and the move could change what they annotate.
+  declarations. The move would not change their meaning, but they are conventionally written with the declaration, so
+  much code would change its layout against its own convention.
 - Rejected.
 
 ### Let the user configure the list

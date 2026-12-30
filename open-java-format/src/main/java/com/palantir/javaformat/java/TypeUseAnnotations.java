@@ -47,8 +47,8 @@ import org.jspecify.annotations.Nullable;
 final class TypeUseAnnotations {
 
     /**
-     * Annotations that apply to types and to no declaration but a type parameter. An annotation that applies to
-     * methods or fields too, such as JetBrains' {@code @Nullable}, does not belong here.
+     * Annotations that apply to types, and not to methods, fields or other variables. One that applies to those too,
+     * such as JetBrains' {@code @Nullable}, does not belong here: it is conventionally written with the declaration.
      */
     private static final List<String> KNOWN = List.of(
             "org.checkerframework.checker.nullness.qual.NonNull",
