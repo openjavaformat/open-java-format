@@ -17,6 +17,7 @@ package com.palantir.javaformat.java;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.collect.Range;
+import com.palantir.javaformat.Utils;
 import com.sun.tools.javac.util.Context;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -176,9 +177,34 @@ final class TypeUseAnnotationsTest {
                     """);
     }
 
+    /** The modifiers have other positions once the annotation has moved, but a range that has them still does. */
+    @ParameterizedTest
+    @ValueSource(strings = {"@Nullable", "static public", "static", "public", "static public String   a;"})
+    void formatsTheMemberOfARangeInWhatMoves(String range) throws FormatterException {
+        var source = """
+            import org.jspecify.annotations.Nullable;
+
+            class A {
+              @Nullable
+              static public String   a;
+            }
+            """;
+        var start = source.indexOf(range);
+
+        assertThat(Formatter.create().formatSource(source, List.of(Range.closedOpen(start, start + range.length()))))
+                .isEqualTo("""
+                    import org.jspecify.annotations.Nullable;
+
+                    class A {
+                      public static @Nullable String a;
+                    }
+                    """);
+    }
+
     private static void assertMoved(String source, String expected) throws FormatterException {
         var annotations = new TypeUseAnnotations(Formatter.parse(new Context(), source), source);
 
-        assertThat(annotations.movedNextToTheirTypes()).isEqualTo(expected);
+        assertThat(Utils.applyReplacements(source, annotations.movesNextToTheirTypes()))
+                .isEqualTo(expected);
     }
 }

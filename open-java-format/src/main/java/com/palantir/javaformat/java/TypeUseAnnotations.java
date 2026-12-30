@@ -33,7 +33,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -86,27 +85,26 @@ final class TypeUseAnnotations {
     }
 
     /**
-     * The text with each annotation that modifiers, other annotations or type parameters separate from its type moved
-     * next to it: {@code @Nullable public String} becomes {@code public @Nullable String}. The whitespace after an
-     * annotation moves with it, so that the text keeps its length and everything outside the declaration its position.
+     * The replacements that move each annotation that modifiers, other annotations or type parameters separate from its
+     * type next to it: {@code @Nullable public String} becomes {@code public @Nullable String}. The whitespace after an
+     * annotation moves with it, so that a replacement has the length of what it replaces, and everything outside of the
+     * replacements keeps its position.
      *
      * <p>An annotation with a comment right after it stays where it is, since the comment may be about it, and so does
      * one that the move would join to the word next to it, for want of whitespace.
      */
-    String movedNextToTheirTypes() {
-        // By position, because the variables of one declaration, as in `@Nullable public String a, b`, share the
-        // annotations and give the same replacement.
-        var replacements = new TreeMap<Integer, String>();
+    Set<Replacement> movesNextToTheirTypes() {
+        // A set, because the variables of one declaration, as in `@Nullable public String a, b`, share the annotations
+        // and give the same replacement.
+        var moves = new HashSet<Replacement>();
         for (var declaration : declarations()) {
-            addMove(declaration, replacements);
+            addMove(declaration, moves);
         }
 
-        var moved = new StringBuilder(text);
-        replacements.forEach((start, replacement) -> moved.replace(start, start + replacement.length(), replacement));
-        return moved.toString();
+        return moves;
     }
 
-    private void addMove(TypedDeclaration declaration, TreeMap<Integer, String> replacements) {
+    private void addMove(TypedDeclaration declaration, Set<Replacement> moves) {
         var beside = besideType(declaration);
         var end = beside.isEmpty() ? declaration.typeStart() : getStartPosition(beside.get(0));
         var moving = declaration
@@ -132,7 +130,7 @@ final class TypeUseAnnotations {
         pieces.add(moved.toString());
 
         if (!joinsWords(start, pieces, end)) {
-            replacements.put(start, String.join("", pieces));
+            moves.add(Replacement.create(start, end, String.join("", pieces)));
         }
     }
 
