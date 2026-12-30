@@ -50,6 +50,10 @@ positions in the original input. The whitespace after the annotation therefore m
 words, as in `@Nullable<T> T a()`, the annotation is left in place, and only a second run moves it, once the first one
 has added the space. This is a known exception to ADR-007.
 
+The formatter does not look for an annotation called `Nullable` that the file or its package declares, though such a
+one hides JSpecify's when that is imported with the whole package, `import org.jspecify.annotations.*;`. The other
+annotation then gets this layout too. Its meaning stays the same.
+
 ## Measurements
 
 Before and after the change, with the base c2571fd3:
