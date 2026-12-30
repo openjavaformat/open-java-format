@@ -18,6 +18,7 @@ import static com.palantir.javaformat.java.Trees.getEndPosition;
 import static com.palantir.javaformat.java.Trees.getStartPosition;
 
 import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
@@ -197,7 +198,10 @@ final class TypeUseAnnotations {
         new TreeScanner<Void, Void>() {
             @Override
             public Void visitMethod(MethodTree method, Void unused) {
-                add(method.getModifiers(), method.getReturnType());
+                // javac rejects an annotation after the type parameters of a top-level method: it reads it twice.
+                if (method.getTypeParameters().isEmpty() || !isTopLevel(method)) {
+                    add(method.getModifiers(), method.getReturnType());
+                }
                 return super.visitMethod(method, null);
             }
 
@@ -224,6 +228,13 @@ final class TypeUseAnnotations {
         }.scan(unit, null);
 
         return declarations;
+    }
+
+    /** Whether {@code method} is outside of any class, in a compact source file. */
+    private boolean isTopLevel(MethodTree method) {
+        return unit.getTypeDecls().stream()
+                .anyMatch(type -> JavaInputAstVisitor.isCompactSourceFile(type)
+                        && ((ClassTree) type).getMembers().contains(method));
     }
 
     private static Set<String> namesIn(JCCompilationUnit unit) {

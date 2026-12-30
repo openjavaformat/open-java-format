@@ -1554,7 +1554,7 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
     private static final long IMPLICIT_CLASS = 1L << 19;
 
     /** Is {@code type} the implicit wrapper class javac synthesizes for a compact source file? */
-    private static boolean isCompactSourceFile(Tree type) {
+    static boolean isCompactSourceFile(Tree type) {
         return type instanceof JCTree.JCClassDecl classDecl
                 && (classDecl.mods.flags & IMPLICIT_CLASS) == IMPLICIT_CLASS;
     }

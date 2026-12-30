@@ -86,6 +86,21 @@ final class TypeUseAnnotationsTest {
         assertMoved(source, source);
     }
 
+    /** javac does not accept an annotation after the type parameters of a method outside of any class. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "@Nullable public static <T> T a() {}",
+                "static @Nullable <T> T a() {}",
+                // Not valid, but it should fail as it does without the annotation: when the text is laid out.
+                "static <T> @Nullable T a() {}"
+            })
+    void staysBeforeTheTypeParametersOfTopLevelMethods(String method) throws FormatterException {
+        var source = IMPORTS + method + " void main() {}";
+
+        assertMoved(source, source);
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {

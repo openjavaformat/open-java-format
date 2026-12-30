@@ -42,6 +42,8 @@ it reads one source file without a classpath.
 4. An annotation with a comment right after it stays where it is and keeps the former layout, since the comment may be
    about the annotation: `@Nullable // null until started`.
 5. Where there is no type to move to, on classes, constructors, enum constants and `var`, nothing changes.
+6. A generic method outside of any class, in a compact source file, is left alone too: javac rejects
+   `public static <T> @Nullable T a()` there, though it accepts it in a class.
 
 Moving keeps the length of the text, as sorting the modifiers does, because the replacements the formatter returns are
 positions in the original input. The whitespace after the annotation therefore moves with it. Where that would join two
