@@ -1,0 +1,29 @@
+# JetBrains' @Nullable also applies to methods and fields: it is formatted as an annotation of the declaration, in a file
+# that has type-use annotations too (#382).
+----------
+import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
+
+class JetBrains {
+    @Nullable String field;
+    @Nullable public String getField() {
+        return field;
+    }
+    @NonNull @Nullable public String both;
+}
+----------
+import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
+
+class JetBrains {
+    @Nullable
+    String field;
+
+    @Nullable
+    public String getField() {
+        return field;
+    }
+
+    @Nullable
+    public @NonNull String both;
+}

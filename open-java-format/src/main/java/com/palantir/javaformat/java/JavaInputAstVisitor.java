@@ -325,6 +325,9 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         plusFour = Indent.Const.make(+4, indentMultiplier);
     }
 
+    /** The annotations laid out as part of the type after them, on its line, and not with the declaration's own. */
+    private Set<AnnotationTree> typeAnnotations = Set.of();
+
     /** A record of whether we have visited into an expression. */
     private final Deque<Boolean> inExpression = new ArrayDeque<>(List.of(false));
 
@@ -351,6 +354,11 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
 
     @Override
     public Void visitCompilationUnit(CompilationUnitTree node, Void unused) {
+        var text = builder.getInput().getText();
+        if (TypeUseAnnotations.mayOccurIn(text)) {
+            typeAnnotations = new TypeUseAnnotations((JCTree.JCCompilationUnit) node, text).besideTheirTypes();
+        }
+
         boolean first = true;
         if (node.getPackageName() != null) {
             markForPartialFormat();
@@ -1327,10 +1335,10 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
     }
 
     /**
-     * Is {@code type} the {@code var} of a binding pattern? Older JDKs leave such a pattern without a type, JDK 27
+     * Is {@code type} the {@code var} of a variable or a binding pattern? Older JDKs leave it without a type, JDK 27
      * (JDK-8268850) gives it a VarTypeTree, which does not exist on JDK 21, so it is matched by {@link Tree.Kind} name.
      */
-    private static boolean isVarType(Tree type) {
+    static boolean isVarType(Tree type) {
         return type.getKind().name().equals("VAR_TYPE");
     }
 
@@ -2490,7 +2498,7 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         boolean first = true;
         boolean lastWasAnnotation = false;
         while (!annotations.isEmpty()) {
-            if (nextIsModifier(flags)) {
+            if (nextIsModifier(flags) || typeAnnotations.contains(annotations.peekFirst())) {
                 break;
             }
             if (!first) {

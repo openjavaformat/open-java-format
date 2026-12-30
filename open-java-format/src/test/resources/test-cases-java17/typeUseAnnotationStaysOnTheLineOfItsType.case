@@ -1,0 +1,68 @@
+# A type-use annotation right before the type stays on its line (#382). The annotations of the declaration still get
+# lines of their own.
+----------
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+
+interface Foo {
+    @Nullable String getBar();
+    @Nullable
+    String getBaz();
+    @Deprecated @Nullable Object foo();
+    @Nullable String[] names();
+}
+
+class Fields {
+    @Nullable String first;
+    @NonNull String second = "";
+    @Deprecated
+    @Nullable String third;
+
+    @Nullable String local(@Nullable String parameter) {
+        @Nullable String copy = parameter;
+        @SuppressWarnings("unused") @Nullable String unused = parameter;
+        return copy;
+    }
+}
+
+record Named(@Nullable String name, @Deprecated @Nullable String old) {}
+
+@interface Named2 {
+    @Deprecated @Nullable String value();
+}
+----------
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+
+interface Foo {
+    @Nullable String getBar();
+
+    @Nullable String getBaz();
+
+    @Deprecated
+    @Nullable Object foo();
+
+    @Nullable String[] names();
+}
+
+class Fields {
+    @Nullable String first;
+    @NonNull String second = "";
+
+    @Deprecated
+    @Nullable String third;
+
+    @Nullable String local(@Nullable String parameter) {
+        @Nullable String copy = parameter;
+        @SuppressWarnings("unused")
+        @Nullable String unused = parameter;
+        return copy;
+    }
+}
+
+record Named(@Nullable String name, @Deprecated @Nullable String old) {}
+
+@interface Named2 {
+    @Deprecated
+    @Nullable String value();
+}

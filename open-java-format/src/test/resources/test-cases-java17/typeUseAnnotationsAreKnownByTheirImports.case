@@ -1,0 +1,26 @@
+# Which annotations are type-use ones is known from the imports and the qualified names (#382): the Checker Framework's
+# through the import of their package, JSpecify's by the qualified name, and no other annotation called NonNull.
+----------
+import lombok.NonNull;
+import org.checkerframework.checker.nullness.qual.*;
+
+class Imports {
+    @Nullable public String checkerFramework;
+    @org.jspecify.annotations.NonNull public String jspecify;
+    @NonNull public String lombok;
+    @NonNull String lombokWithoutModifier;
+}
+----------
+import lombok.NonNull;
+import org.checkerframework.checker.nullness.qual.*;
+
+class Imports {
+    public @Nullable String checkerFramework;
+    public @org.jspecify.annotations.NonNull String jspecify;
+
+    @NonNull
+    public String lombok;
+
+    @NonNull
+    String lombokWithoutModifier;
+}

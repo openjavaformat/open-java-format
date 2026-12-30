@@ -1,0 +1,46 @@
+# A type-use annotation moves past the comments between it and the type, except for one right after the annotation,
+# which may be about it (#382).
+----------
+import org.jspecify.annotations.Nullable;
+
+class Comments {
+    @Nullable // null until started
+    public String about;
+
+    @Nullable /* null until started */ public String blockAbout;
+
+    @Nullable // null until started
+    String aboutWithoutModifier;
+
+    /** Javadoc. */
+    @Nullable public String documented;
+
+    // Line comment.
+    @Nullable
+    @Deprecated // use documented
+    public String moved;
+
+    @Nullable public /* the type */ String beforeType;
+}
+----------
+import org.jspecify.annotations.Nullable;
+
+class Comments {
+    @Nullable // null until started
+    public String about;
+
+    @Nullable /* null until started */
+    public String blockAbout;
+
+    @Nullable // null until started
+    String aboutWithoutModifier;
+
+    /** Javadoc. */
+    public @Nullable String documented;
+
+    // Line comment.
+    @Deprecated // use documented
+    public @Nullable String moved;
+
+    public /* the type */ @Nullable String beforeType;
+}

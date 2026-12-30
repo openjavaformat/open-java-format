@@ -1,0 +1,262 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.palantir.javaformat.java;
+
+import static com.palantir.javaformat.java.Trees.getEndPosition;
+import static com.palantir.javaformat.java.Trees.getStartPosition;
+
+import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
+import com.sun.source.util.TreeScanner;
+import com.sun.tools.javac.code.Flags;
+import com.sun.tools.javac.tree.JCTree.JCCompilationUnit;
+import com.sun.tools.javac.tree.JCTree.JCVariableDecl;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeMap;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The annotations of a compilation unit that say something about a type, such as JSpecify's {@code @Nullable}, and not
+ * about the method or variable declared with it. They are laid out as part of the type: next to it, after the
+ * modifiers, and on its line.
+ *
+ * <p>The syntax does not tell them from the annotations of the declaration, and the formatter does not see their
+ * {@code @Target}. They are therefore {@linkplain #KNOWN a list of known annotations}, found through the imports of the
+ * file.
+ */
+final class TypeUseAnnotations {
+
+    /**
+     * Annotations that apply to types and to no declaration but a type parameter. An annotation that applies to
+     * methods or fields too, such as JetBrains' {@code @Nullable}, does not belong here.
+     */
+    private static final List<String> KNOWN = List.of(
+            "org.checkerframework.checker.nullness.qual.NonNull",
+            "org.checkerframework.checker.nullness.qual.Nullable",
+            "org.jspecify.annotations.NonNull",
+            "org.jspecify.annotations.Nullable");
+
+    private final JCCompilationUnit unit;
+    private final String text;
+    /** What the known annotations are called in this file: their qualified names, and the simple names it imports. */
+    private final Set<String> names;
+
+    /** The type-use annotations of {@code unit}, the tree of {@code text}. */
+    TypeUseAnnotations(JCCompilationUnit unit, String text) {
+        this.unit = unit;
+        this.text = text;
+        this.names = namesIn(unit);
+    }
+
+    /** Whether {@code text} may use a known annotation: if not, there is no need to parse it to find them. */
+    static boolean mayOccurIn(String text) {
+        return KNOWN.stream().anyMatch(name -> text.contains(packageName(name)));
+    }
+
+    /** The annotations with only whitespace, or others of them, between them and the type they annotate. */
+    Set<AnnotationTree> besideTheirTypes() {
+        var beside = new HashSet<AnnotationTree>();
+
+        for (var declaration : declarations()) {
+            beside.addAll(besideType(declaration));
+        }
+
+        return beside;
+    }
+
+    /**
+     * The text with each annotation that modifiers, other annotations or type parameters separate from its type moved
+     * next to it: {@code @Nullable public String} becomes {@code public @Nullable String}. The whitespace after an
+     * annotation moves with it, so that the text keeps its length and everything outside the declaration its position.
+     *
+     * <p>An annotation with a comment right after it stays where it is, since the comment may be about it, and so does
+     * one that the move would join to the word next to it, for want of whitespace.
+     */
+    String movedNextToTheirTypes() {
+        // By position, because the variables of one declaration, as in `@Nullable public String a, b`, share the
+        // annotations and give the same replacement.
+        var replacements = new TreeMap<Integer, String>();
+        for (var declaration : declarations()) {
+            addMove(declaration, replacements);
+        }
+
+        var moved = new StringBuilder(text);
+        replacements.forEach((start, replacement) -> moved.replace(start, start + replacement.length(), replacement));
+        return moved.toString();
+    }
+
+    private void addMove(TypedDeclaration declaration, TreeMap<Integer, String> replacements) {
+        var beside = besideType(declaration);
+        var end = beside.isEmpty() ? declaration.typeStart() : getStartPosition(beside.get(0));
+        var moving = declaration
+                .annotations()
+                .subList(0, declaration.annotations().size() - beside.size())
+                .stream()
+                .filter(annotation -> isTypeUse(annotation) && !isBeforeComment(annotation))
+                .toList();
+        if (moving.isEmpty()) {
+            return;
+        }
+
+        var start = getStartPosition(moving.get(0));
+        var pieces = new ArrayList<String>();
+        var moved = new StringBuilder();
+        var position = start;
+        for (var annotation : moving) {
+            pieces.add(text.substring(position, getStartPosition(annotation)));
+            position = skipWhitespace(getEndPosition(annotation, unit));
+            moved.append(text, getStartPosition(annotation), position);
+        }
+        pieces.add(text.substring(position, end));
+        pieces.add(moved.toString());
+
+        if (!joinsWords(start, pieces, end)) {
+            replacements.put(start, String.join("", pieces));
+        }
+    }
+
+    private boolean isBeforeComment(AnnotationTree annotation) {
+        var next = skipWhitespace(getEndPosition(annotation, unit));
+        return text.startsWith("//", next) || text.startsWith("/*", next);
+    }
+
+    /** Whether two words become one when {@code pieces} replace the text between {@code start} and {@code end}. */
+    private boolean joinsWords(int start, List<String> pieces, int end) {
+        var before = start == 0 ? "" : text.substring(start - 1, start);
+        for (var piece : pieces) {
+            if (piece.isEmpty()) {
+                continue;
+            }
+            if (joinsWords(before, piece)) {
+                return true;
+            }
+            before = piece;
+        }
+        return joinsWords(before, text.substring(end, end + 1));
+    }
+
+    private static boolean joinsWords(String before, String after) {
+        return !before.isEmpty()
+                && Character.isJavaIdentifierPart(before.charAt(before.length() - 1))
+                && Character.isJavaIdentifierPart(after.charAt(0));
+    }
+
+    private int skipWhitespace(int position) {
+        while (Character.isWhitespace(text.charAt(position))) {
+            position++;
+        }
+        return position;
+    }
+
+    /** The last annotations of {@code declaration} that are type-use ones and have nothing but whitespace after them. */
+    private List<? extends AnnotationTree> besideType(TypedDeclaration declaration) {
+        var annotations = declaration.annotations();
+        var first = annotations.size();
+        var next = declaration.typeStart();
+
+        while (first > 0
+                && isTypeUse(annotations.get(first - 1))
+                && skipWhitespace(getEndPosition(annotations.get(first - 1), unit)) == next) {
+            first--;
+            next = getStartPosition(annotations.get(first));
+        }
+
+        return annotations.subList(first, annotations.size());
+    }
+
+    private boolean isTypeUse(AnnotationTree annotation) {
+        return names.contains(annotation.getAnnotationType().toString());
+    }
+
+    /** The annotations among the modifiers of a method or variable, and the position its type starts at. */
+    private record TypedDeclaration(List<? extends AnnotationTree> annotations, int typeStart) {}
+
+    private List<TypedDeclaration> declarations() {
+        var declarations = new ArrayList<TypedDeclaration>();
+
+        new TreeScanner<Void, Void>() {
+            @Override
+            public Void visitMethod(MethodTree method, Void unused) {
+                add(method.getModifiers(), method.getReturnType());
+                return super.visitMethod(method, null);
+            }
+
+            @Override
+            public Void visitVariable(VariableTree variable, Void unused) {
+                // The type of an enum constant is not in the source.
+                if ((((JCVariableDecl) variable).mods.flags & Flags.ENUM) == 0) {
+                    add(variable.getModifiers(), variable.getType());
+                }
+                return super.visitVariable(variable, null);
+            }
+
+            @Override
+            public Void visitAnnotation(AnnotationTree annotation, Void unused) {
+                return null;
+            }
+
+            private void add(ModifiersTree modifiers, @Nullable Tree type) {
+                // A constructor has no type, and `var` is not one that can be annotated.
+                if (type != null && !JavaInputAstVisitor.isVarType(type)) {
+                    declarations.add(new TypedDeclaration(modifiers.getAnnotations(), getStartPosition(type)));
+                }
+            }
+        }.scan(unit, null);
+
+        return declarations;
+    }
+
+    private static Set<String> namesIn(JCCompilationUnit unit) {
+        var importedTypes = new HashMap<String, String>();
+        var importedPackages = new HashSet<String>();
+        for (ImportTree importTree : unit.getImports()) {
+            var name = importTree.getQualifiedIdentifier().toString();
+            if (importTree.isStatic()) {
+                continue;
+            }
+            if (name.endsWith(".*")) {
+                importedPackages.add(packageName(name));
+            } else {
+                importedTypes.put(simpleName(name), name);
+            }
+        }
+
+        var names = new HashSet<>(KNOWN);
+        for (var known : KNOWN) {
+            // An import of one type shadows those that an import of a whole package brings in.
+            var imported = importedTypes.get(simpleName(known));
+            if (imported == null ? importedPackages.contains(packageName(known)) : imported.equals(known)) {
+                names.add(simpleName(known));
+            }
+        }
+        return names;
+    }
+
+    private static String packageName(String qualifiedName) {
+        return qualifiedName.substring(0, qualifiedName.lastIndexOf('.'));
+    }
+
+    private static String simpleName(String qualifiedName) {
+        return qualifiedName.substring(qualifiedName.lastIndexOf('.') + 1);
+    }
+}

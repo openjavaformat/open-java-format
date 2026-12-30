@@ -402,7 +402,10 @@ public final class Formatter {
     private List<Replacement> getFormatReplacements(
             String input, Collection<Range<Integer>> characterRanges, @Nullable ParsedSource parsed)
             throws FormatterException {
-        JavaInput javaInput = new JavaInput(input);
+        // Before sorting the modifiers, since those on both sides of an annotation can only be sorted once it is out of
+        // their way. Like sorting them, it keeps the length of the text, so that the replacements fit the input.
+        parsed = withAnnotationsNextToTheirTypes(input, parsed);
+        JavaInput javaInput = new JavaInput(parsed.text());
 
         // TODO(cushon): this is only safe because the modifier ordering doesn't affect whitespace,
         // and doesn't change the replacements that are output. This is not true in general for
@@ -419,6 +422,24 @@ public final class Formatter {
         RangeSet<Integer> tokenRangeSet =
                 javaInput.characterRangesToTokenRanges(MarkdownRuns.wholeRuns(javaInput, characterRanges));
         return javaOutput.getFormatReplacements(tokenRangeSet);
+    }
+
+    /**
+     * {@code input} with its type-use annotations moved next to their types, see {@link TypeUseAnnotations}, and the
+     * tree of that text, if there is one. {@code parsed} is what is already parsed of the input.
+     */
+    private static ParsedSource withAnnotationsNextToTheirTypes(String input, @Nullable ParsedSource parsed)
+            throws FormatterException {
+        var unit = parsed != null && parsed.text().equals(input) ? parsed.unit() : null;
+        if (!TypeUseAnnotations.mayOccurIn(input)) {
+            return new ParsedSource(input, unit);
+        }
+
+        if (unit == null) {
+            unit = parse(new Context(), input);
+        }
+        var moved = new TypeUseAnnotations(unit, input).movedNextToTheirTypes();
+        return new ParsedSource(moved, moved.equals(input) ? unit : null);
     }
 
     /**
