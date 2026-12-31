@@ -1,0 +1,39 @@
+# A tab in a line comment becomes blanks up to the next multiple of four columns, counted from the slashes, so that
+# code that was commented out keeps its indentation. #395
+# A missing space after the slashes is added last, so that columns aligned with tabs stay aligned.
+----------
+class T {
+	// here is tab 	.
+	private int x;
+
+	//	if (ready) {
+	//		run();
+	//	}
+	void m() {}
+
+	//int	a;
+	//byte	b;
+	//short	c;
+	////	four slashes
+	//noinspection	unchecked
+	//$NON-NLS-1$	//$NON-NLS-2$
+	int y;
+}
+----------
+class T {
+    // here is tab  .
+    private int x;
+
+    //  if (ready) {
+    //      run();
+    //  }
+    void m() {}
+
+    // int   a;
+    // byte  b;
+    // short c;
+    ////    four slashes
+    //noinspection  unchecked
+    //$NON-NLS-1$   //$NON-NLS-2$
+    int y;
+}

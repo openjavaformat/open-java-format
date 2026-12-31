@@ -106,6 +106,13 @@ final class JavaInputTest {
                 .containsExactly("//$NON-NLS-1$", "// separate", "// first\n       // second", "//$NON-NLS-2$");
     }
 
+    @Test
+    void nonNlsMarkersBeforeTrailingBlanksDoNotStartATrailingCommentRunEither() throws Exception {
+        var text = "int x; //$NON-NLS-1$ \n       // separate\n";
+
+        assertThat(comments(text)).containsExactly("//$NON-NLS-1$ ", "// separate");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r\n", "\r"})
     void aRunAfterCodeStopsAtTheFirstDifferentColumn(String lineBreak) throws Exception {

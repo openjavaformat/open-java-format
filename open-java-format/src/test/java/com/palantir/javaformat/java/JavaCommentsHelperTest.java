@@ -659,6 +659,34 @@ final class JavaCommentsHelperTest {
     }
 
     @Test
+    void flatTextLeavesOutTheWhitespaceAtTheEndOfALine() throws Exception {
+        assertThat(flatText("// a \t\nclass T {}\n", "// a \t")).isEqualTo("// a");
+        assertThat(flatText("//a \n    // b\t\nclass T {}\n", "//a \n    // b\t"))
+                .isEqualTo("// a\n    // b");
+        assertThat(flatText("// a\n//DEPS\tb:c:1 \t\nclass T {}\n", "//DEPS\tb:c:1 \t"))
+                .isEqualTo("//DEPS\tb:c:1");
+    }
+
+    @Test
+    void tabsBecomeBlanksInTheFlatTextAsInTheRewrittenOne() throws Exception {
+        for (var comment : List.of("//\tif (a) {", "//a\tb", "////\ta\tb", "//noinspection\tunchecked")) {
+            var flat = flatText("class T {}\n" + comment + "\n", comment);
+
+            assertThat(flat).as(comment).doesNotContain("\t");
+            assertThat(rewrite(comment, Style.OJF)).as(comment).isEqualTo(flat);
+        }
+    }
+
+    @Test
+    void tabsStayInAMarkdownRun() throws Exception {
+        // A tab makes the line after a blank one code, and code keeps the tabs in it.
+        assertThat(rewrittenRun("/// text\ta", "///", "///\tcode\tb", "////\tc"))
+                .containsExactly("/// text\ta", "///", "///\tcode\tb", "////\tc");
+        // A run of lines with more slashes only is not Markdown.
+        assertThat(rewrittenRun("////\ta", "//// b\tc")).containsExactly("////    a", "//// b  c");
+    }
+
+    @Test
     void anOrdinaryLineCommentStillWraps() throws Exception {
         String rewritten = rewrite("// " + wordsOfLength(140), Style.OJF);
 

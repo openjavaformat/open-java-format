@@ -1,0 +1,13 @@
+# The same for tabs, which are not written at the end of a line comment either.
+----------
+class T {
+  void m() {
+    call(aVariableWhoseNameMakesTheCallWithItsCommentEndRightAtTheLimitOfALineInThisFileSoThatOneMoreColum, b); // c		
+  }
+}
+----------
+class T {
+    void m() {
+        call(aVariableWhoseNameMakesTheCallWithItsCommentEndRightAtTheLimitOfALineInThisFileSoThatOneMoreColum, b); // c
+    }
+}

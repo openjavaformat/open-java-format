@@ -29,6 +29,16 @@ final class NonNlsMarkersTest {
     }
 
     @Test
+    void whitespaceAfterTheMarkersIsNoOtherText() {
+        // JavaInput keeps the whitespace at the end of a comment, and the output drops it.
+        for (var end : List.of(" ", "  ", "\t", "\u00a0", "\u2009")) {
+            assertThat(NonNlsMarkers.isMarkersOnly("//$NON-NLS-1$" + end)).isTrue();
+            assertThat(NonNlsMarkers.isMarkersOnly("//$NON-NLS-1$ //$NON-NLS-2$" + end))
+                    .isTrue();
+        }
+    }
+
+    @Test
     void anyOtherTextMakesACommentNotMarkersOnly() {
         // A blank after the slashes, text next to a marker, or a marker without its number or its closing dollar.
         var comments = List.of(

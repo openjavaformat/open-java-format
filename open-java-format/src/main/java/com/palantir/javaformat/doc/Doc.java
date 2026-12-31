@@ -16,7 +16,6 @@
 
 package com.palantir.javaformat.doc;
 
-import com.google.common.collect.DiscreteDomain;
 import com.google.common.collect.Range;
 import com.palantir.javaformat.CommentsHelper;
 import com.palantir.javaformat.Input;
@@ -35,7 +34,6 @@ import org.jspecify.annotations.Nullable;
  */
 public abstract class Doc extends HasUniqueId {
     static final Range<Integer> EMPTY_RANGE = Range.closedOpen(-1, -1);
-    static final DiscreteDomain<Integer> INTEGERS = DiscreteDomain.integers();
 
     // The width, flat value and range, computed when first asked for, once the doc is complete. The width is NaN until
     // then, which computeWidth never returns.
@@ -94,7 +92,8 @@ public abstract class Doc extends HasUniqueId {
     protected abstract String computeFlat();
 
     /**
-     * Compute the {@code Doc}'s {@link Range} of {@link Input.Token}s.
+     * Compute the {@code Doc}'s {@link Range} of {@link Input.Token}s. It has to be closed-open, which {@link Level}
+     * relies on when it joins the ranges of its docs.
      *
      * @return the {@link Range}
      */

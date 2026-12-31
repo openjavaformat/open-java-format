@@ -382,7 +382,7 @@ final class MarkdownLineBreaks {
     }
 
     /** Replaces the tabs of {@code text} with blanks up to the next multiple of four columns, as CommonMark does. */
-    private static String expandTabs(String text) {
+    static String expandTabs(String text) {
         if (text.indexOf('\t') < 0) {
             return text;
         }

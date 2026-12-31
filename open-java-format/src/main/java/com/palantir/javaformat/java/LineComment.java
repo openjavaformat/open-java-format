@@ -154,9 +154,25 @@ final class LineComment {
     }
 
     /**
+     * This line with each tab replaced by blanks up to the next multiple of four columns, so that the layout and the
+     * wrap measure the columns the comment takes (#395), and then with the missing space after its slashes. The columns
+     * count from the slashes, so code that was commented out keeps its indentation wherever the comment goes on its
+     * line. The missing space comes last: added first, it would push some tabs to the next multiple of four and not
+     * others, and columns that the tabs aligned in comments one above the other would no longer line up. The tabs of a
+     * {@code ///} line stay: javadoc reads it as Markdown, where a tab can make a line code, and code keeps its tabs.
+     */
+    LineComment normalized() {
+        var line = markdown != null || text.indexOf('\t') < 0
+                ? this
+                : new LineComment(MarkdownLineBreaks.expandTabs(text), prefix);
+        return line.withMissingSpace();
+    }
+
+    /**
      * Appends the line, wrapped, to {@code result}, the lines of the comment tok so far, with the slashes and the
-     * spacing after them as it has them: the caller adds the missing space first, by {@link #withMissingSpace} or, for a
-     * line of a run of {@code ///} lines, by the rule for the run, see {@link JavaCommentsHelper#addMissingSpaces(List)}.
+     * spacing after them as it has them: the caller adds the missing space and replaces the tabs first, by
+     * {@link #normalized} or, for a line of a run of {@code ///} lines, by the rule for the run, see
+     * {@link JavaCommentsHelper#addMissingSpaces(List)}.
      */
     void wrapAsWritten(List<String> result, int width) {
         var line = this;
@@ -180,10 +196,12 @@ final class LineComment {
         result.add(line.text);
     }
 
-    // Leave the slashes and the first word on the line. A Markdown heading or table row never wraps.
+    // Leave the slashes and the first word on the line, with the blanks between them, which are the indentation of the
+    // word. A Markdown heading or table row never wraps.
     private int breakStart() {
         if (markdown == null) {
-            return prefix.length() + 1;
+            var word = CharMatcher.whitespace().negate().indexIn(text, prefix.length());
+            return word < 0 ? text.length() : word + 1;
         }
         return markdown.mayWrap() ? markdown.contentStart() + 1 : text.length();
     }

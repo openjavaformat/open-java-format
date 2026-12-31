@@ -14,6 +14,7 @@
 
 package com.palantir.javaformat.java;
 
+import com.google.common.base.CharMatcher;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -33,9 +34,15 @@ public final class NonNlsMarkers {
     private static final Pattern MARKERS_ONLY =
             Pattern.compile("//\\$NON-NLS-\\d{1,9}\\$([ \\t]+//\\$NON-NLS-\\d{1,9}\\$)*");
 
+    /**
+     * Whether a line comment holds markers and nothing else. The whitespace at its end does not count: the comments of
+     * the input still have it, and it is not written.
+     */
     public static boolean isMarkersOnly(String comment) {
         return comment.startsWith("//$NON-NLS-")
-                && MARKERS_ONLY.matcher(comment).matches();
+                && MARKERS_ONLY
+                        .matcher(CharMatcher.whitespace().trimTrailingFrom(comment))
+                        .matches();
     }
 
     /** The numbers of the markers in a comment, in order; an unmodifiable list. */
