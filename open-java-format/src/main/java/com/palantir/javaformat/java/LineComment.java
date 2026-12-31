@@ -154,17 +154,18 @@ final class LineComment {
     }
 
     /**
-     * This line with the missing space after its slashes, and then with each tab replaced by blanks up to the next
-     * multiple of four columns, so that the layout and the wrap measure the columns the comment takes (#395). The
-     * columns count from the slashes, so what is aligned in comments one above the other stays aligned, and code that
-     * was commented out keeps its indentation, wherever the comment goes on its line. The tabs of a {@code ///} line
-     * stay: javadoc reads it as Markdown, where a tab can make a line code, and code keeps its tabs.
+     * This line with each tab replaced by blanks up to the next multiple of four columns, so that the layout and the
+     * wrap measure the columns the comment takes (#395), and then with the missing space after its slashes. The columns
+     * count from the slashes, so code that was commented out keeps its indentation wherever the comment goes on its
+     * line. The missing space comes last: added first, it would push some tabs to the next multiple of four and not
+     * others, and columns that the tabs aligned in comments one above the other would no longer line up. The tabs of a
+     * {@code ///} line stay: javadoc reads it as Markdown, where a tab can make a line code, and code keeps its tabs.
      */
     LineComment normalized() {
-        var spaced = withMissingSpace();
-        return markdown != null || spaced.text.indexOf('\t') < 0
-                ? spaced
-                : new LineComment(MarkdownLineBreaks.expandTabs(spaced.text), prefix);
+        var line = markdown != null || text.indexOf('\t') < 0
+                ? this
+                : new LineComment(MarkdownLineBreaks.expandTabs(text), prefix);
+        return line.withMissingSpace();
     }
 
     /**

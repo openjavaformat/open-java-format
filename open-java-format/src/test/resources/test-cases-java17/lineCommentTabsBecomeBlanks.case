@@ -1,6 +1,6 @@
 # A tab in a line comment becomes blanks up to the next multiple of four columns, counted from the slashes, so that
-# code that was commented out keeps its indentation and columns stay aligned. #395
-# A missing space after the slashes is added first: `//a<TAB>b` is read as `// a<TAB>b`.
+# code that was commented out keeps its indentation. #395
+# A missing space after the slashes is added last, so that columns aligned with tabs stay aligned.
 ----------
 class T {
 	// here is tab 	.
@@ -11,9 +11,9 @@ class T {
 	//	}
 	void m() {}
 
-	// one	1
-	// three	3
-	//a	b
+	//int	a;
+	//byte	b;
+	//short	c;
 	////	four slashes
 	//noinspection	unchecked
 	//$NON-NLS-1$	//$NON-NLS-2$
@@ -29,9 +29,9 @@ class T {
     //  }
     void m() {}
 
-    // one  1
-    // three    3
-    // a    b
+    // int   a;
+    // byte  b;
+    // short c;
     ////    four slashes
     //noinspection  unchecked
     //$NON-NLS-1$   //$NON-NLS-2$

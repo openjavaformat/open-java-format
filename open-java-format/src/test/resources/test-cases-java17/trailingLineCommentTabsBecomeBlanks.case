@@ -13,6 +13,6 @@ class T {
     void m() {
         int a = 1; //  one
         int bcd = 2; // two  2
-        int ef = 3; // three    3
+        int ef = 3; // three 3
     }
 }
