@@ -194,10 +194,12 @@ final class LineComment {
         result.add(line.text);
     }
 
-    // Leave the slashes and the first word on the line. A Markdown heading or table row never wraps.
+    // Leave the slashes and the first word on the line, with the blanks between them, which are the indentation of the
+    // word. A Markdown heading or table row never wraps.
     private int breakStart() {
         if (markdown == null) {
-            return prefix.length() + 1;
+            var word = CharMatcher.whitespace().negate().indexIn(text, prefix.length());
+            return word < 0 ? text.length() : word + 1;
         }
         return markdown.mayWrap() ? markdown.contentStart() + 1 : text.length();
     }

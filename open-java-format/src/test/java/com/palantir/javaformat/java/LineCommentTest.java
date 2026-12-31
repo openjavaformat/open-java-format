@@ -76,11 +76,16 @@ final class LineCommentTest {
     void firstIsTheBlankAfterTheFirstWord() {
         assertThat(new LineComment("// foo bar").firstBreak()).isEqualTo("// foo".length());
         assertThat(new LineComment("/// a b").firstBreak()).isEqualTo("/// a".length());
+        // The blanks before the word are its indentation, no place to wrap the line.
+        assertThat(new LineComment("//foo bar").firstBreak()).isEqualTo("//foo".length());
+        assertThat(new LineComment("//     foo bar").firstBreak()).isEqualTo("//     foo".length());
+        assertThat(new LineComment("////   foo bar").firstBreak()).isEqualTo("////   foo".length());
     }
 
     @Test
     void firstIsTheLengthOfALineThatCannotBeWrapped() {
-        for (var line : List.of("//", "// foo", "///", "/// foo", "/// # Heading text", "/// | a | b |")) {
+        for (var line :
+                List.of("//", "// foo", "//     foo", "///", "/// foo", "/// # Heading text", "/// | a | b |")) {
             assertThat(new LineComment(line).firstBreak()).as(line).isEqualTo(line.length());
         }
     }
@@ -119,6 +124,8 @@ final class LineCommentTest {
         assertThat(comment.lastBreak("// foo".length() - 1)).isEqualTo(-1);
         // Not at the blank after the slashes either, which would leave the line empty.
         assertThat(comment.lastBreak("//".length())).isEqualTo(-1);
+        assertThat(new LineComment("//     foo bar").lastBreak("//     foo".length() - 1))
+                .isEqualTo(-1);
     }
 
     @Test

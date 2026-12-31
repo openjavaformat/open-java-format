@@ -1,0 +1,21 @@
+# A line comment is not wrapped between its slashes and its first word, however far in the word is: the slashes
+# would be left alone on their line, and the word would lose its indentation. A line whose first word does not fit
+# is not wrapped after it either, as with one blank before the word. #395
+----------
+class T {
+	//	https://example.com/a/link/that/is/longer/than/the/line/and-has-no-blank-at-which-it-could-be-wrapped/and-has-n.html
+	//    https://example.com/a/link/that/is/longer/than/the/line/and-has-no-blank-at-which-it-could-be-wrapped/and-has-n.html
+	int a;
+
+	//		https://example.com/a/link/that/is/longer/than/the/line/and-has-no-blank-at-which-it-could-be-wrapped/and-has-n.html and more text
+	int b;
+}
+----------
+class T {
+    //  https://example.com/a/link/that/is/longer/than/the/line/and-has-no-blank-at-which-it-could-be-wrapped/and-has-n.html
+    //    https://example.com/a/link/that/is/longer/than/the/line/and-has-no-blank-at-which-it-could-be-wrapped/and-has-n.html
+    int a;
+
+    //      https://example.com/a/link/that/is/longer/than/the/line/and-has-no-blank-at-which-it-could-be-wrapped/and-has-n.html and more text
+    int b;
+}

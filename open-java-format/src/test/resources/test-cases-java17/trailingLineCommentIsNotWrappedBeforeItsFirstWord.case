@@ -1,0 +1,16 @@
+# The layout counts the blanks after the slashes with the first word, as the wrap does. When it counted the slashes
+# alone, the first run broke the call and wrapped the comment, and the next run joined the call again. #395
+----------
+class T {
+  void m() {
+    call(aVariableWhoseNameMakesTheCallEndJustBeforeTheLimitSoThatOnlyTheSlashesOfTheCommentFitOnItsLineAndM, b); //	https://example.com/a/link/that/is/longer/than/the/line/and-has-no-blank-at-which-it-could-be-wrap.html
+  }
+}
+----------
+class T {
+    void m() {
+        call(
+                aVariableWhoseNameMakesTheCallEndJustBeforeTheLimitSoThatOnlyTheSlashesOfTheCommentFitOnItsLineAndM,
+                b); //  https://example.com/a/link/that/is/longer/than/the/line/and-has-no-blank-at-which-it-could-be-wrap.html
+    }
+}
