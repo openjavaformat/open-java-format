@@ -192,7 +192,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
      * it: a line of a JBang script's header as written, see {@link LineComment#isJBangHeader}, the lines of a run of
      * {@code ///} lines as {@link #spacedRunLines} has them, the others by {@link #addMissingSpace}. The run of a
      * trailing comment can go on in lines that are not in its column, which are toks of their own, so the tok alone
-     * does not tell whether its lines get a blank. The line breaks and the blanks before the slashes stay.
+     * does not tell whether its lines get a blank. The line breaks and the blanks before the slashes stay. The
+     * whitespace at the end of a line goes, as in {@link #rewrite}: it is not written, so the layout must not count it.
      */
     @Override
     public String flatText(Tok tok) {
@@ -207,17 +208,17 @@ public final class JavaCommentsHelper implements CommentsHelper {
             var line = it.next();
             var lineBreak = Newlines.getLineEnding(line);
             var withoutBreak = lineBreak == null ? line : line.substring(0, line.length() - lineBreak.length());
-            var comment = CharMatcher.whitespace().trimLeadingFrom(withoutBreak);
+            var indentation = withoutBreak.length()
+                    - CharMatcher.whitespace().trimLeadingFrom(withoutBreak).length();
+            var comment = CharMatcher.whitespace().trimFrom(withoutBreak);
             var spacedLine = spaced.get(i);
             String flat;
-            // Checked as rewrite checks it, without the whitespace at the end of the line.
-            var trimmed = CharMatcher.whitespace().trimTrailingFrom(comment);
-            if (new LineComment(trimmed).isJBangHeader(tok.getIndex(), i, firstTokenIndex)) {
+            if (new LineComment(comment).isJBangHeader(tok.getIndex(), i, firstTokenIndex)) {
                 flat = comment;
             } else {
                 flat = spacedLine != null ? spacedLine : addMissingSpace(comment);
             }
-            result.append(withoutBreak, 0, withoutBreak.length() - comment.length())
+            result.append(withoutBreak, 0, indentation)
                     .append(flat)
                     .append(lineBreak == null ? "" : lineBreak);
         }
