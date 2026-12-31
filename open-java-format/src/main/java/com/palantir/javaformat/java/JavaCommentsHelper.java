@@ -45,8 +45,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
     private final Set<Integer> verbatimLineStarts = new HashSet<>();
 
     /**
-     * The {@code ///} lines of the input by where they start, as they are written with the missing space after their
-     * slashes, see {@link #addMissingSpaces(List)}.
+     * The {@code ///} lines of the input by where they start, as they are written: with the missing space after their
+     * slashes, and in a run of {@code ////} lines only without their tabs, see {@link #addMissingSpaces(List)}.
      */
     private final Map<Integer, String> spacedRunLines = new HashMap<>();
 
@@ -153,7 +153,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
      * the shared indentation at none. A blank after all its slashes would change its text, and one after its first three
      * would turn a line of slashes into {@code /// ///}: a run with such a line stays as written. A run of such lines
      * only, which javadoc also reads with a slash in front of each line, is formatted as ordinary line comments are:
-     * each of its lines gets the space after all its slashes by {@link #addMissingSpace}, as a {@code //} comment's.
+     * each of its lines gets the space after all its slashes and loses its tabs by {@link LineComment#normalized}, as a
+     * {@code //} comment's.
      */
     static List<String> addMissingSpaces(List<String> run) {
         var markdown = false;
@@ -170,7 +171,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
         var result = new ArrayList<String>();
         for (var line : run) {
             if (!markdown) {
-                result.add(addMissingSpace(line));
+                result.add(new LineComment(line).normalized().text());
             } else if (!moreSlashes && lacking && hasText(line)) {
                 result.add(line.substring(0, MarkdownLineBreaks.PREFIX.length())
                         + " "
@@ -188,11 +189,13 @@ public final class JavaCommentsHelper implements CommentsHelper {
     }
 
     /**
-     * The text of {@code tok} with the missing space after the slashes of a line comment added as {@link #rewrite} adds
-     * it: a line of a JBang script's header as written, see {@link LineComment#isJBangHeader}, the lines of a run of
-     * {@code ///} lines as {@link #spacedRunLines} has them, the others by {@link #addMissingSpace}. The run of a
-     * trailing comment can go on in lines that are not in its column, which are toks of their own, so the tok alone
-     * does not tell whether its lines get a blank. The line breaks and the blanks before the slashes stay.
+     * The text of {@code tok} with the missing space after the slashes of a line comment added, and its tabs replaced,
+     * as {@link #rewrite} does it: a line of a JBang script's header as written, see {@link LineComment#isJBangHeader},
+     * the lines of a run of {@code ///} lines as {@link #spacedRunLines} has them, the others by
+     * {@link LineComment#normalized}. The run of a trailing comment can go on in lines that are not in its column,
+     * which are toks of their own, so the tok alone does not tell whether its lines get a blank. The line breaks and
+     * the blanks before the slashes stay. The whitespace at the end of a line goes, as in {@link #rewrite}: it is not
+     * written, so the layout must not count it.
      */
     @Override
     public String flatText(Tok tok) {
@@ -207,19 +210,20 @@ public final class JavaCommentsHelper implements CommentsHelper {
             var line = it.next();
             var lineBreak = Newlines.getLineEnding(line);
             var withoutBreak = lineBreak == null ? line : line.substring(0, line.length() - lineBreak.length());
-            var comment = CharMatcher.whitespace().trimLeadingFrom(withoutBreak);
+            var indentation = withoutBreak.length()
+                    - CharMatcher.whitespace().trimLeadingFrom(withoutBreak).length();
+            var comment = CharMatcher.whitespace().trimFrom(withoutBreak);
             var spacedLine = spaced.get(i);
+            var lineComment = new LineComment(comment);
             String flat;
-            // Checked as rewrite checks it, without the whitespace at the end of the line.
-            var trimmed = CharMatcher.whitespace().trimTrailingFrom(comment);
-            if (new LineComment(trimmed).isJBangHeader(tok.getIndex(), i, firstTokenIndex)) {
+            if (lineComment.isJBangHeader(tok.getIndex(), i, firstTokenIndex)) {
                 flat = comment;
             } else {
-                flat = spacedLine != null ? spacedLine : addMissingSpace(comment);
+                flat = spacedLine != null
+                        ? spacedLine
+                        : lineComment.normalized().text();
             }
-            result.append(withoutBreak, 0, withoutBreak.length() - comment.length())
-                    .append(flat)
-                    .append(lineBreak == null ? "" : lineBreak);
+            result.append(withoutBreak, 0, indentation).append(flat).append(lineBreak == null ? "" : lineBreak);
         }
         return result.toString();
     }
@@ -237,8 +241,9 @@ public final class JavaCommentsHelper implements CommentsHelper {
 
     /**
      * {@code lines}, the lines of a line comment tok, wrapped, except those set in {@code verbatim}, and with the
-     * missing space after the slashes added: the lines of a run of {@code ///} lines as {@code spaced} has them by their
-     * index, see {@link #addMissingSpaces(List)}, the others by {@link #addMissingSpace}.
+     * missing space after the slashes added and the tabs replaced: the lines of a run of {@code ///} lines as
+     * {@code spaced} has them by their index, see {@link #addMissingSpaces(List)}, the others by
+     * {@link LineComment#normalized}.
      */
     private List<String> wrapLineComments(
             List<String> lines, BitSet verbatim, Map<Integer, String> spaced, int column0, int tokIndex) {
@@ -253,7 +258,7 @@ public final class JavaCommentsHelper implements CommentsHelper {
                 continue;
             }
             var spacedLine = spaced.get(i);
-            line = spacedLine != null ? new LineComment(spacedLine) : line.withMissingSpace();
+            line = spacedLine != null ? new LineComment(spacedLine) : line.normalized();
             if (verbatim.get(i)) {
                 // A line that javadoc keeps as written is not wrapped, see verbatimLines(Tok).
                 result.add(line.text());
@@ -287,8 +292,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
 
     /**
      * The lines of {@code tok}, a line comment, that are in a run of {@code ///} lines, by their index in the tok, as
-     * they are written with the missing space after their slashes. Like {@link #verbatimLines}, this is looked up from
-     * the runs: a blank added to one line of a run depends on the other lines.
+     * {@link #spacedRunLines} has them. Like {@link #verbatimLines}, this is looked up from the runs: whether a line
+     * gets a blank, and whether it loses its tabs, depends on the other lines of its run.
      */
     private Map<Integer, String> spacedLines(Tok tok) {
         if (spacedRunLines.isEmpty()) {
@@ -306,8 +311,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
     }
 
     /**
-     * Adds the lines of {@code run}, a run as the formatter reads it, to {@link #spacedRunLines}, as they are written
-     * with the missing space after their slashes.
+     * Adds the lines of {@code run}, a run as the formatter reads it, to {@link #spacedRunLines}, as
+     * {@link #addMissingSpaces(List)} returns them.
      */
     private void addRun(List<MarkdownRuns.Line> run) {
         var lines = new ArrayList<String>();

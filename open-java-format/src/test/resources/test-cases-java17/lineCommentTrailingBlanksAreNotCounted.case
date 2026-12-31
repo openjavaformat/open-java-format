@@ -1,0 +1,14 @@
+# The blanks at the end of a line comment are not written, so the layout does not count them: the call and its comment
+# end right at the limit without them. Counted, they broke the call, and the next run joined it again.
+----------
+class T {
+  void m() {
+    call(aVariableWhoseNameMakesTheCallWithItsCommentEndRightAtTheLimitOfALineInThisFileSoThatOneMoreColum, b); // c   
+  }
+}
+----------
+class T {
+    void m() {
+        call(aVariableWhoseNameMakesTheCallWithItsCommentEndRightAtTheLimitOfALineInThisFileSoThatOneMoreColum, b); // c
+    }
+}

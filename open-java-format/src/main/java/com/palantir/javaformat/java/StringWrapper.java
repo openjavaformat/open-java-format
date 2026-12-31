@@ -729,8 +729,7 @@ public final class StringWrapper {
         private LineMarkers lineMarkers(List<Chain> chains, Chain chain, List<Tree> stringLiterals) {
             var tail = input.substring(chain.end(), chain.lineEnd());
             var comment = lineCommentStart(tail);
-            if (comment < 0
-                    || !NonNlsMarkers.isMarkersOnly(tail.substring(comment).stripTrailing())) {
+            if (comment < 0 || !NonNlsMarkers.isMarkersOnly(tail.substring(comment))) {
                 return null;
             }
             var lastLine = lineMap.getLineNumber(chain.end() - 1);
