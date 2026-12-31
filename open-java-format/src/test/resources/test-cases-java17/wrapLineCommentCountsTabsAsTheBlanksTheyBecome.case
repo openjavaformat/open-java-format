@@ -1,0 +1,12 @@
+# With each tab as one character, the comment would fit on its line. #395
+----------
+class T {
+  // one	two	three	four	the width of a line comment is measured with its tabs replaced so that this line is longer
+  void m() {}
+}
+----------
+class T {
+    // one  two three   four    the width of a line comment is measured with its tabs replaced so that this line is
+    // longer
+    void m() {}
+}

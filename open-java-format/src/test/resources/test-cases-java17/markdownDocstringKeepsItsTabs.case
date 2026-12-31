@@ -1,0 +1,28 @@
+# A `///` line is Markdown to javadoc, which reads the tabs itself: they decide what is code, and code keeps them. So
+# they stay as written, those of a `////` line in the same comment too. #395
+----------
+class T {
+  /// Prints	a table:
+  ///
+  ///	name	value
+  void m() {}
+
+  /// text
+  ////	more	slashes
+  void n() {}
+
+  int x; ///	a	b
+}
+----------
+class T {
+    /// Prints	a table:
+    ///
+    ///	name	value
+    void m() {}
+
+    /// text
+    ////	more	slashes
+    void n() {}
+
+    int x; ///	a	b
+}

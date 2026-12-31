@@ -30,6 +30,22 @@ final class LineCommentTest {
     }
 
     @Test
+    void normalizedReplacesEachTabWithBlanksUpToTheNextFourthColumn() {
+        assertThat(new LineComment("//\tfoo").normalized().text()).isEqualTo("//  foo");
+        assertThat(new LineComment("//\t\tfoo").normalized().text()).isEqualTo("//      foo");
+        assertThat(new LineComment("// \tfoo").normalized().text()).isEqualTo("//  foo");
+        assertThat(new LineComment("// a\tb").normalized().text()).isEqualTo("// a    b");
+        assertThat(new LineComment("// ab\tc").normalized().text()).isEqualTo("// ab   c");
+        assertThat(new LineComment("////\tfoo").normalized().text()).isEqualTo("////    foo");
+        // The missing space comes first, so that `//a` and `// a` go on in the same column.
+        assertThat(new LineComment("//a\tb").normalized().text()).isEqualTo("// a    b");
+        assertThat(new LineComment("//foo").normalized().text()).isEqualTo("// foo");
+        assertThat(new LineComment("// foo").normalized().text()).isEqualTo("// foo");
+        // Javadoc reads the tabs of a Markdown line.
+        assertThat(new LineComment("///\tfoo\tbar").normalized().text()).isEqualTo("///\tfoo\tbar");
+    }
+
+    @Test
     void aLineOfThreeSlashesIsAShellCommandWithAPathToEnvThatPassesOnTheArguments() {
         // JBang runs the script, or the java launcher does (JEP 330).
         assertThat(new LineComment("///usr/bin/env jbang \"$0\" \"$@\" ; exit $?").isShellCommand())

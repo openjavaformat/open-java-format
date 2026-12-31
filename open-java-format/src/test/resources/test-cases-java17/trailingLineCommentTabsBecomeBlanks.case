@@ -1,0 +1,18 @@
+# The same rule for a comment that trails a statement which fits on one line and is written from its flat text. The
+# columns count from the slashes, wherever the comment ends up on its line. #395
+----------
+class T {
+  void m() {
+    int a = 1;	//	one
+    int bcd = 2; // two	2
+    int ef = 3; //three	3
+  }
+}
+----------
+class T {
+    void m() {
+        int a = 1; //  one
+        int bcd = 2; // two  2
+        int ef = 3; // three    3
+    }
+}

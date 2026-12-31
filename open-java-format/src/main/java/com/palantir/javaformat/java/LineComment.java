@@ -154,9 +154,23 @@ final class LineComment {
     }
 
     /**
+     * This line with the missing space after its slashes, and then with each tab replaced by blanks up to the next
+     * multiple of four columns, so that the layout and the wrap measure the columns the comment takes (#395). The
+     * columns count from the slashes, so what is aligned in comments one above the other stays aligned, and code that
+     * was commented out keeps its indentation, wherever the comment goes on its line. The tabs of a {@code ///} line
+     * stay: javadoc reads it as Markdown, where a tab can make a line code, and code keeps its tabs.
+     */
+    LineComment normalized() {
+        var spaced = withMissingSpace();
+        return markdown != null || spaced.text.indexOf('\t') < 0
+                ? spaced
+                : new LineComment(MarkdownLineBreaks.expandTabs(spaced.text), prefix);
+    }
+
+    /**
      * Appends the line, wrapped, to {@code result}, the lines of the comment tok so far, with the slashes and the
-     * spacing after them as it has them: the caller adds the missing space first, by {@link #withMissingSpace} or, for a
-     * line of a run of {@code ///} lines, by the rule for the run, see {@link JavaCommentsHelper#addMissingSpaces(List)}.
+     * spacing after them as it has them: the caller adds the missing space first, by {@link #normalized} or, for a line
+     * of a run of {@code ///} lines, by the rule for the run, see {@link JavaCommentsHelper#addMissingSpaces(List)}.
      */
     void wrapAsWritten(List<String> result, int width) {
         var line = this;
