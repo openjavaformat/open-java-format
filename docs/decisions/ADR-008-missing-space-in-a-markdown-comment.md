@@ -46,7 +46,8 @@ For 240 generated runs that trail a field it changed 27.
    blank stays as it is.
 2. A run with a line of four slashes or more stays as written (variant C below).
 3. A comment of four-slash lines only is formatted as ordinary line comments, as before: each line gets the blank
-   after all its slashes.
+   after all its slashes, and its tabs become blanks as those of a `//` comment do (#395). The lines of any other run
+   keep their tabs, which javadoc reads as indentation.
 4. A line of a JBang script's header is not Markdown. It stays as written, it is no line of a run, and it takes no
    part in the shared indentation: the `///` lines after the shell line are a run of their own, spaced by rule 1. A
    first line of three slashes or more is the shell line only when its first word is a path to `env` and it passes on

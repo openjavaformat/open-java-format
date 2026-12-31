@@ -170,8 +170,9 @@ final class LineComment {
 
     /**
      * Appends the line, wrapped, to {@code result}, the lines of the comment tok so far, with the slashes and the
-     * spacing after them as it has them: the caller adds the missing space first, by {@link #normalized} or, for a line
-     * of a run of {@code ///} lines, by the rule for the run, see {@link JavaCommentsHelper#addMissingSpaces(List)}.
+     * spacing after them as it has them: the caller adds the missing space and replaces the tabs first, by
+     * {@link #normalized} or, for a line of a run of {@code ///} lines, by the rule for the run, see
+     * {@link JavaCommentsHelper#addMissingSpaces(List)}.
      */
     void wrapAsWritten(List<String> result, int width) {
         var line = this;

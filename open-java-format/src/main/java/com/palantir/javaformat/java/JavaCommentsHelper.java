@@ -45,8 +45,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
     private final Set<Integer> verbatimLineStarts = new HashSet<>();
 
     /**
-     * The {@code ///} lines of the input by where they start, as they are written with the missing space after their
-     * slashes, see {@link #addMissingSpaces(List)}.
+     * The {@code ///} lines of the input by where they start, as they are written: with the missing space after their
+     * slashes, and in a run of {@code ////} lines only without their tabs, see {@link #addMissingSpaces(List)}.
      */
     private final Map<Integer, String> spacedRunLines = new HashMap<>();
 
@@ -292,8 +292,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
 
     /**
      * The lines of {@code tok}, a line comment, that are in a run of {@code ///} lines, by their index in the tok, as
-     * they are written with the missing space after their slashes. Like {@link #verbatimLines}, this is looked up from
-     * the runs: a blank added to one line of a run depends on the other lines.
+     * {@link #spacedRunLines} has them. Like {@link #verbatimLines}, this is looked up from the runs: whether a line
+     * gets a blank, and whether it loses its tabs, depends on the other lines of its run.
      */
     private Map<Integer, String> spacedLines(Tok tok) {
         if (spacedRunLines.isEmpty()) {
@@ -311,8 +311,8 @@ public final class JavaCommentsHelper implements CommentsHelper {
     }
 
     /**
-     * Adds the lines of {@code run}, a run as the formatter reads it, to {@link #spacedRunLines}, as they are written
-     * with the missing space after their slashes.
+     * Adds the lines of {@code run}, a run as the formatter reads it, to {@link #spacedRunLines}, as
+     * {@link #addMissingSpaces(List)} returns them.
      */
     private void addRun(List<MarkdownRuns.Line> run) {
         var lines = new ArrayList<String>();
