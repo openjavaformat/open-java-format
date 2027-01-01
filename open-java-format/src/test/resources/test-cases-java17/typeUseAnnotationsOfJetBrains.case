@@ -1,5 +1,6 @@
-# JetBrains' @Nullable and @NotNull apply to types, and to methods and fields too. They are formatted as part of the type,
-# so that the layout does not depend on which side of the modifiers they were written (#382).
+# JetBrains' @Nullable and @NotNull apply to types, and to methods and fields too. They are formatted as part of the
+# type, so that the layout does not depend on which side of the modifiers they were written (#382). That goes for `void`
+# too, and for annotations with arguments.
 ----------
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +22,12 @@ class Session implements Users {
 
     @Nullable @Override public String find(@NotNull final String name) {
         return before;
+    }
+
+    @Nullable public void close() {}
+
+    @NotNull("the user's name") public String name() {
+        return after;
     }
 }
 ----------
@@ -47,5 +54,11 @@ class Session implements Users {
     @Override
     public @Nullable String find(final @NotNull String name) {
         return before;
+    }
+
+    public @Nullable void close() {}
+
+    public @NotNull("the user's name") String name() {
+        return after;
     }
 }
