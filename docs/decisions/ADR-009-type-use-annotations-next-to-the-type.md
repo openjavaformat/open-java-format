@@ -72,7 +72,7 @@ annotation then gets this layout too. Its meaning stays the same.
 
 Before and after the change, with the base 46d0af73:
 
-| Sources | Files | Files that change | Places |
+| Sources | Files | Files that change | Diff hunks |
 |---|---|---|---|
 | This repository, without the test data | 225 | 21 | 50 |
 | Spring Framework (core, web, context), Spring Boot, Spring Data Commons, Guava, Caffeine, Vert.x | 5,298 | 384 | 829 |
