@@ -36,9 +36,10 @@ it reads one source file without a classpath.
    the return types of methods and for the types of fields, parameters, record components and local variables. Moving
    does not change the meaning: javac gives the annotation the same targets in either place.
 3. The type-use annotations are a list in `TypeUseAnnotations`: `Nullable` and `NonNull` of JSpecify and of the Checker
-   Framework, the list google-java-format has. An annotation is recognized by its qualified name or by the imports of
-   the file, those of a whole package included. Only annotations that do not apply to methods, fields or other variables
-   belong on the list: one that does is conventionally written with the declaration, on a line of its own.
+   Framework, the list google-java-format has, and JetBrains' `Nullable` and `NotNull`. An annotation is recognized by
+   its qualified name or by the imports of the file, those of a whole package included. Only annotations that apply to
+   types belong on the list. JetBrains' apply to methods, fields and other variables too, so both sides of the modifiers
+   are in use for them, and without the rule the layout depends on the side the author chose.
 4. An annotation with a comment right after it stays where it is and keeps the former layout, since the comment may be
    about the annotation: `@Nullable // null until started`.
 5. Where there is no type to move to, on classes, constructors, enum constants and `var`, nothing changes.
@@ -56,16 +57,26 @@ annotation then gets this layout too. Its meaning stays the same.
 
 ## Measurements
 
-Before and after the change, with the base c2571fd3:
+Before and after the change, with the base 46d0af73:
 
 | Sources | Files | Files that change | Places |
 |---|---|---|---|
 | This repository, without the test data | 225 | 21 | 50 |
 | Spring Framework (core, web, context), Spring Boot, Spring Data Commons, Guava, Caffeine, Vert.x | 5,298 | 384 | 829 |
+| With JetBrains' annotations: jOOQ | 2,136 | 623 | 23,290 |
+| With JetBrains' annotations: Sentry, Adventure API, Testcontainers | 809 | 235 | 929 |
 
-A second run changes nothing in either set. Code that the base formatted first comes out the same as code formatted
-directly, except for blank lines in 31 files: the base puts blank lines around a field that takes two lines, and the
-formatter keeps the blank lines it finds between fields.
+A second run changes nothing, except for a blank line after removed imports in 8 files of jOOQ, where the base needs a
+second run too. Code that the base formatted first comes out the same as code formatted directly, except for that line
+and for blank lines in 31 files of the second row and 5 of the last: the base puts blank lines around a field that
+takes two lines, and the formatter keeps the blank lines it finds between fields.
+
+Where the authors of eight projects put the annotation in a declaration that has modifiers:
+
+| Annotations | Before the modifiers | After them |
+|---|---|---|
+| JetBrains' (jOOQ, Sentry, Adventure API, Testcontainers) | 3,791 | 9,411 |
+| JSR 305's (JDA, gRPC, Flink, Retrofit) | 5,502 | 62 |
 
 ## Alternatives Considered
 
@@ -75,11 +86,16 @@ formatter keeps the blank lines it finds between fields.
   `@Nullable String b` takes one.
 - Rejected.
 
-### Add the annotations of JetBrains, JSR 305 and others to the list
-- Pros: more code gets the layout.
-- Cons: JetBrains' `@Nullable` also applies to methods, fields and parameters, and JSR 305's applies only to
-  declarations. The move would not change their meaning, but they are conventionally written with the declaration, so
-  much code would change its layout against its own convention.
+### Leave JetBrains' annotations off the list
+- Pros: nothing changes for code that has them on lines of their own. That is most of jOOQ.
+- Cons: `@Nullable public String a` keeps two lines and `public @Nullable String b` takes one, the dependence on the
+  modifiers that the rule removes for JSpecify's. Most code already has them next to the type.
+- Rejected.
+
+### Add the annotations of JSR 305 to the list
+- Pros: the same layout for every `@Nullable`.
+- Cons: they apply to declarations and not to types. The move would not change their meaning, but nearly all code has
+  them before the modifiers, and would change its layout against its own convention.
 - Rejected.
 
 ### Let the user configure the list
@@ -90,7 +106,7 @@ formatter keeps the blank lines it finds between fields.
 
 ## Consequences
 
-- The output departs from palantir-java-format's for these four annotations. A project that uses them sees its
+- The output departs from palantir-java-format's for these six annotations. A project that uses them sees its
   signatures change once, on the upgrade.
 - The formatter parses a file once more when an annotation in it moves; a file without the packages of the known
   annotations in its text is not searched for them.

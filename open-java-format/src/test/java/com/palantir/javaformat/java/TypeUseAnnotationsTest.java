@@ -115,6 +115,8 @@ final class TypeUseAnnotationsTest {
             strings = {
                 "org.checkerframework.checker.nullness.qual.NonNull",
                 "org.checkerframework.checker.nullness.qual.Nullable",
+                "org.jetbrains.annotations.NotNull",
+                "org.jetbrains.annotations.Nullable",
                 "org.jspecify.annotations.NonNull",
                 "org.jspecify.annotations.Nullable"
             })
@@ -139,7 +141,7 @@ final class TypeUseAnnotationsTest {
                 "import org.jspecify.annotations.NonNull;",
                 "import static org.jspecify.annotations.Nullable.*;",
                 // An annotation of another library, which wins over the import of a package.
-                "import org.jetbrains.annotations.Nullable;",
+                "import javax.annotation.Nullable;",
                 "import org.jspecify.annotations.*; import javax.annotation.Nullable;",
                 // A static import can be one of a nested type.
                 "import org.jspecify.annotations.*; import static com.acme.Outer.Nullable;"
@@ -169,7 +171,7 @@ final class TypeUseAnnotationsTest {
                 .isTrue();
         assertThat(TypeUseAnnotations.mayOccurIn("@org.checkerframework.checker.nullness.qual.NonNull String a;"))
                 .isTrue();
-        assertThat(TypeUseAnnotations.mayOccurIn("import org.jetbrains.annotations.Nullable;"))
+        assertThat(TypeUseAnnotations.mayOccurIn("import javax.annotation.Nullable;"))
                 .isFalse();
     }
 

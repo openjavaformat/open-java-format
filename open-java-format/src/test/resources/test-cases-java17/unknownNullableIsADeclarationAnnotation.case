@@ -1,10 +1,10 @@
-# JetBrains' @Nullable also applies to methods and fields: it is formatted as an annotation of the declaration, in a file
-# that has type-use annotations too (#382).
+# JSR 305's @Nullable applies to declarations and not to types: it is formatted as an annotation of the declaration, in a
+# file that has type-use annotations too (#382).
 ----------
-import org.jetbrains.annotations.Nullable;
+import javax.annotation.Nullable;
 import org.jspecify.annotations.NonNull;
 
-class JetBrains {
+class Jsr305 {
     @Nullable String field;
     @Nullable public String getField() {
         return field;
@@ -12,10 +12,10 @@ class JetBrains {
     @NonNull @Nullable public String both;
 }
 ----------
-import org.jetbrains.annotations.Nullable;
+import javax.annotation.Nullable;
 import org.jspecify.annotations.NonNull;
 
-class JetBrains {
+class Jsr305 {
     @Nullable
     String field;
 

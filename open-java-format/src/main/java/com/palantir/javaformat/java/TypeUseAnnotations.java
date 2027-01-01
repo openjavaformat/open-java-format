@@ -47,12 +47,15 @@ import org.jspecify.annotations.Nullable;
 final class TypeUseAnnotations {
 
     /**
-     * Annotations that apply to types, and not to methods, fields or other variables. One that applies to those too,
-     * such as JetBrains' {@code @Nullable}, does not belong here: it is conventionally written with the declaration.
+     * Annotations that apply to types. JetBrains' apply to methods, fields and other variables too, and are found on
+     * either side of the modifiers: here they get one layout. One that does not apply to types, such as JSR 305's
+     * {@code @Nullable}, does not belong here.
      */
     private static final List<String> KNOWN = List.of(
             "org.checkerframework.checker.nullness.qual.NonNull",
             "org.checkerframework.checker.nullness.qual.Nullable",
+            "org.jetbrains.annotations.NotNull",
+            "org.jetbrains.annotations.Nullable",
             "org.jspecify.annotations.NonNull",
             "org.jspecify.annotations.Nullable");
 

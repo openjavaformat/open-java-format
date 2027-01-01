@@ -91,7 +91,7 @@ arguments too, as in `withPlugin`, and does not break the chain between `project
 - **Same output, with few exceptions.** The formatter is the code of palantir-java-format 2.98.0,
   renamed and rebuilt in the open. Its output differs where it fixes a bug
   ([Migrate](https://openjavaformat.dev/migrate/) lists those fixes), and in type-use annotations such
-  as JSpecify's `@Nullable`, which go next to their type
+  as JSpecify's or JetBrains' `@Nullable`, which go next to their type
   ([ADR-009](docs/decisions/ADR-009-type-use-annotations-next-to-the-type.md)). Any later change to
   the output comes with a new minor version, see [Versions](#versions).
 - **Identical Java packages.** `com.palantir.javaformat.*` stays, so your code and the SPI keep
