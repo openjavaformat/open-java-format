@@ -36,9 +36,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The annotations of a compilation unit that say something about a type, such as JSpecify's {@code @Nullable}, and not
- * about the method or variable declared with it. They are laid out as part of the type: next to it, after the
- * modifiers, and on its line.
+ * The annotations of a compilation unit that say something about a type, such as JSpecify's {@code @Nullable}. Some,
+ * such as JetBrains', say it about the method or variable declared with the type as well. They are all laid out as part
+ * of the type: next to it, after the modifiers, and on its line.
  *
  * <p>The syntax does not tell them from the annotations of the declaration, and the formatter does not see their
  * {@code @Target}. They are therefore {@linkplain #KNOWN a list of known annotations}, found through the imports of the
