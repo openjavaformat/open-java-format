@@ -21,6 +21,7 @@ import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreeScanner;
@@ -31,7 +32,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -59,21 +59,10 @@ final class TypeUseAnnotations {
             "org.jspecify.annotations.NonNull",
             "org.jspecify.annotations.Nullable");
 
-    /**
-     * The known annotations that apply to methods too. The Eclipse compiler takes one before the type parameters of a
-     * method for the method's, and one after them for the type's only, or for an error if it does not apply to types,
-     * as JetBrains' did not in their early versions. These therefore do not pass the type parameters.
-     */
-    private static final Set<String> APPLY_TO_METHODS_TOO =
-            Set.of("org.jetbrains.annotations.NotNull", "org.jetbrains.annotations.Nullable");
-
     private final JCCompilationUnit unit;
     private final String text;
-    /**
-     * The known annotations by what they are called in this file: their qualified names, and the simple names it
-     * imports.
-     */
-    private final Map<String, String> names;
+    /** What the known annotations are called in this file: their qualified names, and the simple names it imports. */
+    private final Set<String> names;
 
     /** The type-use annotations of {@code unit}, the tree of {@code text}. */
     TypeUseAnnotations(JCCompilationUnit unit, String text) {
@@ -87,10 +76,7 @@ final class TypeUseAnnotations {
         return KNOWN.stream().anyMatch(name -> text.contains(packageName(name)));
     }
 
-    /**
-     * The annotations with only whitespace, or others of them, between them and the type they annotate, or the type
-     * parameters they do not pass.
-     */
+    /** The annotations with only whitespace, or others of them, between them and the type they annotate. */
     Set<AnnotationTree> besideTheirTypes() {
         var beside = new HashSet<AnnotationTree>();
 
@@ -103,10 +89,9 @@ final class TypeUseAnnotations {
 
     /**
      * The replacements that move each annotation that modifiers, other annotations or type parameters separate from its
-     * type next to it: {@code @Nullable public String} becomes {@code public @Nullable String}. One that
-     * {@linkplain #APPLY_TO_METHODS_TOO applies to methods too} moves only up to the type parameters. The whitespace
-     * after an annotation moves with it, so that a replacement has the length of what it replaces, and everything
-     * outside of the replacements keeps its position.
+     * type next to it: {@code @Nullable public String} becomes {@code public @Nullable String}. The whitespace after an
+     * annotation moves with it, so that a replacement has the length of what it replaces, and everything outside of the
+     * replacements keeps its position.
      *
      * <p>An annotation with a comment right after it stays where it is, since the comment may be about it, and so does
      * one that the move would join to the word next to it, for want of whitespace.
@@ -124,7 +109,7 @@ final class TypeUseAnnotations {
 
     private void addMove(TypedDeclaration declaration, Set<Replacement> moves) {
         var beside = besideType(declaration);
-        var end = beside.isEmpty() ? declaration.target() : getStartPosition(beside.get(0));
+        var end = beside.isEmpty() ? declaration.typeStart() : getStartPosition(beside.get(0));
         var moving = declaration
                 .annotations()
                 .subList(0, declaration.annotations().size() - beside.size())
@@ -185,11 +170,11 @@ final class TypeUseAnnotations {
         return position;
     }
 
-    /** The last annotations of {@code declaration} that are type-use ones, with only whitespace up to the target. */
+    /** The last annotations of {@code declaration} that are type-use ones and have nothing but whitespace after them. */
     private List<? extends AnnotationTree> besideType(TypedDeclaration declaration) {
         var annotations = declaration.annotations();
         var first = annotations.size();
-        var next = declaration.target();
+        var next = declaration.typeStart();
 
         while (first > 0
                 && isTypeUse(annotations.get(first - 1))
@@ -202,19 +187,11 @@ final class TypeUseAnnotations {
     }
 
     private boolean isTypeUse(AnnotationTree annotation) {
-        return names.containsKey(annotation.getAnnotationType().toString());
+        return names.contains(annotation.getAnnotationType().toString());
     }
 
-    private boolean appliesToMethodsToo(AnnotationTree annotation) {
-        var name = names.get(annotation.getAnnotationType().toString());
-        return name != null && APPLY_TO_METHODS_TOO.contains(name);
-    }
-
-    /**
-     * Annotations among the modifiers of a method or variable, and the position the type-use ones belong before: the
-     * start of the type, or of the type parameters.
-     */
-    private record TypedDeclaration(List<? extends AnnotationTree> annotations, int target) {}
+    /** The annotations among the modifiers of a method or variable, and the position its type starts at. */
+    private record TypedDeclaration(List<? extends AnnotationTree> annotations, int typeStart) {}
 
     private List<TypedDeclaration> declarations() {
         var declarations = new ArrayList<TypedDeclaration>();
@@ -222,40 +199,18 @@ final class TypeUseAnnotations {
         new TreeScanner<Void, Void>() {
             @Override
             public Void visitMethod(MethodTree method, Void unused) {
-                if (method.getTypeParameters().isEmpty()) {
-                    add(method.getModifiers().getAnnotations(), method.getReturnType());
-                } else if (!isTopLevel(method)) {
-                    // javac rejects an annotation after the type parameters of a top-level method: it reads it twice.
-                    addGeneric(method);
+                // javac rejects an annotation after the type parameters of a top-level method: it reads it twice.
+                if (method.getTypeParameters().isEmpty() || !isTopLevel(method)) {
+                    add(method.getModifiers(), method.getReturnType());
                 }
                 return super.visitMethod(method, null);
-            }
-
-            private void addGeneric(MethodTree method) {
-                var annotations = method.getModifiers().getAnnotations();
-                var firstParameter = getStartPosition(method.getTypeParameters().get(0));
-                var before = annotations.stream()
-                        .filter(annotation -> getStartPosition(annotation) < firstParameter)
-                        .toList();
-
-                if (before.stream().noneMatch(annotation -> appliesToMethodsToo(annotation))) {
-                    add(annotations, method.getReturnType());
-                    return;
-                }
-
-                // The modifiers end before the type parameters. What is in between, if anything, is a comment.
-                var target = skipWhitespace(getEndPosition(method.getModifiers(), unit));
-                if (text.charAt(target) == '<') {
-                    declarations.add(new TypedDeclaration(before, target));
-                }
-                add(annotations.subList(before.size(), annotations.size()), method.getReturnType());
             }
 
             @Override
             public Void visitVariable(VariableTree variable, Void unused) {
                 // The type of an enum constant is not in the source.
                 if ((((JCVariableDecl) variable).mods.flags & Flags.ENUM) == 0) {
-                    add(variable.getModifiers().getAnnotations(), variable.getType());
+                    add(variable.getModifiers(), variable.getType());
                 }
                 return super.visitVariable(variable, null);
             }
@@ -265,10 +220,10 @@ final class TypeUseAnnotations {
                 return null;
             }
 
-            private void add(List<? extends AnnotationTree> annotations, @Nullable Tree type) {
+            private void add(ModifiersTree modifiers, @Nullable Tree type) {
                 // A constructor has no type, and `var` is not one that can be annotated.
                 if (type != null && !JavaInputAstVisitor.isVarType(type)) {
-                    declarations.add(new TypedDeclaration(annotations, getStartPosition(type)));
+                    declarations.add(new TypedDeclaration(modifiers.getAnnotations(), getStartPosition(type)));
                 }
             }
         }.scan(unit, null);
@@ -283,7 +238,7 @@ final class TypeUseAnnotations {
                         && ((ClassTree) type).getMembers().contains(method));
     }
 
-    private static Map<String, String> namesIn(JCCompilationUnit unit) {
+    private static Set<String> namesIn(JCCompilationUnit unit) {
         var importedTypes = new HashMap<String, String>();
         var importedPackages = new HashSet<String>();
         for (ImportTree importTree : unit.getImports()) {
@@ -298,13 +253,12 @@ final class TypeUseAnnotations {
             }
         }
 
-        var names = new HashMap<String, String>();
+        var names = new HashSet<>(KNOWN);
         for (var known : KNOWN) {
-            names.put(known, known);
             // An import of one type shadows those that an import of a whole package brings in.
             var imported = importedTypes.get(simpleName(known));
             if (imported == null ? importedPackages.contains(packageName(known)) : imported.equals(known)) {
-                names.put(simpleName(known), known);
+                names.add(simpleName(known));
             }
         }
         return names;

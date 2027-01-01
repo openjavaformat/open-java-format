@@ -1,5 +1,5 @@
-# JetBrains' annotations stay before the type parameters of a method. The Eclipse compiler does not take them after the
-# type parameters as javac does, see TypeUseAnnotationsInEcjTest (#382). Where they were written there, they stay.
+# JetBrains' annotations go next to the type on generic methods as well, after the type parameters, as JSpecify's do
+# (#382). The Eclipse compiler does not take them there as javac does, see TypeUseAnnotationsInEcjTest.
 ----------
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,23 +21,23 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 interface Values {
-    @Nullable <T> T find(Class<T> type);
+    <T> @Nullable T find(Class<T> type);
 
     @Deprecated
-    @NotNull <T> T get(Class<T> type);
+    <T> @NotNull T get(Class<T> type);
 }
 
 class Cache implements Values {
     @Override
-    public @Nullable <T> T find(Class<T> type) {
+    public <T> @Nullable T find(Class<T> type) {
         return null;
     }
 
-    public static @NotNull <T> T before(T value) {
+    public static <T> @NotNull T before(T value) {
         return value;
     }
 
-    public @NotNull <T> T between(T value) {
+    public <T> @NotNull T between(T value) {
         return value;
     }
 

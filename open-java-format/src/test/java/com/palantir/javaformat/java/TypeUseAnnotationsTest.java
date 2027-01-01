@@ -36,16 +36,18 @@ final class TypeUseAnnotationsTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-        @Nullable public String a;            | public @Nullable String a;
-        @Nullable  public   String a;         | public   @Nullable  String a;
-        @Nullable public static String a, b;  | public static @Nullable String a, b;
-        static @Nullable public String a;     | static public @Nullable String a;
-        @Nullable @Deprecated String a;       | @Deprecated @Nullable String a;
-        @Nullable @Deprecated @NonNull int a; | @Deprecated @Nullable @NonNull int a;
-        @Nullable public @NonNull String a;   | public @Nullable @NonNull String a;
-        @Nullable() public String a;          | public @Nullable() String a;
-        @Nullable()public String a;           | public @Nullable()String a;
-        @Nullable public <T> T a() {}         | public <T> @Nullable T a() {}
+        @Nullable public String a;             | public @Nullable String a;
+        @Nullable  public   String a;          | public   @Nullable  String a;
+        @Nullable public static String a, b;   | public static @Nullable String a, b;
+        static @Nullable public String a;      | static public @Nullable String a;
+        @Nullable @Deprecated String a;        | @Deprecated @Nullable String a;
+        @Nullable @Deprecated @NonNull int a;  | @Deprecated @Nullable @NonNull int a;
+        @Nullable public @NonNull String a;    | public @Nullable @NonNull String a;
+        @Nullable() public String a;           | public @Nullable() String a;
+        @Nullable()public String a;            | public @Nullable()String a;
+        @Nullable public <T> T a() {}          | public <T> @Nullable T a() {}
+        @Nullable public <@NonNull T> T a() {} | public <@NonNull T> @Nullable T a() {}
+        @Nullable public <T> @NonNull T a() {} | public <T> @Nullable @NonNull T a() {}
         """)
     void movesNextToTheType(String member, String moved) throws FormatterException {
         assertMoved(IMPORTS + "class A { " + member + " }", IMPORTS + "class A { " + moved + " }");
@@ -108,29 +110,6 @@ final class TypeUseAnnotationsTest {
         var source = IMPORTS + method + " void main() {}";
 
         assertMoved(source, source);
-    }
-
-    /** See {@link TypeUseAnnotationsInEcjTest} for the reason. */
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', textBlock = """
-        @NotNull public <T> T a() {}                       | public @NotNull <T> T a() {}
-        @NotNull public static < T> T a() {}               | public static @NotNull < T> T a() {}
-        @NotNull @Deprecated <T> T a() {}                  | @Deprecated @NotNull <T> T a() {}
-        @NotNull public <@NotNull T> T a() {}              | public @NotNull <@NotNull T> T a() {}
-        public @NotNull <T> T a() {}                       | public @NotNull <T> T a() {}
-        @NotNull <T> T a() {}                              | @NotNull <T> T a() {}
-        @NotNull<T> T a() {}                               | @NotNull<T> T a() {}
-        public <T> @NotNull T a() {}                       | public <T> @NotNull T a() {}
-        @NotNull public <T> @Nullable T a() {}             | public @NotNull <T> @Nullable T a() {}
-        @NotNull public <T> @Nullable @Deprecated T a() {} | public @NotNull <T> @Deprecated @Nullable T a() {}
-        @NonNull @NotNull public <T> T a() {}              | public @NonNull @NotNull <T> T a() {}
-        @NonNull public <T> @NotNull T a() {}              | public <T> @NonNull @NotNull T a() {}
-        @NotNull public /* < */ <T> T a() {}               | @NotNull public /* < */ <T> T a() {}
-        """)
-    void jetBrainsAnnotationsStopAtTheTypeParameters(String method, String moved) throws FormatterException {
-        var imports = "import org.jetbrains.annotations.NotNull; " + IMPORTS;
-
-        assertMoved(imports + "class A { " + method + " }", imports + "class A { " + moved + " }");
     }
 
     @ParameterizedTest

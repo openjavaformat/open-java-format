@@ -34,8 +34,8 @@ it reads one source file without a classpath.
    `@Nullable public String a` becomes `public @Nullable String a`, `@Nullable @Deprecated String a` has `@Deprecated`
    above `@Nullable String a`, and `@Nullable public <T> T a()` becomes `public <T> @Nullable T a()`. This holds for
    the return types of methods and for the types of fields, parameters, record components and local variables. Moving
-   does not change the meaning: javac writes the same class file for either place. ecj does too, except after the type
-   parameters, which JetBrains' annotations therefore do not pass, see 7.
+   does not change the meaning: javac writes the same class file for either place. The Eclipse compiler does too, with
+   one exception, see 7.
 3. The type-use annotations are a list in `TypeUseAnnotations`: `Nullable` and `NonNull` of JSpecify and of the Checker
    Framework, the list google-java-format has, and JetBrains' `Nullable` and `NotNull`. An annotation is recognized by
    its qualified name or by the imports of the file, those of a whole package included. Only annotations that apply to
@@ -48,16 +48,16 @@ it reads one source file without a classpath.
    compile there, as annotations of the method.
 6. A generic method outside of any class, in a compact source file, is left alone too: javac rejects
    `public static <T> @Nullable T a()` there, though it accepts it in a class.
-7. JetBrains' annotations move only up to the type parameters: `@NotNull public <T> T a()` becomes
-   `public @NotNull <T> T a()`. One that is written after them, `public <T> @NotNull T a()`, stays there. Next to the
-   type would be the logical place, but the Eclipse compiler, ecj, which Eclipse and the Java extension of VS Code use,
-   does not treat the two places alike as javac does. After the type parameters it rejects an annotation that applies
-   to methods and not to types, as JetBrains' did before they got `TYPE_USE` (version 13.0, which the Kotlin standard
-   library still brings), and takes one that applies to both for the type's only, so that the method loses it. The
-   formatter does not see which version a project has. ecj has an open issue for this:
-   [eclipse.jdt.core#271](https://github.com/eclipse-jdt/eclipse.jdt.core/issues/271). `TypeUseAnnotationsInEcjTest`
-   expects the two behaviors of ecj and fails once they change. This decision can then be looked at again. JSpecify's
-   and the Checker Framework's annotations do not apply to methods, and ecj takes them in either place.
+7. JetBrains' annotations pass the type parameters like the others: `@NotNull public <T> T a()` becomes
+   `public <T> @NotNull T a()`. The Eclipse compiler, ecj, which Eclipse and the Java extension of VS Code use, does not
+   take an annotation that applies to methods there as javac does. It rejects one that does not apply to types, as
+   JetBrains' did not before they got `TYPE_USE`: version 13.0 of 2013, which the Kotlin standard library still brings,
+   and the artifact annotations-java5. One that applies to both it takes for the type's only, and the method loses it.
+   This is a known limitation and not a reason for a second rule: ecj has an open issue for it,
+   [eclipse.jdt.core#271](https://github.com/eclipse-jdt/eclipse.jdt.core/issues/271), and the code compiles with
+   javac, and from version 15.0 of the annotations on with ecj too. `TypeUseAnnotationsInEcjTest` expects the two
+   behaviors of ecj and fails once they change, which is when this note and the one in the documentation can go.
+   JSpecify's and the Checker Framework's annotations do not apply to methods, and ecj takes them in either place.
 
 Moving keeps the length of the text, as sorting the modifiers does, because the replacements the formatter returns are
 positions in the original input. The whitespace after the annotation therefore moves with it. Where that would join two
@@ -76,8 +76,8 @@ Before and after the change, with the base 46d0af73:
 |---|---|---|---|
 | This repository, without the test data | 225 | 21 | 50 |
 | Spring Framework (core, web, context), Spring Boot, Spring Data Commons, Guava, Caffeine, Vert.x | 5,298 | 384 | 829 |
-| With JetBrains' annotations: jOOQ | 2,136 | 623 | 23,280 |
-| With JetBrains' annotations: Sentry, Adventure API, Testcontainers | 809 | 226 | 911 |
+| With JetBrains' annotations: jOOQ | 2,136 | 623 | 23,290 |
+| With JetBrains' annotations: Sentry, Adventure API, Testcontainers | 809 | 235 | 929 |
 
 A second run changes nothing, except for a blank line after removed imports in 8 files of jOOQ, where the base needs a
 second run too. Code that the base formatted first comes out the same as code formatted directly, except for that line
@@ -105,11 +105,11 @@ Where the authors of eight projects put the annotation in a declaration that has
   modifiers that the rule removes for JSpecify's. Most code already has them next to the type.
 - Rejected.
 
-### Move JetBrains' annotations past the type parameters as well
-- Pros: one rule for all annotations on the list, and the annotation is next to its type.
-- Cons: a generic method that ecj compiles no longer compiles after formatting, or loses its annotation, depending on
-  the version of JetBrains' annotations.
-- Rejected until ecj accepts it, see decision 7.
+### Stop JetBrains' annotations at the type parameters
+- Pros: `public @NotNull <T> T a()` compiles with every compiler and every version of the annotations.
+- Cons: a second rule, which all code with these annotations would follow because of an old version of them in one
+  compiler. The annotation is not next to its type, and the layout of a generic method depends on the library.
+- Rejected, see decision 7.
 
 ### Add the annotations of JSR 305 to the list
 - Pros: the same layout for every `@Nullable`.

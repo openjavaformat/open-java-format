@@ -35,21 +35,21 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The reason why {@link TypeUseAnnotations} moves JetBrains' annotations only up to the type parameters of a method,
- * {@code public @NotNull <T> T a(T t)}, and not next to the type, {@code public <T> @NotNull T a(T t)}, where they
- * would logically belong and where JSpecify's go. javac treats the two places alike. The Eclipse compiler, ecj, which
- * Eclipse and the Java extension of VS Code use, does not:
+ * A known limitation of the Eclipse compiler, ecj, which Eclipse and the Java extension of VS Code use. On a generic
+ * method {@link TypeUseAnnotations} puts JetBrains' annotations next to the type, {@code public <T> @NotNull T a(T t)},
+ * as it does JSpecify's. javac takes them there as it does before the type parameters,
+ * {@code public @NotNull <T> T a(T t)}. ecj does not:
  *
  * <ul>
- *   <li>it rejects an annotation next to the type that does not apply to types, as JetBrains' did not before they got
- *       {@code TYPE_USE}: version 13.0, which the Kotlin standard library still brings, and annotations-java5;
+ *   <li>it rejects an annotation that does not apply to types, as JetBrains' did not before they got {@code TYPE_USE}:
+ *       version 13.0, which the Kotlin standard library still brings, and annotations-java5;
  *   <li>it takes one that does, as JetBrains' do now, for one of the type only, and the method loses it.
  * </ul>
  *
  * <p>Two tests expect this of ecj: {@link #ecjRejectsAnAnnotationOfDeclarationsNextToTheType} and
  * {@link #ecjTakesAnAnnotationNextToTheTypeFromTheMethod}. They are here to fail once a newer ecj treats the two places
  * alike, see <a href="https://github.com/eclipse-jdt/eclipse.jdt.core/issues/271">eclipse.jdt.core#271</a>. Nothing is
- * broken then: when both fail, moving JetBrains' annotations next to the type can be considered again (ADR-009,
+ * broken then: the limitation is gone, and so can be these tests and the note in the documentation (ADR-009,
  * decision 7).
  */
 @Execution(ExecutionMode.CONCURRENT)
@@ -94,9 +94,9 @@ final class TypeUseAnnotationsInEcjTest {
     }
 
     @Test
-    void formatterPutsTheAnnotationBeforeTheTypeParameters() throws FormatterException {
-        assertThat(Formatter.create().formatSource(source("@NotNull public <T> T a(T t)")))
-                .contains(BEFORE_TYPE_PARAMETERS);
+    void formatterPutsTheAnnotationNextToTheType() throws FormatterException {
+        assertThat(Formatter.create().formatSource(source(BEFORE_TYPE_PARAMETERS)))
+                .contains(NEXT_TO_TYPE);
     }
 
     private enum Compiler {
