@@ -53,11 +53,15 @@ it reads one source file without a classpath.
    take an annotation that applies to methods there as javac does. It rejects one that does not apply to types, as
    JetBrains' did not before they got `TYPE_USE`: version 13.0 of 2013, which the Kotlin standard library still brings,
    and the artifact annotations-java5. One that applies to both it takes for the type's only, and the method loses it.
-   This is a known limitation and not a reason for a second rule: ecj has an open issue for it,
+   It therefore rejects that one too, in any version, if the type is written with a dot, `Map.Entry<T, T>` or
+   `java.util.List<T>`, where an annotation of the type belongs after the last dot. This is a known limitation and not a
+   reason for a second rule: ecj has an open issue for it,
    [eclipse.jdt.core#271](https://github.com/eclipse-jdt/eclipse.jdt.core/issues/271), and the code compiles with
-   javac, and from version 15.0 of the annotations on with ecj too. `TypeUseAnnotationsInEcjTest` expects the two
-   behaviors of ecj and fails once they change, which is when this note and the one in the documentation can go.
-   JSpecify's and the Checker Framework's annotations do not apply to methods, and ecj takes them in either place.
+   javac. It compiles with ecj too from version 15.0 of the annotations on, if the type is imported and written without
+   a dot. That is needed rarely: of about 2,100 such methods in the four projects with JetBrains' annotations below, 10
+   write the type with a dot, all in one file of jOOQ. `TypeUseAnnotationsInEcjTest` expects these behaviors of ecj and
+   fails once they change, which is when this note and the one in the documentation can go. JSpecify's and the Checker
+   Framework's annotations do not apply to methods, and ecj takes them in either place.
 
 Moving keeps the length of the text, as sorting the modifiers does, because the replacements the formatter returns are
 positions in the original input. The whitespace after the annotation therefore moves with it. Where that would join two
@@ -107,8 +111,9 @@ Where the authors of eight projects put the annotation in a declaration that has
 
 ### Stop JetBrains' annotations at the type parameters
 - Pros: `public @NotNull <T> T a()` compiles with every compiler and every version of the annotations.
-- Cons: a second rule, which all code with these annotations would follow because of an old version of them in one
-  compiler. The annotation is not next to its type, and the layout of a generic method depends on the library.
+- Cons: a second rule, which all code with these annotations would follow because of an old version of them and a rare
+  way to write the type, in one compiler. The annotation is not next to its type, and the layout of a generic method
+  depends on the library.
 - Rejected, see decision 7.
 
 ### Add the annotations of JSR 305 to the list

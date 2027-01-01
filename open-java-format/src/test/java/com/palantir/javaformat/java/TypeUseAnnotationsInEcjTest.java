@@ -32,6 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -43,14 +44,16 @@ import org.junit.jupiter.params.provider.ValueSource;
  * <ul>
  *   <li>it rejects an annotation that does not apply to types, as JetBrains' did not before they got {@code TYPE_USE}:
  *       version 13.0, which the Kotlin standard library still brings, and annotations-java5;
- *   <li>it takes one that does, as JetBrains' do now, for one of the type only, and the method loses it.
+ *   <li>it takes one that does, as JetBrains' do now, for one of the type only, and the method loses it;
+ *   <li>it therefore rejects that one too if the type is written with a dot, {@code Map.Entry<T, T>} or
+ *       {@code java.util.List<T>}, where an annotation of the type belongs after the last dot.
  * </ul>
  *
- * <p>Two tests expect this of ecj: {@link #ecjRejectsAnAnnotationOfDeclarationsNextToTheType} and
- * {@link #ecjTakesAnAnnotationNextToTheTypeFromTheMethod}. They are here to fail once a newer ecj treats the two places
- * alike, see <a href="https://github.com/eclipse-jdt/eclipse.jdt.core/issues/271">eclipse.jdt.core#271</a>. Nothing is
- * broken then: the limitation is gone, and so can be these tests and the note in the documentation (ADR-009,
- * decision 7).
+ * <p>Three tests expect this of ecj: {@link #ecjRejectsAnAnnotationOfDeclarationsNextToTheType},
+ * {@link #ecjTakesAnAnnotationNextToTheTypeFromTheMethod} and {@link #ecjRejectsAnAnnotationNextToATypeWithADot}. They
+ * are here to fail once a newer ecj treats the two places alike, see
+ * <a href="https://github.com/eclipse-jdt/eclipse.jdt.core/issues/271">eclipse.jdt.core#271</a>. Nothing is broken
+ * then: the limitation is gone, and so can be these tests and the note in the documentation (ADR-009, decision 7).
  */
 @Execution(ExecutionMode.CONCURRENT)
 final class TypeUseAnnotationsInEcjTest {
@@ -77,6 +80,22 @@ final class TypeUseAnnotationsInEcjTest {
         assertThat(compile(Compiler.ECJ, OF_DECLARATIONS_AND_TYPES, NEXT_TO_TYPE))
                 .isEmpty();
         assertThat(annotationsOfMethod()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        Map.Entry<T, T>   | Type annotations are not allowed on type names used to access static members
+        java.util.List<T> | Illegally placed annotation
+        """)
+    void ecjRejectsAnAnnotationNextToATypeWithADot(String type, String message) throws IOException {
+        var beforeTypeParameters = "public @NotNull <T> %1$s a(%1$s t)".formatted(type);
+        var nextToType = "public <T> @NotNull %1$s a(%1$s t)".formatted(type);
+
+        assertThat(compile(Compiler.ECJ, OF_DECLARATIONS_AND_TYPES, nextToType)).contains(message);
+        assertThat(compile(Compiler.ECJ, OF_DECLARATIONS_AND_TYPES, beforeTypeParameters))
+                .isEmpty();
+        assertThat(compile(Compiler.JAVAC, OF_DECLARATIONS_AND_TYPES, nextToType))
+                .isEmpty();
     }
 
     @ParameterizedTest
@@ -111,7 +130,7 @@ final class TypeUseAnnotationsInEcjTest {
         }
     }
 
-    /** Compiles a class with {@code method} and an annotation with {@code targets}, and returns what is reported. */
+    /** Compiles a class with {@code method} and an annotation with {@code targets}, and returns the errors. */
     private String compile(Compiler compiler, String targets, String method) throws IOException {
         // Kept at run time, unlike JetBrains' own, for reflection to find it.
         var notNull = Files.writeString(directory.resolve("NotNull.java"), """
@@ -133,6 +152,7 @@ final class TypeUseAnnotationsInEcjTest {
                 "--release",
                 "21",
                 "-proc:none",
+                "-nowarn",
                 "-d",
                 directory.toString(),
                 notNull.toString(),
@@ -142,6 +162,7 @@ final class TypeUseAnnotationsInEcjTest {
 
     private static String source(String method) {
         return """
+            import java.util.Map;
             import org.jetbrains.annotations.NotNull;
 
             public class A {
