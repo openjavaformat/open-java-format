@@ -76,8 +76,8 @@ Before and after the change, with the base 46d0af73:
 |---|---|---|---|
 | This repository, without the test data | 225 | 21 | 50 |
 | Spring Framework (core, web, context), Spring Boot, Spring Data Commons, Guava, Caffeine, Vert.x | 5,298 | 384 | 829 |
-| With JetBrains' annotations: jOOQ | 2,136 | 623 | 23,290 |
-| With JetBrains' annotations: Sentry, Adventure API, Testcontainers | 809 | 235 | 929 |
+| With JetBrains' annotations: jOOQ | 2,136 | 623 | 23,280 |
+| With JetBrains' annotations: Sentry, Adventure API, Testcontainers | 809 | 226 | 911 |
 
 A second run changes nothing, except for a blank line after removed imports in 8 files of jOOQ, where the base needs a
 second run too. Code that the base formatted first comes out the same as code formatted directly, except for that line
