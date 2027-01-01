@@ -1,0 +1,47 @@
+# JetBrains' annotations stay before the type parameters of a method. The Eclipse compiler does not take them after the
+# type parameters as javac does, see TypeUseAnnotationsInEcjTest (#382). Where they were written there, they stay.
+----------
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+interface Values {
+    @Nullable <T> T find(Class<T> type);
+    @NotNull @Deprecated <T> T get(Class<T> type);
+}
+
+class Cache implements Values {
+    @Nullable @Override public <T> T find(Class<T> type) { return null; }
+    @NotNull
+    public static <T> T before(T value) { return value; }
+    public @NotNull <T> T between(T value) { return value; }
+    public <T> @NotNull T after(T value) { return value; }
+}
+----------
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+interface Values {
+    @Nullable <T> T find(Class<T> type);
+
+    @Deprecated
+    @NotNull <T> T get(Class<T> type);
+}
+
+class Cache implements Values {
+    @Override
+    public @Nullable <T> T find(Class<T> type) {
+        return null;
+    }
+
+    public static @NotNull <T> T before(T value) {
+        return value;
+    }
+
+    public @NotNull <T> T between(T value) {
+        return value;
+    }
+
+    public <T> @NotNull T after(T value) {
+        return value;
+    }
+}
