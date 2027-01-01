@@ -34,8 +34,8 @@ it reads one source file without a classpath.
    `@Nullable public String a` becomes `public @Nullable String a`, `@Nullable @Deprecated String a` has `@Deprecated`
    above `@Nullable String a`, and `@Nullable public <T> T a()` becomes `public <T> @Nullable T a()`. This holds for
    the return types of methods and for the types of fields, parameters, record components and local variables. Moving
-   does not change the meaning: javac gives the annotation the same targets in either place. JetBrains' annotations do
-   not pass the type parameters, see 7.
+   does not change the meaning: javac writes the same class file for either place. ecj does too, except after the type
+   parameters, which JetBrains' annotations therefore do not pass, see 7.
 3. The type-use annotations are a list in `TypeUseAnnotations`: `Nullable` and `NonNull` of JSpecify and of the Checker
    Framework, the list google-java-format has, and JetBrains' `Nullable` and `NotNull`. An annotation is recognized by
    its qualified name or by the imports of the file, those of a whole package included. Only annotations that apply to
@@ -43,7 +43,9 @@ it reads one source file without a classpath.
    are in use for them, and without the rule the layout depends on the side the author chose.
 4. An annotation with a comment right after it stays where it is and keeps the former layout, since the comment may be
    about the annotation: `@Nullable // null until started`.
-5. Where there is no type to move to, on classes, constructors, enum constants and `var`, nothing changes.
+5. Where there is no type to move to, on classes, constructors, enum constants and `var`, nothing changes. `void` is
+   treated as a type: `@Nullable public void a()` becomes `public @Nullable void a()`. Only JetBrains' annotations
+   compile there, as annotations of the method.
 6. A generic method outside of any class, in a compact source file, is left alone too: javac rejects
    `public static <T> @Nullable T a()` there, though it accepts it in a class.
 7. JetBrains' annotations move only up to the type parameters: `@NotNull public <T> T a()` becomes
