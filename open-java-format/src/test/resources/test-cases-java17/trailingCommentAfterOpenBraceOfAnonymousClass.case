@@ -1,0 +1,24 @@
+# A block comment that trails the `{` of an anonymous class is broken onto its own line. It used to push the whole
+# body to the continuation indent, and only a second run moved it back (#389).
+----------
+class T {
+  Object field = new Object() { /* c */ int x = 1; };
+
+  void f() {
+    g(new Object() { /* c */ void h() {} });
+  }
+}
+----------
+class T {
+    Object field = new Object() {
+        /* c */
+        int x = 1;
+    };
+
+    void f() {
+        g(new Object() {
+            /* c */
+            void h() {}
+        });
+    }
+}

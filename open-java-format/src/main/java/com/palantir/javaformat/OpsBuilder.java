@@ -385,9 +385,13 @@ public final class OpsBuilder {
     /** A comment after an operator can trail it or lead the next operand on a new line. */
     public boolean hasCommentAfterOperator() {
         Preconditions.checkState(tokenI > 0, "No token was emitted yet");
-        var tokens = input.getTokens();
-        return tokens.get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isSlashSlashComment)
-                || tokens.get(tokenI).getToksBefore().stream().anyMatch(Tok::isComment);
+        return input.getTokens().get(tokenI - 1).getToksAfter().stream().anyMatch(Tok::isSlashSlashComment)
+                || hasCommentBeforeNextToken();
+    }
+
+    /** Return whether a comment leads the next token, as opposed to trailing the last one emitted. */
+    public boolean hasCommentBeforeNextToken() {
+        return input.getTokens().get(tokenI).getToksBefore().stream().anyMatch(Tok::isComment);
     }
 
     /** Return whether an upcoming {@link Input.Token} is followed by a line comment. */

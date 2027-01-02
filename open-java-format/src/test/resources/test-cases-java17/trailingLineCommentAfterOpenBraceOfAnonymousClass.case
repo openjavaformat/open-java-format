@@ -1,0 +1,26 @@
+# A line comment stays on the line of the `{` of an anonymous class, and the body keeps the indent it has without
+# the comment. The body used to land at the continuation indent (#389).
+----------
+class T {
+  Object field = new Object() { // c
+    int x = 1;
+  };
+
+  void f() {
+    g(new Object(a) { // c
+      int x = 1;
+    });
+  }
+}
+----------
+class T {
+    Object field = new Object() { // c
+        int x = 1;
+    };
+
+    void f() {
+        g(new Object(a) { // c
+            int x = 1;
+        });
+    }
+}
