@@ -638,8 +638,9 @@ public final class JavaInput extends Input {
     }
 
     /**
-     * Where the line comment at {@code start} ends, with the lines below that continue it: the end of the tok that
-     * {@link #buildToks(String, Set)} joins them into, for a caller that has no toks.
+     * Where the line comment at {@code start}, which comes after code on its line, ends with the lines below that
+     * continue it: the end of the tok that {@link #buildToks(String, Set)} joins them into, for a caller that has no
+     * toks.
      */
     static int endOfLineComment(String text, int start) {
         var lines = new Newlines.LineCursor(text, start, text.length());
