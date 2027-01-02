@@ -377,8 +377,8 @@ final class MainTest {
             "}",
             "",
         };
-        StringWriter out = new StringWriter();
-        Main main = new Main(
+        var out = new StringWriter();
+        var main = new Main(
                 new PrintWriter(out, true),
                 new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.err, UTF_8)), true),
                 new ByteArrayInputStream(joiner.join(input).getBytes(UTF_8)));
