@@ -63,6 +63,8 @@ final class TypeUseAnnotationsTest {
         @Nullable final @Deprecated var b = c;           | final @Deprecated @Nullable var b = c;
         @Nullable final /* var */ var b = c;             | final /* var */ @Nullable var b = c;
         @Nullable final/* 1 *//* 2 */var b = c;          | final/* 1 *//* 2 */@Nullable var b = c;
+        @Nullable final /*/ 1 */ var b = c;              | final /*/ 1 */ @Nullable var b = c;
+        @Nullable final /* 1 */ var /* 2 */ b = c;       | final /* 1 */ @Nullable var /* 2 */ b = c;
         @Nullable final var/* 1 */b = c;                 | final @Nullable var/* 1 */b = c;
         for (@Nullable final var b : c) {}               | for (final @Nullable var b : c) {}
         for (@Nullable final var b = c; ; ) {}           | for (final @Nullable var b = c; ; ) {}
@@ -73,6 +75,7 @@ final class TypeUseAnnotationsTest {
         final @Nullable /* why */ var b = c;             | final @Nullable /* why */ var b = c;
         @Nullable /* why */ final var b = c;             | @Nullable /* why */ final var b = c;
         @Deprecated final var b = c;                     | @Deprecated final var b = c;
+        var b = c; d(e -> e); d((e, f) -> e);            | var b = c; d(e -> e); d((e, f) -> e);
         """)
     void movesNextToVar(String statement, String moved) throws FormatterException {
         var start = "import org.jetbrains.annotations.Nullable; class A { void a() { ";
@@ -80,13 +83,15 @@ final class TypeUseAnnotationsTest {
         assertMoved(start + statement + " } }", start + moved + " } }");
     }
 
-    @Test
-    void movesPastLineCommentsBeforeVar() throws FormatterException {
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r", "\r\n"})
+    void movesPastCommentsOnSeveralLinesBeforeVar(String separator) throws FormatterException {
         var start = "import org.jetbrains.annotations.Nullable; class A { void a() { ";
+        var comments = "// var" + separator + " // var" + separator + " /* var" + separator + " var */";
 
         assertMoved(
-                start + "@Nullable final // var\n // var\r\n var b = c; } }",
-                start + "final // var\n // var\r\n @Nullable var b = c; } }");
+                start + "@Nullable final " + comments + " var b = c; } }",
+                start + "final " + comments + " @Nullable var b = c; } }");
     }
 
     /** The end of these comments is not in the text as such. The formatter does not take them, with or without `var`. */
