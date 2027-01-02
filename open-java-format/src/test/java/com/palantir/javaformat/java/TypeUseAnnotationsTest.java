@@ -15,6 +15,7 @@
 package com.palantir.javaformat.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.common.collect.Range;
 import com.palantir.javaformat.Utils;
@@ -86,6 +87,20 @@ final class TypeUseAnnotationsTest {
         assertMoved(
                 start + "@Nullable final // var\n // var\r\n var b = c; } }",
                 start + "final // var\n // var\r\n @Nullable var b = c; } }");
+    }
+
+    /** The end of these comments is not in the text as such. The formatter does not take them, with or without `var`. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/* x \\u002a/", "/* x *\\u002f", "// x \\u000a"})
+    void rejectsUnicodeEscapesAtTheEndOfACommentBeforeVar(String comment) {
+        var source = "import org.jetbrains.annotations.Nullable; class A { void a() { @Nullable final " + comment
+                + " var b = c; } }";
+
+        for (var text : List.of(source, source + "\n")) {
+            assertThatThrownBy(() -> Formatter.create().formatSource(text))
+                    .isInstanceOf(FormatterException.class)
+                    .hasMessageContaining("Unicode escapes not allowed");
+        }
     }
 
     /** Each of these would make one word of two if an annotation left its place, or came to the one before the type. */

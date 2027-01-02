@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * The annotations of a compilation unit that say something about a type, such as JSpecify's {@code @Nullable}. Some,
@@ -56,6 +57,9 @@ final class TypeUseAnnotations {
             "org.jetbrains.annotations.Nullable",
             "org.jspecify.annotations.NonNull",
             "org.jspecify.annotations.Nullable");
+
+    private static final Pattern WHITESPACE_AND_COMMENTS =
+            Pattern.compile("(?:\\s++|//[^\\n\\r]*+[\\n\\r]|/\\*(?s:.*?)\\*/)*+");
 
     private final JCCompilationUnit unit;
     private final String text;
@@ -168,21 +172,6 @@ final class TypeUseAnnotations {
         return position;
     }
 
-    private int skipWhitespaceAndComments(int position) {
-        var next = skipWhitespace(position);
-        while (text.startsWith("//", next) || text.startsWith("/*", next)) {
-            next = skipWhitespace(text.startsWith("//", next) ? endOfLine(next) : text.indexOf("*/", next + 2) + 2);
-        }
-        return next;
-    }
-
-    private int endOfLine(int position) {
-        while (text.charAt(position) != '\n' && text.charAt(position) != '\r') {
-            position++;
-        }
-        return position;
-    }
-
     /** The last annotations of {@code declaration} that are type-use ones and have nothing but whitespace after them. */
     private List<? extends AnnotationTree> besideType(TypedDeclaration declaration) {
         var annotations = declaration.annotations();
@@ -247,15 +236,19 @@ final class TypeUseAnnotations {
 
     /**
      * The position of the type of {@code variable}, or of the {@code var} in its place. Before JDK-8268850 the tree has
-     * nothing for {@code var}, so it is found as the first word after the modifiers.
+     * nothing for {@code var}, so it is found as the first word after the modifiers. A comment that a unicode escape
+     * ends is not skipped: the formatter rejects it later.
      */
     private int typeStart(VariableTree variable) {
         var type = variable.getType();
-        if (type != null && !JavaInputAstVisitor.isVarType(type)) {
+        if (type != null) {
             return getStartPosition(type);
         }
 
-        return skipWhitespaceAndComments(getEndPosition(variable.getModifiers(), unit));
+        var skipped = WHITESPACE_AND_COMMENTS
+                .matcher(text)
+                .region(getEndPosition(variable.getModifiers(), unit), ((JCVariableDecl) variable).pos);
+        return skipped.lookingAt() ? skipped.end() : skipped.regionStart();
     }
 
     /** Whether {@code method} is outside of any class, in a compact source file. */

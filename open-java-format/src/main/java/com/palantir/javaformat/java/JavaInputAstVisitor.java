@@ -1338,7 +1338,7 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
      * Is {@code type} the {@code var} of a variable or a binding pattern? Older JDKs leave it without a type, JDK 27
      * (JDK-8268850) gives it a VarTypeTree, which does not exist on JDK 21, so it is matched by {@link Tree.Kind} name.
      */
-    static boolean isVarType(Tree type) {
+    private static boolean isVarType(Tree type) {
         return type.getKind().name().equals("VAR_TYPE");
     }
 
