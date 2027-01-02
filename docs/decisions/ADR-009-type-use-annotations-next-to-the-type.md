@@ -47,7 +47,8 @@ it reads one source file without a classpath.
    treated as a type: `@Nullable public void a()` becomes `public @Nullable void a()`. Only JetBrains' annotations
    compile there, as annotations of the method.
 6. A generic method outside of any class, in a compact source file, is left alone too: javac rejects
-   `public static <T> @Nullable T a()` there, though it accepts it in a class.
+   `public static <T> @Nullable T a()` there, though it accepts it in a class. `TypeUseAnnotationsInJavacTest` expects
+   this of javac and fails once it changes, which is when the exception can be reconsidered.
 7. JetBrains' annotations pass the type parameters like the others: `@NotNull public <T> T a()` becomes
    `public <T> @NotNull T a()`. The Eclipse compiler, ecj, which Eclipse and the Java extension of VS Code use, does not
    take an annotation that applies to methods there as javac does. It rejects one that does not apply to types, as
