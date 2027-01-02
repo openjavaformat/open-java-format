@@ -53,6 +53,41 @@ final class TypeUseAnnotationsTest {
         assertMoved(IMPORTS + "class A { " + member + " }", IMPORTS + "class A { " + moved + " }");
     }
 
+    /** JSpecify's annotations do not apply to a `var`, JetBrains' do. JDKs differ in the tree they have for it. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+        @Nullable final var b = c;                       | final @Nullable var b = c;
+        @Nullable  final   var b = c;                    | final   @Nullable  var b = c;
+        @Nullable @Deprecated var b = c;                 | @Deprecated @Nullable var b = c;
+        @Nullable final @Deprecated var b = c;           | final @Deprecated @Nullable var b = c;
+        @Nullable final /* var */ var b = c;             | final /* var */ @Nullable var b = c;
+        @Nullable final/* 1 *//* 2 */var b = c;          | final/* 1 *//* 2 */@Nullable var b = c;
+        @Nullable final var/* 1 */b = c;                 | final @Nullable var/* 1 */b = c;
+        for (@Nullable final var b : c) {}               | for (final @Nullable var b : c) {}
+        for (@Nullable final var b = c; ; ) {}           | for (final @Nullable var b = c; ; ) {}
+        try (@Nullable final var b = c) {}               | try (final @Nullable var b = c) {}
+        d((@Nullable final var b, final var e) -> b);    | d((final @Nullable var b, final var e) -> b);
+        @Nullable var b = c;                             | @Nullable var b = c;
+        final @Nullable var b = c;                       | final @Nullable var b = c;
+        final @Nullable /* why */ var b = c;             | final @Nullable /* why */ var b = c;
+        @Nullable /* why */ final var b = c;             | @Nullable /* why */ final var b = c;
+        @Deprecated final var b = c;                     | @Deprecated final var b = c;
+        """)
+    void movesNextToVar(String statement, String moved) throws FormatterException {
+        var start = "import org.jetbrains.annotations.Nullable; class A { void a() { ";
+
+        assertMoved(start + statement + " } }", start + moved + " } }");
+    }
+
+    @Test
+    void movesPastLineCommentsBeforeVar() throws FormatterException {
+        var start = "import org.jetbrains.annotations.Nullable; class A { void a() { ";
+
+        assertMoved(
+                start + "@Nullable final // var\n // var\r\n var b = c; } }",
+                start + "final // var\n // var\r\n @Nullable var b = c; } }");
+    }
+
     /** Each of these would make one word of two if an annotation left its place, or came to the one before the type. */
     @ParameterizedTest
     @ValueSource(
@@ -80,7 +115,6 @@ final class TypeUseAnnotationsTest {
                 // No type to move to.
                 "@Nullable public A() {}",
                 "@Nullable public class B {}",
-                "void a() { @Nullable final var b = 1; }",
                 "enum E { @Nullable @Deprecated B }",
                 "@Deprecated public String a;"
             })

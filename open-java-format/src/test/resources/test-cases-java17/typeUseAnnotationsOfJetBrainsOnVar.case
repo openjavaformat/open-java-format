@@ -1,0 +1,47 @@
+# JetBrains' annotations apply to variables too, so they can be on a `var`. They go next to it as they do to a type (#382).
+----------
+import java.io.Reader;
+import java.util.List;
+import java.util.function.BinaryOperator;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+class Lines {
+    void read(List<String> lines, Reader source) throws Exception {
+        @Nullable final var first = lines.get(0);
+        final @Nullable var second = lines.get(1);
+        @Nullable var third = lines.get(2);
+        @Nullable final String fourth = lines.get(3);
+        @Nullable // null at the end
+        final var fifth = lines.get(4);
+
+        for (@NotNull final var line : lines) {}
+
+        try (@NotNull final var reader = source) {}
+
+        BinaryOperator<String> or = (@Nullable final var a, @NotNull final var b) -> a == null ? b : a;
+    }
+}
+----------
+import java.io.Reader;
+import java.util.List;
+import java.util.function.BinaryOperator;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+class Lines {
+    void read(List<String> lines, Reader source) throws Exception {
+        final @Nullable var first = lines.get(0);
+        final @Nullable var second = lines.get(1);
+        @Nullable var third = lines.get(2);
+        final @Nullable String fourth = lines.get(3);
+        @Nullable // null at the end
+        final var fifth = lines.get(4);
+
+        for (final @NotNull var line : lines) {}
+
+        try (final @NotNull var reader = source) {}
+
+        BinaryOperator<String> or = (final @Nullable var a, final @NotNull var b) -> a == null ? b : a;
+    }
+}

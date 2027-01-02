@@ -43,9 +43,10 @@ it reads one source file without a classpath.
    are in use for them, and without the rule the layout depends on the side the author chose.
 4. An annotation with a comment right after it stays where it is and keeps the former layout, since the comment may be
    about the annotation: `@Nullable // null until started`.
-5. Where there is no type to move to, on classes, constructors, enum constants and `var`, nothing changes. `void` is
-   treated as a type: `@Nullable public void a()` becomes `public @Nullable void a()`. Only JetBrains' annotations
-   compile there, as annotations of the method.
+5. Where there is no type to move to, on classes, constructors and enum constants, nothing changes. `void` and `var`
+   are treated as types: `@Nullable public void a()` becomes `public @Nullable void a()`, and `@Nullable final var a`
+   becomes `final @Nullable var a`. Only JetBrains' annotations apply there, to the method or the variable itself, and
+   they get the place they have in every other declaration.
 6. A generic method outside of any class, in a compact source file, is left alone too: javac rejects
    `public static <T> @Nullable T a()` there, though it accepts it in a class. `TypeUseAnnotationsInJavacTest` expects
    this of javac and fails once it changes, which is when the exception can be reconsidered.

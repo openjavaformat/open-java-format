@@ -22,7 +22,6 @@ import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
-import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Flags;
@@ -33,12 +32,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The annotations of a compilation unit that say something about a type, such as JSpecify's {@code @Nullable}. Some,
  * such as JetBrains', say it about the method or variable declared with the type as well. They are all laid out as part
- * of the type: next to it, after the modifiers, and on its line.
+ * of the type: next to it, after the modifiers, and on its line. {@code void} and {@code var} count as types.
  *
  * <p>The syntax does not tell them from the annotations of the declaration, and the formatter does not see their
  * {@code @Target}. They are therefore {@linkplain #KNOWN a list of known annotations}, found through the imports of the
@@ -170,6 +168,21 @@ final class TypeUseAnnotations {
         return position;
     }
 
+    private int skipWhitespaceAndComments(int position) {
+        var next = skipWhitespace(position);
+        while (text.startsWith("//", next) || text.startsWith("/*", next)) {
+            next = skipWhitespace(text.startsWith("//", next) ? endOfLine(next) : text.indexOf("*/", next + 2) + 2);
+        }
+        return next;
+    }
+
+    private int endOfLine(int position) {
+        while (text.charAt(position) != '\n' && text.charAt(position) != '\r') {
+            position++;
+        }
+        return position;
+    }
+
     /** The last annotations of {@code declaration} that are type-use ones and have nothing but whitespace after them. */
     private List<? extends AnnotationTree> besideType(TypedDeclaration declaration) {
         var annotations = declaration.annotations();
@@ -199,18 +212,22 @@ final class TypeUseAnnotations {
         new TreeScanner<Void, Void>() {
             @Override
             public Void visitMethod(MethodTree method, Void unused) {
-                // javac rejects an annotation after the type parameters of a top-level method: it reads it twice.
-                if (method.getTypeParameters().isEmpty() || !isTopLevel(method)) {
-                    add(method.getModifiers(), method.getReturnType());
+                var type = method.getReturnType();
+                // A constructor has no type. javac rejects an annotation after the type parameters of a top-level
+                // method: it reads it twice.
+                if (type != null && (method.getTypeParameters().isEmpty() || !isTopLevel(method))) {
+                    add(method.getModifiers(), getStartPosition(type));
                 }
                 return super.visitMethod(method, null);
             }
 
             @Override
             public Void visitVariable(VariableTree variable, Void unused) {
+                var modifiers = variable.getModifiers();
                 // The type of an enum constant is not in the source.
-                if ((((JCVariableDecl) variable).mods.flags & Flags.ENUM) == 0) {
-                    add(variable.getModifiers(), variable.getType());
+                if (!modifiers.getAnnotations().isEmpty()
+                        && (((JCVariableDecl) variable).mods.flags & Flags.ENUM) == 0) {
+                    add(modifiers, typeStart(variable));
                 }
                 return super.visitVariable(variable, null);
             }
@@ -220,15 +237,25 @@ final class TypeUseAnnotations {
                 return null;
             }
 
-            private void add(ModifiersTree modifiers, @Nullable Tree type) {
-                // A constructor has no type, and `var` is not one that can be annotated.
-                if (type != null && !JavaInputAstVisitor.isVarType(type)) {
-                    declarations.add(new TypedDeclaration(modifiers.getAnnotations(), getStartPosition(type)));
-                }
+            private void add(ModifiersTree modifiers, int typeStart) {
+                declarations.add(new TypedDeclaration(modifiers.getAnnotations(), typeStart));
             }
         }.scan(unit, null);
 
         return declarations;
+    }
+
+    /**
+     * The position of the type of {@code variable}, or of the {@code var} in its place. Before JDK-8268850 the tree has
+     * nothing for {@code var}, so it is found as the first word after the modifiers.
+     */
+    private int typeStart(VariableTree variable) {
+        var type = variable.getType();
+        if (type != null && !JavaInputAstVisitor.isVarType(type)) {
+            return getStartPosition(type);
+        }
+
+        return skipWhitespaceAndComments(getEndPosition(variable.getModifiers(), unit));
     }
 
     /** Whether {@code method} is outside of any class, in a compact source file. */
