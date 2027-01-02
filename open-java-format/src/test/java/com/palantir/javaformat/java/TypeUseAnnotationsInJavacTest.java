@@ -34,12 +34,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * Why {@link TypeUseAnnotations} leaves the annotations of a generic method outside of any class before the type
  * parameters, {@code @Nullable <T> T a(T t)}. Next to the type, {@code <T> @Nullable T a(T t)}, javac rejects them
- * there, though it accepts them in a class: it parses a top-level method twice, first to find out whether it is one, and
- * adds the annotation after the type parameters to the same modifiers both times.
+ * there, though it accepts them in a class. It parses a top-level method twice, first to find out whether it is one,
+ * and adds the annotation after the type parameters to the same modifiers both times, so that it "is not a repeatable
+ * annotation interface".
  *
- * <p>{@link #javacRejectsAnAnnotationAfterTheTypeParametersOfATopLevelMethod} is here to fail once a newer javac accepts
- * it. Nothing is broken then, and the exception for these methods can go when the JDKs that reject it are out of use
- * (ADR-009, decision 6).
+ * <p>{@link #javacRejectsAnAnnotationAfterTheTypeParametersOfATopLevelMethod} is here to fail once a newer javac
+ * accepts it. Nothing is broken then, and the exception for these methods can go when the JDKs that reject it are out of
+ * use (ADR-009, decision 6).
  */
 @Execution(ExecutionMode.CONCURRENT)
 @EnabledForJreRange(min = JRE.JAVA_25)
@@ -52,7 +53,8 @@ final class TypeUseAnnotationsInJavacTest {
 
     @Test
     void javacRejectsAnAnnotationAfterTheTypeParametersOfATopLevelMethod() throws IOException {
-        assertThat(compile(AFTER_TYPE_PARAMETERS)).contains("A is not a repeatable annotation interface");
+        assertThat(compile(AFTER_TYPE_PARAMETERS))
+                .contains("compiler.err.duplicate.annotation.missing.container: Main.A");
     }
 
     @ParameterizedTest
@@ -74,9 +76,10 @@ final class TypeUseAnnotationsInJavacTest {
         var output = new StringWriter();
         var writer = new PrintWriter(output, true);
 
+        // The keys of the messages, which do not depend on the language of the system.
         ToolProvider.findFirst("javac")
                 .orElseThrow()
-                .run(writer, writer, "-proc:none", "-d", directory.toString(), main.toString());
+                .run(writer, writer, "-XDrawDiagnostics", "-proc:none", "-d", directory.toString(), main.toString());
         return output.toString();
     }
 }
