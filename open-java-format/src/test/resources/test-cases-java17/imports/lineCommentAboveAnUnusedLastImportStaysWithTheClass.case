@@ -1,0 +1,18 @@
+# A // comment above an unused import that is the last one is above the class once the import goes, so a blank line goes
+# between it and the imports that stay, on the first run.
+----------
+import java.util.List;
+// Maps the names.
+import java.util.Map;
+
+class Test {
+  List<String> names;
+}
+----------
+import java.util.List;
+
+// Maps the names.
+
+class Test {
+    List<String> names;
+}

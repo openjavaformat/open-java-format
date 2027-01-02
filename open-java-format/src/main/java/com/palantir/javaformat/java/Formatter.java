@@ -350,8 +350,13 @@ public final class Formatter {
      * Style Guide - 3.3.3 Import ordering and spacing</a>
      */
     public String formatSourceAndFixImports(String input) throws FormatterException {
-        input = ImportOrderer.reorderImports(input, options.style());
-        var withoutUnused = RemoveUnusedImports.removeUnusedImportsKeepingTree(input);
+        var sorted = ImportOrderer.reorderImports(input, options.style());
+        var withoutUnused = RemoveUnusedImports.removeUnusedImportsKeepingTree(sorted);
+        if (!withoutUnused.text().equals(sorted)) {
+            // A comment above the last import is above the class once that import goes. Sorting puts a blank line
+            // between it and the imports, which the next run would do otherwise.
+            withoutUnused = new ParsedSource(ImportOrderer.reorderImports(withoutUnused.text(), options.style()), null);
+        }
         input = withoutUnused.text();
         String formatted = Utils.applyReplacements(
                 input, getFormatReplacements(input, List.of(Range.closedOpen(0, input.length())), withoutUnused));

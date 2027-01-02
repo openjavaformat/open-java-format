@@ -42,6 +42,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
@@ -349,6 +351,79 @@ final class MainTest {
                 new ByteArrayInputStream(joiner.join(input).getBytes(UTF_8)));
         assertThat(main.format("-", "-lines", "4")).isEqualTo(0);
         assertThat(out.toString()).isEqualTo(joiner.join(expected));
+    }
+
+    // The command line wraps the comment of an unused import before it removes the import: the wrapped part goes too.
+    // It stayed in the column of the comment, and the next run moved it to the start of its line (#392).
+    @Test
+    void unusedImportTakesItsWrappedCommentWithIt() throws Exception {
+        String[] input = {
+            "package com.example;",
+            "",
+            "import java.util.List; // one long incredibly unbroken sentence moving from topic to topic so that no-one"
+                    + " had a chance to interrupt",
+            "import java.util.Map;",
+            "",
+            "class T {",
+            "    Map<String, String> map;",
+            "}",
+            "",
+        };
+        String[] expected = {
+            "package com.example;", //
+            "",
+            "import java.util.Map;",
+            "",
+            "class T {",
+            "    Map<String, String> map;",
+            "}",
+            "",
+        };
+        var out = new StringWriter();
+        var main = new Main(
+                new PrintWriter(out, true),
+                new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.err, UTF_8)), true),
+                new ByteArrayInputStream(joiner.join(input).getBytes(UTF_8)));
+
+        assertThat(main.format("-")).isEqualTo(0);
+        assertThat(out.toString()).isEqualTo(joiner.join(expected));
+    }
+
+    // Only fixing the imports does not lay out the file, which would reject the escape that ends the comment in the
+    // middle
+    // of its line. The class went with the comment, and the file was written empty.
+    @Test
+    void fixingImportsKeepsTheCodeAfterAUnicodeEscapeInAComment() throws Exception {
+        var source = "import java.util.List; // one\n                       // two\\u000aclass T {}\n";
+        var path = Files.writeString(testFolder.resolve("T.java"), source);
+        var err = new StringWriter();
+        var main = new Main(new PrintWriter(new StringWriter(), true), new PrintWriter(err, true), System.in);
+
+        assertThat(main.format("--fix-imports-only", "--replace", path.toString()))
+                .isEqualTo(2);
+        assertThat(err.toString()).contains("T.java:2:30: error: Unicode escapes not allowed");
+        assertThat(Files.readString(path)).isEqualTo(source);
+    }
+
+    // The imports are fixed after a long Markdown doc comment on the line of an import is wrapped, and put it on a line
+    // of its own: the wrapped part starts its line too, whether the import is used or not. It stayed in the column of
+    // the comment, and the next run moved it (#392).
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "import java.util.List;\nimport java.util.Map;",
+                "import java.util.List;",
+                "import java.util.Map;"
+            })
+    void wrappedMarkdownDocCommentOnTheLineOfAnImportStartsItsLines(String imports) throws Exception {
+        var comment =
+                "/// one long incredibly unbroken sentence moving from topic to topic so that no-one had a chance";
+        var type = "class T {\n    Map<String, String> map;\n}\n";
+
+        var formatted = format("package com.example;\n\n" + imports + " " + comment + " to interrupt\n\n" + type);
+
+        assertThat(formatted).contains("\n" + comment + "\n/// to interrupt\n\n" + type);
+        assertThat(format(formatted)).isEqualTo(formatted);
     }
 
     // An unused import between two blank lines must not leave both of them behind: one run of the command line gives
@@ -762,6 +837,18 @@ final class MainTest {
             assertThat(main.format("-")).isEqualTo(0);
             assertThat(out.toString()).isEqualTo(joiner.join(expected));
         }
+    }
+
+    /** What the command line writes for {@code input}. */
+    private static String format(String input) throws UsageException {
+        var out = new StringWriter();
+        var main = new Main(
+                new PrintWriter(out, true),
+                new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.err, UTF_8)), true),
+                new ByteArrayInputStream(input.getBytes(UTF_8)));
+
+        assertThat(main.format("-")).isEqualTo(0);
+        return out.toString();
     }
 
     private static ProcessBuilder formatterMain(String... args) {

@@ -1,0 +1,22 @@
+# The comment at the end of an unused import's line goes with it, with the lines that continue the comment in its
+# column.
+----------
+package com.example;
+
+import java.util.List; // for the field
+                       // that is gone
+import java.util.Map; // for the field
+                      // below
+
+class Test {
+  Map<String, String> map;
+}
+----------
+package com.example;
+
+import java.util.Map; // for the field
+                      // below
+
+class Test {
+    Map<String, String> map;
+}

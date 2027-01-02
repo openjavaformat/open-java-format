@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** Orders imports in Java source code. */
@@ -94,7 +95,7 @@ public final class ImportOrderer {
         result.append(reorderedImportsString(imports.imports));
 
         List<String> tail = new ArrayList<>();
-        tail.add(CharMatcher.whitespace().trimLeadingFrom(tokString(afterLastImport, toks.size())));
+        tail.add(CharMatcher.whitespace().trimLeadingFrom(textAfterImport(afterLastImport, toks.size())));
         if (!toks.isEmpty()) {
             Tok lastTok = getLast(toks);
             int tailStart = lastTok.getPosition() + lastTok.length();
@@ -206,18 +207,21 @@ public final class ImportOrderer {
         private final boolean isModule;
         private final String leading;
         private final String trailing;
+        private final String lineComment;
         private final String declaration;
 
         Import(
                 String imported,
                 String leading,
                 String trailing,
+                String lineComment,
                 boolean isStatic,
                 boolean isModule,
                 String declaration) {
             this.imported = imported;
             this.leading = leading;
             this.trailing = trailing;
+            this.lineComment = lineComment;
             this.isStatic = isStatic;
             this.isModule = isModule;
             this.declaration = declaration;
@@ -273,14 +277,14 @@ public final class ImportOrderer {
             return leading;
         }
 
-        /**
-         * The rest of the import's own line after the final {@code ;}: its block comments and a {@code //} comment at
-         * its end, up to and including the line terminator. Note: In case two imports were separated by a space (which
-         * is disallowed by the style guide), the trailing whitespace of the first import does not include a line
-         * terminator.
-         */
+        /** The block comments after the final {@code ;} on the import's own line, and the spaces around them. */
         String trailing() {
             return trailing;
+        }
+
+        /** The {@code //} comment at the end of the import's own line, with the lines that continue it, or empty. */
+        String lineComment() {
+            return lineComment;
         }
 
         /** True if this is a third-party import per AOSP style. */
@@ -288,19 +292,20 @@ public final class ImportOrderer {
             return !(isAndroid() || isJava());
         }
 
-        // One or multiple lines, the comments before the import, the import itself and following comments, including
-        // the line terminator.
-        @Override
-        public String toString() {
-            StringBuilder sb = new StringBuilder();
+        /**
+         * Appends one or multiple lines: the comments before the import, the import itself and following comments,
+         * including the line terminator.
+         */
+        void appendTo(StringBuilder sb) {
             sb.append(leading());
             sb.append(declaration());
-            if (trailing().trim().isEmpty()) {
-                sb.append(lineSeparator);
+            if (lineComment().isEmpty()) {
+                sb.append(CharMatcher.whitespace().trimTrailingFrom(trailing()));
             } else {
                 sb.append(trailing());
+                appendLineComment(sb, lineComment());
             }
-            return sb.toString();
+            sb.append(lineSeparator);
         }
     }
 
@@ -346,6 +351,36 @@ public final class ImportOrderer {
             sb.append(toks.get(i).getOriginalText());
         }
         return sb.toString();
+    }
+
+    /**
+     * The toks from {@code start}, where an import ends, to {@code end}. A Markdown doc comment on the line of the
+     * import goes to a line of its own, and the lines that continue it start their lines too.
+     */
+    private String textAfterImport(int start, int end) {
+        if (!isMarkdownDocCommentToken(start) || isNewlineToken(start - 1)) {
+            return tokString(start, end);
+        }
+
+        var sb = new StringBuilder();
+        appendLineComment(sb, tokenAt(start));
+        return sb.append(tokString(start + 1, end)).toString();
+    }
+
+    /** The indentation of the lines that continue a line comment. */
+    private static final Pattern CONTINUATION_INDENTATION = Pattern.compile("(?<=[\\r\\n])[ \\t\\f]+");
+
+    /**
+     * Appends a line comment, and puts the lines that continue it in the column it starts in now. In another one,
+     * {@link JavaInput} would take them for a comment of their own, about what is below them.
+     */
+    private static void appendLineComment(StringBuilder sb, String comment) {
+        var lineStart = sb.length();
+        while (lineStart > 0 && !Newlines.isNewline(sb.charAt(lineStart - 1))) {
+            lineStart--;
+        }
+        var indentation = " ".repeat(sb.length() - lineStart);
+        sb.append(CONTINUATION_INDENTATION.matcher(comment).replaceAll(indentation));
     }
 
     private static class ImportsAndIndex {
@@ -428,16 +463,22 @@ public final class ImportOrderer {
                 trailing.append(tokenAt(i));
                 i++;
             }
+            var lineComment = "";
             if (isSlashSlashCommentToken(i) && !isMarkdownDocCommentToken(i)) {
-                trailing.append(tokenAt(i));
+                lineComment = tokenAt(i);
                 i++;
             }
             if (isNewlineToken(i)) {
-                trailing.append(tokenAt(i));
                 i++;
             }
-            imports.add(
-                    new Import(importedName, leading, trailing.toString(), isStatic, isModule, declaration.toString()));
+            imports.add(new Import(
+                    importedName,
+                    leading,
+                    trailing.toString(),
+                    lineComment,
+                    isStatic,
+                    isModule,
+                    declaration.toString()));
             // Remember the position just after the import we just saw, before skipping blank lines.
             // If the next thing after the blank lines is not another import then we don't want to
             // include those blank lines in the text to be replaced.
@@ -453,7 +494,7 @@ public final class ImportOrderer {
                 next++;
             }
             if (next > i && tokenAt(next).equals("import")) {
-                leading = CharMatcher.whitespace().trimTrailingFrom(tokString(i, next)) + lineSeparator;
+                leading = CharMatcher.whitespace().trimFrom(textAfterImport(afterLastImport, next)) + lineSeparator;
                 i = next;
             }
         }
@@ -474,7 +515,7 @@ public final class ImportOrderer {
                 // Blank line between static and non-static imports.
                 sb.append(lineSeparator);
             }
-            sb.append(currImport);
+            currImport.appendTo(sb);
             prevImport = currImport;
         }
         return sb.toString();

@@ -1,0 +1,16 @@
+# The same, when the comment is below two imports on one line and the import that stays has a comment of its own.
+----------
+import java.util.List; /* of names */ import java.util.ArrayList;
+// Maps the names.
+import java.util.Map;
+class Test {
+  List<String> names;
+}
+----------
+import java.util.List; /* of names */
+
+// Maps the names.
+
+class Test {
+    List<String> names;
+}

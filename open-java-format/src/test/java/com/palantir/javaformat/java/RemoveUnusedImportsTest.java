@@ -17,12 +17,15 @@ package com.palantir.javaformat.java;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 import static com.palantir.javaformat.java.RemoveUnusedImports.removeUnusedImports;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.palantir.javaformat.java.JavaFormatterOptions.Style;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * {@link RemoveUnusedImports} on its own, where a case under {@code test-cases-java17/imports} cannot show it. A case
@@ -121,6 +124,255 @@ final class RemoveUnusedImportsTest {
                 Used used;
             }
             """);
+    }
+
+    // The lines that continue the comment at the end of an unused import's line in its column, as the formatter wraps a
+    // comment too long for its line, are the same comment to JavaInput, and go with the import too (#392).
+    @Test
+    void linesThatContinueTheCommentOfAnUnusedImportGoWithIt() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; // the first,
+                                    // on three
+                                    // lines
+            import com.foo.Used; // the used one,
+                                 // on two lines
+            import com.foo.Unused2; /* the second */ // on two
+                                                     // lines
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+        var expected = """
+            import com.foo.Used; // the used one,
+                                 // on two lines
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo(expected);
+        assertThat(removeUnusedImports(input.replace("\n", "\r\n"))).isEqualTo(expected.replace("\n", "\r\n"));
+    }
+
+    // A line comment that is not in the column of the one above it is a comment of its own, about what is below it.
+    @Test
+    void lineCommentBelowTheCommentOfAnUnusedImportStays() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; // the first
+            // the used one
+            import com.foo.Used;
+            import com.foo.Unused2; // the second
+                                   // one column to the left
+            import com.foo.Unused3; // the third
+                                     // one column to the right
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            // the used one
+            import com.foo.Used;
+                                   // one column to the left
+                                     // one column to the right
+
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    // A Markdown doc comment at the end of an unused import's line stays and starts its line, and so do the lines that
+    // continue it: in the column it was in, the next run would move them (#392).
+    @Test
+    void linesOfAMarkdownDocCommentOnTheLineOfAnUnusedImportStartTheirLines() throws FormatterException {
+        var input = """
+            import com.foo.Used;
+            import com.foo.Unused; /// The class,
+                                   /// on three
+                                   ///  lines.
+            public class TestBug {
+                Used used;
+            }
+            """;
+        var expected = """
+            import com.foo.Used;
+            /// The class,
+            /// on three
+            ///  lines.
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo(expected);
+        assertThat(removeUnusedImports(input.replace("\n", "\r\n"))).isEqualTo(expected.replace("\n", "\r\n"));
+    }
+
+    // Beside an import that stays, the comment does not start its line: its lines stay in one column.
+    @Test
+    void linesOfAMarkdownDocCommentMoveAsFarAsTheImportsBeforeItWereLong() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; import com.foo.Used; import com.foo.Unused2; import com.foo.Unused3; /// The class,
+                                                                                                         /// on two lines.
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used; /// The class,
+                                 /// on two lines.
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    // An unused import over two lines takes the line break inside it along, so its comment goes to the line above.
+    @Test
+    void linesOfAMarkdownDocCommentThatMovesToTheLineAboveStayInItsColumn() throws FormatterException {
+        var input = """
+            import com.foo.Used; import
+                com.foo.Unused; /// The class,
+                                /// on two lines.
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used; /// The class,
+                                 /// on two lines.
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    // The lines of the comment of an unused import go with it. They are not moved with the import before it on its
+    // line.
+    @Test
+    void linesOfTheCommentOfAnUnusedImportAfterAUsedOneGo() throws FormatterException {
+        var input = """
+            import com.foo.Used; import com.foo.Unused; // unused,
+                                                        // on two lines
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used;\s
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    // The lines of a comment that does not move keep their indentation, tabs too.
+    @Test
+    void linesOfACommentThatStaysInItsColumnKeepTheirIndentation() throws FormatterException {
+        var rest = "import com.foo.Used; // used,\n"
+                + "\t".repeat("import com.foo.Used; ".length())
+                + "// on two lines\n\npublic class TestBug {\n    Used used;\n}\n";
+
+        assertThat(removeUnusedImports("import com.foo.Unused;\n" + rest)).isEqualTo(rest);
+    }
+
+    // The comment of an import that stays moves when an unused one before it on its line goes, or when one at the
+    // end of the line above takes the line break along.
+    @Test
+    void linesOfTheCommentOfAUsedImportMoveWithIt() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; import com.foo.Used1; /* the first */ // used one,
+                                                                          // on two lines
+            import com.foo.Used2; import com.foo.Unused2;
+            import com.foo.Used3; // the last one,
+                                  // on three
+                                  // lines
+
+            public class TestBug {
+                Used1 used1;
+                Used2 used2;
+                Used3 used3;
+            }
+            """;
+        var expected = """
+            import com.foo.Used1; /* the first */ // used one,
+                                                  // on two lines
+            import com.foo.Used2; import com.foo.Used3; // the last one,
+                                                        // on three
+                                                        // lines
+
+            public class TestBug {
+                Used1 used1;
+                Used2 used2;
+                Used3 used3;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo(expected);
+        assertThat(removeUnusedImports(input.replace("\n", "\r\n"))).isEqualTo(expected.replace("\n", "\r\n"));
+    }
+
+    // In the column of the comment too: a Markdown doc comment documents what is below it, and a NON-NLS marker is not
+    // text that continues the comment.
+    @Test
+    void commentOfAnotherKindBelowTheCommentOfAnUnusedImportStays() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; // the first
+                                    //$NON-NLS-1$
+            import com.foo.Unused2; // the second
+                                    /// The class.
+            public class TestBug {}
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+                                    //$NON-NLS-1$
+                                    /// The class.
+            public class TestBug {}
+            """);
+    }
+
+    @Test
+    void commentOfAnUnusedImportGoesAtTheEndOfTheFile() throws FormatterException {
+        assertThat(removeUnusedImports("import com.foo.Unused; // the first\n                       // and the last"))
+                .isEmpty();
+    }
+
+    // javac reads Unicode escapes before comments, so an escape can end a comment in the middle of its line, or of what
+    // looks like a block comment. What comes after it is code, which went with the import. The layout rejects such a
+    // file, and so does this.
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "import java.util.List; // one\\u000aclass T {}\n",
+                "import java.util.List; // one\\uu000dclass T {}\n",
+                "import java.util.List; // one\n                       // two\\u000aclass T {}\n",
+                "import java.util.List; /* one \\u002a/ class T {} /* two */\n",
+                "import java.util.List; // one\\u000a/* two\nthree */ class T {}\n",
+                // Looking for the escape does not stop at the first class keyword, which is not a class here.
+                "@A(B.class) package p; import java.util.List; // one\\u000aclass T {}\n",
+                // The last line is in a text block, not a line of the comment to move.
+                "import java.util.List; import java.util.Map; // one\n"
+                        + "                                             // two\\u000aclass T { String s = \"\"\"\n"
+                        + "                                             // three\"\"\"; Map m; }\n"
+            })
+    void unicodeEscapeThatEndsTheCommentOfAnImportIsRejected(String input) {
+        assertThatThrownBy(() -> removeUnusedImports(input))
+                .isInstanceOf(FormatterException.class)
+                .hasMessageContaining("Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
+    void unicodeEscapeInTheTextOfTheCommentOfAnUnusedImportGoesWithIt() throws FormatterException {
+        assertThat(removeUnusedImports("import java.util.List; /* \\u0041 */ // \\u0042 \\\\u000a\nclass T {}\n"))
+                .isEqualTo("class T {}\n");
     }
 
     // A doc comment at the end of an unused import's line documents what is below it, and stays.

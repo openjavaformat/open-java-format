@@ -13,7 +13,7 @@ The whole-file entry removes unused imports, sorts them and lays out the code ([
 | Order | Where |
 |---|---|
 | **After the layout:** layout, remove unused, sort, reflow | `FormatFileCallable.formatFile`: the command line, the native binary, the GitHub Action, the pre-commit hook, the playground |
-| **Before the layout:** sort, remove unused, layout, reflow | `Formatter.formatSourceAndFixImports`: the Maven plugin and our Gradle Spotless step; Spotless' own `palantirJavaFormat()` calls the same steps in the same order, without the reflow |
+| **Before the layout:** sort, remove unused, sort again if an import went, layout, reflow | `Formatter.formatSourceAndFixImports`: the Maven plugin and our Gradle Spotless step; Spotless' own `palantirJavaFormat()` calls the same steps in the same order, without the second sort and the reflow |
 
 `ImportOrderer` moves a comment along with its import, and `RemoveUnusedImports` leaves the comment of an import it removes behind, so the order decides where that comment ends up:
 

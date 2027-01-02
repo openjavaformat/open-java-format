@@ -617,14 +617,49 @@ public final class JavaInput extends Input {
             return false;
         }
 
-        // What comes before the trailing comment on its line: code there makes the comment a trailing one, and its
-        // length is the comment's column.
-        var beforeComment = lineBefore(text, trailing.getPosition());
-        return !beforeComment.isBlank()
-                && beforeComment.length() == indentation.length()
-                && LineComment.prefixLength(trailing.getOriginalText()) == LineComment.prefixLength(comment)
-                && !NonNlsMarkers.isMarkersOnly(trailing.getOriginalText())
+        return continuesTrailingComment(
+                lineBefore(text, trailing.getPosition()), trailing.getOriginalText(), indentation.length(), comment);
+    }
+
+    /**
+     * Whether {@code comment}, alone on its line after {@code indentation} characters, continues the line comment
+     * {@code trailing}.
+     *
+     * @param beforeTrailing what comes before {@code trailing} on its line: code there makes the comment a trailing
+     *     one, and its length is the comment's column
+     */
+    private static boolean continuesTrailingComment(
+            String beforeTrailing, String trailing, int indentation, String comment) {
+        return !beforeTrailing.isBlank()
+                && beforeTrailing.length() == indentation
+                && LineComment.prefixLength(trailing) == LineComment.prefixLength(comment)
+                && !NonNlsMarkers.isMarkersOnly(trailing)
                 && !NonNlsMarkers.isMarkersOnly(comment);
+    }
+
+    /**
+     * Where the line comment at {@code start}, which comes after code on its line, ends with the lines below that
+     * continue it: the end of the tok that {@link #buildToks(String, Set)} joins them into, for a caller that has no
+     * toks.
+     */
+    static int endOfLineComment(String text, int start) {
+        var lines = new Newlines.LineCursor(text, start, text.length());
+        var end = lines.end();
+        var beforeTrailing = lineBefore(text, start);
+        var trailing = text.substring(start, end);
+
+        while (lines.hasNextLine()) {
+            lines.advance();
+            var next = indentationEnd(text, lines);
+            if (!text.startsWith("//", next)
+                    || !continuesTrailingComment(
+                            beforeTrailing, trailing, next - lines.start(), text.substring(next, lines.end()))) {
+                break;
+            }
+            end = lines.end();
+        }
+
+        return end;
     }
 
     private static boolean isSpaces(Tok tok) {
@@ -665,11 +700,7 @@ public final class JavaInput extends Input {
             while (lines.hasNextLine()) {
                 var commentEnd = lines.end();
                 lines.advance();
-                // javac skips blanks, tabs and form feeds before the next line's slashes.
-                var next = lines.start();
-                while (next < lines.end() && " \t\f".indexOf(text.charAt(next)) != -1) {
-                    next++;
-                }
+                var next = indentationEnd(text, lines);
                 result.add(new RawTok(null, commentStart, commentEnd));
                 result.add(new RawTok(null, commentEnd, next));
                 commentStart = next;
@@ -685,11 +716,20 @@ public final class JavaInput extends Input {
         return result;
     }
 
+    /** Where the indentation of the line ends: javac skips blanks, tabs and form feeds before a comment. */
+    private static int indentationEnd(String text, Newlines.LineCursor line) {
+        var end = line.start();
+        while (end < line.end() && " \t\f".indexOf(text.charAt(end)) != -1) {
+            end++;
+        }
+        return end;
+    }
+
     /**
      * The text before {@code position} on its line. It looks back only to the line break before it: looking for each
      * kind of line break in turn went back to the start of the file for the kind it does not use.
      */
-    private static String lineBefore(String text, int position) {
+    static String lineBefore(String text, int position) {
         var lineStart = position;
         while (lineStart > 0 && !Newlines.isNewline(text.charAt(lineStart - 1))) {
             lineStart--;

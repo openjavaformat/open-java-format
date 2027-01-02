@@ -1,0 +1,22 @@
+# An import that moves to the left takes the lines that continue its // comment with it: they stay in the column of the
+# comment, and are not taken for a comment about the import below.
+----------
+import   java.util.Map; // the rows,
+                        // by name
+import java.util.ArrayList; import java.util.Set; // the names
+                                                  // that are taken
+class Test {
+  ArrayList<Map<String, String>> maps;
+  Set<String> names;
+}
+----------
+import java.util.ArrayList;
+import java.util.Map; // the rows,
+                      // by name
+import java.util.Set; // the names
+                      // that are taken
+
+class Test {
+    ArrayList<Map<String, String>> maps;
+    Set<String> names;
+}

@@ -217,7 +217,7 @@ public class RemoveUnusedImports {
 
     /** Construct replacements to fix unused imports. */
     private static RangeMap<Integer, String> buildReplacements(
-            String contents, JCCompilationUnit unit, Set<String> unusedNames) {
+            String contents, JCCompilationUnit unit, Set<String> unusedNames) throws FormatterException {
         RangeMap<Integer, String> replacements = TreeRangeMap.create();
         String sep = Newlines.guessLineSeparator(contents);
         // From JDK 23 on, getImports() also returns JCModuleImport, which is not a JCImport, so iterate
@@ -228,7 +228,9 @@ public class RemoveUnusedImports {
                 continue;
             }
             // delete the import, and the comments on the rest of its line, which are about it
-            int endPosition = endOfTrailingComments(contents, Trees.getEndPosition(importDecl, unit));
+            var importEnd = Trees.getEndPosition(importDecl, unit);
+            int endPosition = endOfTrailingComments(contents, importEnd);
+            rejectEscapedCommentEnd(contents, importEnd, endPosition);
             if (endPosition + sep.length() < contents.length()
                     && contents.subSequence(endPosition, endPosition + sep.length())
                             .toString()
@@ -242,28 +244,86 @@ public class RemoveUnusedImports {
         // Removing a whole import block can leave the blank line that preceded it stacked on the blank line that
         // followed it (package, blank, imports, blank, type). Collapse one of them, so a single formatting pass leaves
         // one blank line, as the second one did.
-        return collapseBlankLinesAroundDeletedImports(contents, replacements, sep);
+        replacements = collapseBlankLinesAroundDeletedImports(contents, replacements, sep);
+        if (!replacements.asMapOfRanges().isEmpty()) {
+            for (JCTree importDecl : unit.getImports()) {
+                var comment = endOfBlockComments(contents, Trees.getEndPosition(importDecl, unit));
+                if (contents.startsWith("//", comment) && replacements.get(comment) == null) {
+                    moveContinuationLines(contents, comment, replacements);
+                }
+            }
+        }
+        return replacements;
+    }
+
+    /**
+     * Keeps the lines that continue the line comment at {@code start} in its column, which changes when an import
+     * before it on its line goes, or one that takes a line break along.
+     */
+    private static void moveContinuationLines(String contents, int start, RangeMap<Integer, String> replacements)
+            throws FormatterException {
+        var end = JavaInput.endOfLineComment(contents, start);
+        var lines = new Newlines.LineCursor(contents, start, end);
+        if (!lines.hasNextLine()) {
+            return;
+        }
+
+        var column = JavaInput.lineBefore(contents, start).length();
+        var newColumn = columnAfter(replacements, contents, start);
+        if (newColumn == column) {
+            return;
+        }
+
+        rejectEscapedCommentEnd(contents, start, end);
+        while (lines.hasNextLine()) {
+            lines.advance();
+            replacements.put(Range.closedOpen(lines.start(), lines.start() + column), " ".repeat(newColumn));
+        }
+    }
+
+    /** The column of {@code position} once the ranges of {@code deleted} before it are gone. */
+    private static int columnAfter(RangeMap<Integer, String> deleted, String contents, int position) {
+        var column = 0;
+        var before = position - 1;
+        while (before >= 0) {
+            var range = deleted.getEntry(before);
+            if (range != null) {
+                before = range.getKey().lowerEndpoint() - 1;
+            } else if (Newlines.isNewline(contents.charAt(before))) {
+                break;
+            } else {
+                column++;
+                before--;
+            }
+        }
+        return column;
     }
 
     private static final CharMatcher SPACES = CharMatcher.anyOf(" \t\f");
 
-    private static final CharMatcher LINE_TERMINATORS = CharMatcher.anyOf("\r\n");
-
     /**
      * Returns where the comments that trail an import on its own line end, given the end of the import: the block
      * comments there, and a {@code //} comment at the end of the line, which {@link ImportOrderer} keeps with the import
-     * too. Javadoc and a Markdown doc comment ({@code ///}) document what is below, so they end the trailing comments.
-     * The spaces before the next thing on the line are skipped, so the result is where that thing or the line
-     * terminator starts.
+     * too, with the lines below that continue it in its column, as the formatter wraps a long one. Javadoc and a
+     * Markdown doc comment ({@code ///}) document what is below, so they end the trailing comments. The spaces before
+     * the next thing on the line are skipped, so the result is where that thing or the line terminator starts.
      */
     private static int endOfTrailingComments(String contents, int pos) {
+        var end = endOfBlockComments(contents, pos);
+        return contents.startsWith("//", end) && !contents.startsWith("///", end)
+                ? JavaInput.endOfLineComment(contents, end)
+                : end;
+    }
+
+    /** Returns where the spaces and the block comments at {@code pos} end: at the next other thing, such as Javadoc. */
+    private static int endOfBlockComments(String contents, int pos) {
         while (true) {
             pos = SPACES.negate().indexIn(contents, pos);
             if (pos < 0) {
                 return contents.length();
             }
             if (!contents.startsWith("/*", pos)) {
-                break;
+                return pos;
             }
             int close = contents.indexOf("*/", pos + 2);
             if (close < 0 || isJavadoc(contents.substring(pos, close + 2))) {
@@ -271,11 +331,17 @@ public class RemoveUnusedImports {
             }
             pos = close + 2;
         }
-        if (contents.startsWith("//", pos) && !contents.startsWith("///", pos)) {
-            int lineEnd = LINE_TERMINATORS.indexIn(contents, pos);
-            return lineEnd < 0 ? contents.length() : lineEnd;
+    }
+
+    /**
+     * Rejects {@code contents}, as formatting it does, if a Unicode escape ends a comment between {@code start} and
+     * {@code end} before its line or its {@code *}{@code /} does: javac reads the escape first, so what follows it is
+     * code. Only a file with an escape there is lexed for this. All of it is, since a part may end inside a token.
+     */
+    private static void rejectEscapedCommentEnd(String contents, int start, int end) throws FormatterException {
+        if (contents.substring(start, end).contains("\\u")) {
+            JavaInput.buildToks(contents, Set.of());
         }
-        return pos;
     }
 
     /** True if the {@code /* *}{@code /} comment is javadoc, as {@link JavaInput} takes it. */

@@ -801,6 +801,83 @@ public class GoogleImportStyleTest {
                 },
             },
 
+            // The lines that continue the line comment of an import stay in its column, where they are one comment.
+            {
+                {
+                    "import   foo.B; /* b */ // one", //
+                    "                        // two",
+                    "import foo.A; /* a */ import foo.C; // three",
+                    "                                    // four",
+                    "",
+                    "public class Blim {}",
+                },
+                {
+                    "import foo.A; /* a */", //
+                    "import foo.B; /* b */ // one",
+                    "                      // two",
+                    "import foo.C; // three",
+                    "              // four",
+                    "",
+                    "public class Blim {}",
+                },
+            },
+            // The column counts characters, so a tab is one, and the lines are indented with spaces afterwards.
+            {
+                {
+                    "import   foo.A; // one", //
+                    "\t".repeat(16) + "// two",
+                    "",
+                    "public class Blim {}",
+                },
+                {
+                    "import foo.A; // one", //
+                    "              // two",
+                    "",
+                    "public class Blim {}",
+                },
+            },
+            // A Markdown doc comment on the line of an import goes to a line of its own, with the lines that continue
+            // it.
+            {
+                {
+                    "import foo.B; /// one", //
+                    "              /// two",
+                    "import foo.A; /* a */ /// three",
+                    "                      ///  four",
+                    "",
+                    "public class Blim {}",
+                },
+                {
+                    "/// one", //
+                    "/// two",
+                    "import foo.A; /* a */",
+                    "import foo.B;",
+                    "",
+                    "/// three",
+                    "///  four",
+                    "",
+                    "public class Blim {}",
+                },
+            },
+            // One on lines of its own is left for the layout, also from JDK 23 on, where javac reads its lines as one.
+            {
+                {
+                    "import foo.B;", //
+                    "/// one",
+                    "    /// two",
+                    "import foo.A;",
+                    "",
+                    "public class Blim {}",
+                },
+                {
+                    "/// one", //
+                    "    /// two",
+                    "import foo.A;",
+                    "import foo.B;",
+                    "",
+                    "public class Blim {}",
+                },
+            },
             // A package literally named `module` is an ordinary import, not a module import:
             // `module` only introduces one when another identifier follows it.
             {
