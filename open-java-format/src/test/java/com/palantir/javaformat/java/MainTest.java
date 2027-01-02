@@ -389,6 +389,22 @@ final class MainTest {
         assertThat(out.toString()).isEqualTo(joiner.join(expected));
     }
 
+    // Only fixing the imports does not lay out the file, which would reject the escape that ends the comment in the
+    // middle
+    // of its line. The class went with the comment, and the file was written empty.
+    @Test
+    void fixingImportsKeepsTheCodeAfterAUnicodeEscapeInAComment() throws Exception {
+        var source = "import java.util.List; // one\n                       // two\\u000aclass T {}\n";
+        var path = Files.writeString(testFolder.resolve("T.java"), source);
+        var err = new StringWriter();
+        var main = new Main(new PrintWriter(new StringWriter(), true), new PrintWriter(err, true), System.in);
+
+        assertThat(main.format("--fix-imports-only", "--replace", path.toString()))
+                .isEqualTo(2);
+        assertThat(err.toString()).contains("T.java:2:30: error: Unicode escapes not allowed");
+        assertThat(Files.readString(path)).isEqualTo(source);
+    }
+
     // The imports are fixed after a long Markdown doc comment on the line of an import is wrapped, and put it on a line
     // of its own: the wrapped part starts its line too, whether the import is used or not. It stayed in the column of
     // the comment, and the next run moved it (#392).

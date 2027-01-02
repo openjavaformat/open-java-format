@@ -17,12 +17,15 @@ package com.palantir.javaformat.java;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 import static com.palantir.javaformat.java.RemoveUnusedImports.removeUnusedImports;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.palantir.javaformat.java.JavaFormatterOptions.Style;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * {@link RemoveUnusedImports} on its own, where a case under {@code test-cases-java17/imports} cannot show it. A case
@@ -249,6 +252,30 @@ final class RemoveUnusedImportsTest {
     void commentOfAnUnusedImportGoesAtTheEndOfTheFile() throws FormatterException {
         assertThat(removeUnusedImports("import com.foo.Unused; // the first\n                       // and the last"))
                 .isEmpty();
+    }
+
+    // javac reads Unicode escapes before comments, so an escape can end a comment in the middle of its line, or of what
+    // looks like a block comment. What comes after it is code, which went with the import. The layout rejects such a
+    // file, and so does this.
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "import java.util.List; // one\\u000aclass T {}\n",
+                "import java.util.List; // one\\uu000dclass T {}\n",
+                "import java.util.List; // one\n                       // two\\u000aclass T {}\n",
+                "import java.util.List; /* one \\u002a/ class T {} /* two */\n",
+                "import java.util.List; // one\\u000a/* two\nthree */ class T {}\n"
+            })
+    void unicodeEscapeThatEndsTheCommentOfAnUnusedImportIsRejected(String input) {
+        assertThatThrownBy(() -> removeUnusedImports(input))
+                .isInstanceOf(FormatterException.class)
+                .hasMessageContaining("Unicode escapes not allowed in whitespace or comment delimiters");
+    }
+
+    @Test
+    void unicodeEscapeInTheTextOfTheCommentOfAnUnusedImportGoesWithIt() throws FormatterException {
+        assertThat(removeUnusedImports("import java.util.List; /* \\u0041 */ // \\u0042 \\\\u000a\nclass T {}\n"))
+                .isEqualTo("class T {}\n");
     }
 
     // A doc comment at the end of an unused import's line documents what is below it, and stays.

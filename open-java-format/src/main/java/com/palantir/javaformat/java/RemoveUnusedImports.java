@@ -217,7 +217,7 @@ public class RemoveUnusedImports {
 
     /** Construct replacements to fix unused imports. */
     private static RangeMap<Integer, String> buildReplacements(
-            String contents, JCCompilationUnit unit, Set<String> unusedNames) {
+            String contents, JCCompilationUnit unit, Set<String> unusedNames) throws FormatterException {
         RangeMap<Integer, String> replacements = TreeRangeMap.create();
         String sep = Newlines.guessLineSeparator(contents);
         // From JDK 23 on, getImports() also returns JCModuleImport, which is not a JCImport, so iterate
@@ -228,7 +228,9 @@ public class RemoveUnusedImports {
                 continue;
             }
             // delete the import, and the comments on the rest of its line, which are about it
-            int endPosition = endOfTrailingComments(contents, Trees.getEndPosition(importDecl, unit));
+            int importEnd = Trees.getEndPosition(importDecl, unit);
+            int endPosition = endOfTrailingComments(contents, importEnd);
+            rejectEscapedCommentEnd(contents, importEnd, endPosition);
             if (endPosition + sep.length() < contents.length()
                     && contents.subSequence(endPosition, endPosition + sep.length())
                             .toString()
@@ -300,6 +302,17 @@ public class RemoveUnusedImports {
             return JavaInput.endOfLineComment(contents, pos);
         }
         return pos;
+    }
+
+    /**
+     * Rejects {@code contents}, as formatting it does, if a Unicode escape ends a comment between {@code start} and
+     * {@code end} before its line or its {@code *}{@code /} does: javac reads the escape first, so what follows it is
+     * code. Only a file with an escape there is lexed for this. All of it is, since a part may end inside a token.
+     */
+    private static void rejectEscapedCommentEnd(String contents, int start, int end) throws FormatterException {
+        if (contents.substring(start, end).contains("\\u")) {
+            JavaInput.buildToks(contents, Set.of());
+        }
     }
 
     /** True if the {@code /* *}{@code /} comment is javadoc, as {@link JavaInput} takes it. */
