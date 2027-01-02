@@ -1,0 +1,15 @@
+# An unused import goes with all lines of its // comment, also when sorting the imports moves it to another column first.
+----------
+import   java.util.List; // for the field
+                         // that is gone
+import java.util.Map; import java.util.Set; // for the other field
+                                            // that is gone
+class Test {
+  Map<String, String> map;
+}
+----------
+import java.util.Map;
+
+class Test {
+    Map<String, String> map;
+}

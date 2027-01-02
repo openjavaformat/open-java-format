@@ -801,6 +801,26 @@ public class GoogleImportStyleTest {
                 },
             },
 
+            // The lines that continue the line comment of an import stay in its column, where they are one comment.
+            {
+                {
+                    "import   foo.B; /* b */ // one", //
+                    "                        // two",
+                    "import foo.A; /* a */ import foo.C; // three",
+                    "                                    // four",
+                    "",
+                    "public class Blim {}",
+                },
+                {
+                    "import foo.A; /* a */", //
+                    "import foo.B; /* b */ // one",
+                    "                      // two",
+                    "import foo.C; // three",
+                    "              // four",
+                    "",
+                    "public class Blim {}",
+                },
+            },
             // A package literally named `module` is an ordinary import, not a module import:
             // `module` only introduces one when another identifier follows it.
             {
