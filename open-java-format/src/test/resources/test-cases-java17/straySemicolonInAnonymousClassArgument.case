@@ -1,0 +1,20 @@
+# An anonymous class with nothing but a stray `;` starts on the line of the call, as one with members does. It used to
+# go to a line of its own, at the continuation indent (#389).
+----------
+class T {
+  void f() {
+    g(new Object() { ; });
+    g(new Object() { int x; });
+  }
+}
+----------
+class T {
+    void f() {
+        g(new Object() {
+            ;
+        });
+        g(new Object() {
+            int x;
+        });
+    }
+}
