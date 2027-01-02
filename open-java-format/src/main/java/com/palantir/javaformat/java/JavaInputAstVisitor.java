@@ -3994,12 +3994,17 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
             BracesOrNot braces,
             FirstDeclarationsOrNot first0,
             Indent memberIndent) {
+        if (braces.isYes()) {
+            builder.space();
+            // The level starts before "{": OpsBuilder.build puts a comment that trails "{" right after the token, and
+            // the forced break next to it, outside the level, would keep the body of an anonymous class from staying on
+            // the line of its `new`.
+            builder.open(ZERO, BreakBehaviour.breakThisLevel(), LastLevelBreakability.ACCEPT_INLINE_CHAIN);
+            tokenBreakTrailingComment("{", plusTwo);
+        }
         if (bodyDeclarations.isEmpty()) {
             if (braces.isYes()) {
-                builder.space();
-                tokenBreakTrailingComment("{", plusTwo);
                 builder.blankLineWanted(BlankLineWanted.NO);
-                builder.open(ZERO);
                 if (builder.peekToken().equals(Optional.of(";"))) {
                     // A body with nothing but stray semicolons: javac drops them, so the member list is empty, but
                     // the tokens are still there and have to be written out, one per line at the member indent.
@@ -4007,19 +4012,14 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
                     dropEmptyDeclarations();
                     builder.close();
                     builder.forcedBreak();
+                } else if (builder.hasCommentBeforeNextToken()) {
+                    // The body may fit on one line with the comment in it, which would then trail the "{".
+                    builder.forcedBreak();
                 }
                 token("}", plusTwo);
                 builder.close();
             }
         } else {
-            if (braces.isYes()) {
-                builder.space();
-                // The level starts before "{": OpsBuilder.build puts a comment that trails "{" right after the token,
-                // and the forced break next to it, outside the level, would keep the body of an anonymous class from
-                // staying on the line of its `new`.
-                builder.open(ZERO, BreakBehaviour.breakThisLevel(), LastLevelBreakability.ACCEPT_INLINE_CHAIN);
-                tokenBreakTrailingComment("{", plusTwo);
-            }
             builder.open(memberIndent);
             boolean first = first0.isYes();
             boolean lastOneGotBlankLineBefore = false;

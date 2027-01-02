@@ -1,0 +1,32 @@
+# A comment that trails the `{` of an anonymous class without members keeps the `}` on the indent of the statement,
+# with nothing else in the braces and with a stray `;`. The body used to land at the continuation indent, and after a
+# stray `;` only a second run moved it back (#389).
+----------
+class T {
+  Object block = new Object() { /* c */ };
+  Object line = new Object() { // c
+  };
+  Object semicolon = new Object() { /* c */ ; };
+
+  void f() {
+    g(new Object() { /* c */ });
+  }
+}
+----------
+class T {
+    Object block = new Object() {
+        /* c */
+    };
+    Object line = new Object() { // c
+    };
+    Object semicolon = new Object() {
+        /* c */
+        ;
+    };
+
+    void f() {
+        g(new Object() {
+            /* c */
+        });
+    }
+}

@@ -1,0 +1,19 @@
+# A block comment on a line of its own, with the `}` right after it, stays on that line in a body without members, as
+# it does in an empty method. It used to go up to the line of the `{` of an anonymous class, and a second run moved it
+# down again (#389).
+----------
+class T {
+  Object field = new Object() {
+    /* c */ };
+
+  class Inner {
+    /* c */ }
+}
+----------
+class T {
+    Object field = new Object() {
+        /* c */ };
+
+    class Inner {
+        /* c */ }
+}
