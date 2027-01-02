@@ -179,6 +179,53 @@ final class RemoveUnusedImportsTest {
             """);
     }
 
+    // A Markdown doc comment at the end of an unused import's line stays and starts its line, and so do the lines that
+    // continue it: in the column it was in, the next run would move them (#392).
+    @Test
+    void linesOfAMarkdownDocCommentOnTheLineOfAnUnusedImportStartTheirLines() throws FormatterException {
+        var input = """
+            import com.foo.Used;
+            import com.foo.Unused; /// The class,
+                                   /// on three
+                                   ///  lines.
+            public class TestBug {
+                Used used;
+            }
+            """;
+        var expected = """
+            import com.foo.Used;
+            /// The class,
+            /// on three
+            ///  lines.
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo(expected);
+        assertThat(removeUnusedImports(input.replace("\n", "\r\n"))).isEqualTo(expected.replace("\n", "\r\n"));
+    }
+
+    // Beside an import that stays, the comment does not start its line: its lines stay in one column.
+    @Test
+    void linesOfAMarkdownDocCommentMoveAsFarAsTheImportsBeforeItWereLong() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; import com.foo.Used; import com.foo.Unused2; import com.foo.Unused3; /// The class,
+                                                                                                         /// on two lines.
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used; /// The class,
+                                 /// on two lines.
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
     // In the column of the comment too: a Markdown doc comment documents what is below it, and a NON-NLS marker is not
     // text that continues the comment.
     @Test

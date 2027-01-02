@@ -238,11 +238,38 @@ public class RemoveUnusedImports {
             // putCoalescing merges adjacent unused imports into one range, so the blank-line cleanup below sees the
             // whole deleted import block (TreeRangeMap.put does not coalesce).
             replacements.putCoalescing(Range.closedOpen(importDecl.getStartPosition(), endPosition), "");
+            if (contents.startsWith("///", endPosition)) {
+                moveContinuationLines(contents, endPosition, replacements);
+            }
         }
         // Removing a whole import block can leave the blank line that preceded it stacked on the blank line that
         // followed it (package, blank, imports, blank, type). Collapse one of them, so a single formatting pass leaves
         // one blank line, as the second one did.
         return collapseBlankLinesAroundDeletedImports(contents, replacements, sep);
+    }
+
+    /**
+     * Keeps the lines that continue the line comment at {@code start} in its column, which is further to the left once
+     * the imports before it on its line are gone.
+     */
+    private static void moveContinuationLines(String contents, int start, RangeMap<Integer, String> replacements) {
+        var lines = new Newlines.LineCursor(contents, start, JavaInput.endOfLineComment(contents, start));
+        if (!lines.hasNextLine()) {
+            return;
+        }
+
+        var deletedBefore = replacements
+                .subRangeMap(Range.closedOpen(
+                        start - JavaInput.lineBefore(contents, start).length(), start))
+                .asMapOfRanges()
+                .keySet()
+                .stream()
+                .mapToInt(deleted -> deleted.upperEndpoint() - deleted.lowerEndpoint())
+                .sum();
+        while (lines.hasNextLine()) {
+            lines.advance();
+            replacements.put(Range.closedOpen(lines.start(), lines.start() + deletedBefore), "");
+        }
     }
 
     private static final CharMatcher SPACES = CharMatcher.anyOf(" \t\f");

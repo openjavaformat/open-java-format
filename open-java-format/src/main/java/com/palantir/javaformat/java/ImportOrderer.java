@@ -95,7 +95,7 @@ public final class ImportOrderer {
         result.append(reorderedImportsString(imports.imports));
 
         List<String> tail = new ArrayList<>();
-        tail.add(CharMatcher.whitespace().trimLeadingFrom(tokString(afterLastImport, toks.size())));
+        tail.add(CharMatcher.whitespace().trimLeadingFrom(textAfterImport(afterLastImport, toks.size())));
         if (!toks.isEmpty()) {
             Tok lastTok = getLast(toks);
             int tailStart = lastTok.getPosition() + lastTok.length();
@@ -353,6 +353,20 @@ public final class ImportOrderer {
         return sb.toString();
     }
 
+    /**
+     * The toks from {@code start}, where an import ends, to {@code end}. A Markdown doc comment on the line of the
+     * import goes to a line of its own, and the lines that continue it start their lines too.
+     */
+    private String textAfterImport(int start, int end) {
+        if (!isMarkdownDocCommentToken(start) || isNewlineToken(start - 1)) {
+            return tokString(start, end);
+        }
+
+        var sb = new StringBuilder();
+        appendLineComment(sb, tokenAt(start));
+        return sb.append(tokString(start + 1, end)).toString();
+    }
+
     /** The indentation of the lines that continue a line comment. */
     private static final Pattern CONTINUATION_INDENTATION = Pattern.compile("(?<=[\\r\\n])[ \\t\\f]+");
 
@@ -480,7 +494,7 @@ public final class ImportOrderer {
                 next++;
             }
             if (next > i && tokenAt(next).equals("import")) {
-                leading = CharMatcher.whitespace().trimTrailingFrom(tokString(i, next)) + lineSeparator;
+                leading = CharMatcher.whitespace().trimFrom(textAfterImport(afterLastImport, next)) + lineSeparator;
                 i = next;
             }
         }

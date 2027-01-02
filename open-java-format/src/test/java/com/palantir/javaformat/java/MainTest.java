@@ -42,6 +42,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
@@ -385,6 +387,27 @@ final class MainTest {
 
         assertThat(main.format("-")).isEqualTo(0);
         assertThat(out.toString()).isEqualTo(joiner.join(expected));
+    }
+
+    // The imports are fixed after a long Markdown doc comment on the line of an import is wrapped, and put it on a line
+    // of its own: the wrapped part starts its line too, whether the import is used or not. It stayed in the column of
+    // the comment, and the next run moved it (#392).
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "import java.util.List;\nimport java.util.Map;",
+                "import java.util.List;",
+                "import java.util.Map;"
+            })
+    void wrappedMarkdownDocCommentOnTheLineOfAnImportStartsItsLines(String imports) throws Exception {
+        var comment =
+                "/// one long incredibly unbroken sentence moving from topic to topic so that no-one had a chance";
+        var type = "class T {\n    Map<String, String> map;\n}\n";
+
+        var formatted = format("package com.example;\n\n" + imports + " " + comment + " to interrupt\n\n" + type);
+
+        assertThat(formatted).contains("\n" + comment + "\n/// to interrupt\n\n" + type);
+        assertThat(format(formatted)).isEqualTo(formatted);
     }
 
     // An unused import between two blank lines must not leave both of them behind: one run of the command line gives
@@ -798,6 +821,18 @@ final class MainTest {
             assertThat(main.format("-")).isEqualTo(0);
             assertThat(out.toString()).isEqualTo(joiner.join(expected));
         }
+    }
+
+    /** What the command line writes for {@code input}. */
+    private static String format(String input) throws UsageException {
+        var out = new StringWriter();
+        var main = new Main(
+                new PrintWriter(out, true),
+                new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.err, UTF_8)), true),
+                new ByteArrayInputStream(input.getBytes(UTF_8)));
+
+        assertThat(main.format("-")).isEqualTo(0);
+        return out.toString();
     }
 
     private static ProcessBuilder formatterMain(String... args) {

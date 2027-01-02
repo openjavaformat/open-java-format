@@ -729,7 +729,7 @@ public final class JavaInput extends Input {
      * The text before {@code position} on its line. It looks back only to the line break before it: looking for each
      * kind of line break in turn went back to the start of the file for the kind it does not use.
      */
-    private static String lineBefore(String text, int position) {
+    static String lineBefore(String text, int position) {
         var lineStart = position;
         while (lineStart > 0 && !Newlines.isNewline(text.charAt(lineStart - 1))) {
             lineStart--;
