@@ -4014,8 +4014,11 @@ public class JavaInputAstVisitor extends TreePathScanner<Void, Void> {
         } else {
             if (braces.isYes()) {
                 builder.space();
-                tokenBreakTrailingComment("{", plusTwo);
+                // The level starts before "{": OpsBuilder.build puts a comment that trails "{" right after the token,
+                // and the forced break next to it, outside the level, would keep the body of an anonymous class from
+                // staying on the line of its `new`.
                 builder.open(ZERO, BreakBehaviour.breakThisLevel(), LastLevelBreakability.ACCEPT_INLINE_CHAIN);
+                tokenBreakTrailingComment("{", plusTwo);
             }
             builder.open(memberIndent);
             boolean first = first0.isYes();

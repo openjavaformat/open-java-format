@@ -1,0 +1,34 @@
+# The input of google-java-format#1574: a block comment that trails `{` lines up with the statements of a method or
+# a case block on the first run, and sits inside the braces of a method with nothing else in it (#389).
+----------
+class I1260 {
+  void check(int value) { /* Check the input. */
+    switch (value) {
+      case 0: { /* Fall through is intentional. */ log();
+      }
+      default: { /* Nothing else to do. */ break; }
+    }
+  }
+
+  void log() { /* No logging here. */ }
+}
+----------
+class I1260 {
+    void check(int value) {
+        /* Check the input. */
+        switch (value) {
+            case 0: {
+                /* Fall through is intentional. */
+                log();
+            }
+            default: {
+                /* Nothing else to do. */
+                break;
+            }
+        }
+    }
+
+    void log() {
+        /* No logging here. */
+    }
+}
