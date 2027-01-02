@@ -5,10 +5,22 @@ class T {
   Object field = new Object() { // c
     int x = 1;
   };
+
+  void f() {
+    g(new Object(a) { // c
+      int x = 1;
+    });
+  }
 }
 ----------
 class T {
     Object field = new Object() { // c
         int x = 1;
     };
+
+    void f() {
+        g(new Object(a) { // c
+            int x = 1;
+        });
+    }
 }
