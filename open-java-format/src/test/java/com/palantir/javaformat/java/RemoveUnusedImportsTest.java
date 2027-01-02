@@ -253,9 +253,39 @@ final class RemoveUnusedImportsTest {
             """);
     }
 
-    // The comment of an import that stays moves when an unused one before it on its line goes, or when one at the end
-    // of
-    // the line above takes the line break along.
+    // The lines of the comment of an unused import go with it. They are not moved with the import before it on its
+    // line.
+    @Test
+    void linesOfTheCommentOfAnUnusedImportAfterAUsedOneGo() throws FormatterException {
+        var input = """
+            import com.foo.Used; import com.foo.Unused; // unused,
+                                                        // on two lines
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            import com.foo.Used;\s
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
+    // The lines of a comment that does not move keep their indentation, tabs too.
+    @Test
+    void linesOfACommentThatStaysInItsColumnKeepTheirIndentation() throws FormatterException {
+        var rest = "import com.foo.Used; // used,\n"
+                + "\t".repeat("import com.foo.Used; ".length())
+                + "// on two lines\n\npublic class TestBug {\n    Used used;\n}\n";
+
+        assertThat(removeUnusedImports("import com.foo.Unused;\n" + rest)).isEqualTo(rest);
+    }
+
+    // The comment of an import that stays moves when an unused one before it on its line goes, or when one at the
+    // end of the line above takes the line break along.
     @Test
     void linesOfTheCommentOfAUsedImportMoveWithIt() throws FormatterException {
         var input = """
@@ -326,6 +356,8 @@ final class RemoveUnusedImportsTest {
                 "import java.util.List; // one\n                       // two\\u000aclass T {}\n",
                 "import java.util.List; /* one \\u002a/ class T {} /* two */\n",
                 "import java.util.List; // one\\u000a/* two\nthree */ class T {}\n",
+                // Looking for the escape does not stop at the first class keyword, which is not a class here.
+                "@A(B.class) package p; import java.util.List; // one\\u000aclass T {}\n",
                 // The last line is in a text block, not a line of the comment to move.
                 "import java.util.List; import java.util.Map; // one\n"
                         + "                                             // two\\u000aclass T { String s = \"\"\"\n"
