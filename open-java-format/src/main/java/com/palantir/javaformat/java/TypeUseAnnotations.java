@@ -19,7 +19,10 @@ import static com.palantir.javaformat.java.Trees.getStartPosition;
 
 import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.VariableTree;
@@ -219,6 +222,22 @@ final class TypeUseAnnotations {
                     add(modifiers, typeStart(variable));
                 }
                 return super.visitVariable(variable, null);
+            }
+
+            // Goes along a chain of calls in a loop: visiting each call from the next one would overflow the stack.
+            @Override
+            public Void visitMethodInvocation(MethodInvocationTree call, Void unused) {
+                ExpressionTree next = call;
+                while (true) {
+                    if (next instanceof MethodInvocationTree invocation) {
+                        scan(invocation.getArguments(), null);
+                        next = invocation.getMethodSelect();
+                    } else if (next instanceof MemberSelectTree select) {
+                        next = select.getExpression();
+                    } else {
+                        return scan(next, null);
+                    }
+                }
             }
 
             @Override

@@ -147,6 +147,18 @@ final class TypeUseAnnotationsTest {
         assertMoved(source, source);
     }
 
+    /** One visit in another for each call would overflow the stack. */
+    @Test
+    void movesInAndNextToALongChainOfCalls() throws FormatterException {
+        var calls = ".b()".repeat(20_000);
+
+        assertMoved(
+                IMPORTS + "class A { @Nullable public A a() { return new A() { @Nullable public A c; }" + calls
+                        + ".d((@Nullable final A e) -> e)" + calls + "; } }",
+                IMPORTS + "class A { public @Nullable A a() { return new A() { public @Nullable A c; }" + calls
+                        + ".d((final @Nullable A e) -> e)" + calls + "; } }");
+    }
+
     @Test
     void movesFromTheStartOfTheText() throws FormatterException {
         assertMoved(
