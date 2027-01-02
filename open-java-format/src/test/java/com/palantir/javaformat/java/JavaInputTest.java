@@ -92,6 +92,35 @@ final class JavaInputTest {
                 .isEqualTo(text);
     }
 
+    // RemoveUnusedImports has no toks where it deletes a comment, and must delete what is one comment here.
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "int x; // first\n       // second\n       // third\nint y;",
+                "int x; // first\r\n       // second\r\nint y;",
+                "int x; // first\r       // second\rint y;",
+                "int x; // first\n       // at the end of the file",
+                "int x; // at the end of the file",
+                "int x;\t// first\n\t \f\t   // second\n",
+                "int x; /* a */ // first\n               // second\n",
+                "int x; // first\n      // one column to the left\n",
+                "int x; // first\n\n       // below a blank line\n",
+                "int x; // first\n       /// of another kind\n",
+                "int x; /// first\n       /// second\n",
+                "int x; /// first\n       // of another kind\n",
+                "int x; // first\n       //$NON-NLS-1$\n",
+                "int x; //$NON-NLS-1$\n       // separate\n"
+            })
+    void endOfLineCommentIsTheEndOfItsTok(String text) throws Exception {
+        var start = text.indexOf("//");
+
+        assertThat(text.substring(start, JavaInput.endOfLineComment(text, start)))
+                .isEqualTo(comments(text).stream()
+                        .filter(comment -> comment.startsWith("//"))
+                        .findFirst()
+                        .orElseThrow());
+    }
+
     @Test
     void nonNlsMarkersNeitherStartNorContinueATrailingCommentRun() throws Exception {
         var text = """

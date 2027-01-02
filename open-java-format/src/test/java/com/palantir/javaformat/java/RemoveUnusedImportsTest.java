@@ -179,6 +179,31 @@ final class RemoveUnusedImportsTest {
             """);
     }
 
+    // In the column of the comment too: a Markdown doc comment documents what is below it, and a NON-NLS marker is not
+    // text that continues the comment.
+    @Test
+    void commentOfAnotherKindBelowTheCommentOfAnUnusedImportStays() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; // the first
+                                    //$NON-NLS-1$
+            import com.foo.Unused2; // the second
+                                    /// The class.
+            public class TestBug {}
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+                                    //$NON-NLS-1$
+                                    /// The class.
+            public class TestBug {}
+            """);
+    }
+
+    @Test
+    void commentOfAnUnusedImportGoesAtTheEndOfTheFile() throws FormatterException {
+        assertThat(removeUnusedImports("import com.foo.Unused; // the first\n                       // and the last"))
+                .isEmpty();
+    }
+
     // A doc comment at the end of an unused import's line documents what is below it, and stays.
     @Test
     void javadocOnTheLineOfAnUnusedImportStays() throws FormatterException {
