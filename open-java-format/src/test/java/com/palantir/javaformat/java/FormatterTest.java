@@ -292,6 +292,24 @@ final class FormatterTest {
         assertThat(ImportOrderer.reorderImports(withoutBlank, Style.OJF)).isEqualTo(withoutBlank);
     }
 
+    // A carriage return alone ends a line too.
+    @Test
+    void sortingImportsMovesTheLinesOfACommentAfterACarriageReturn() throws FormatterException {
+        var input = """
+            import   java.util.Map; // one
+                                    // two
+
+            class T {}
+            """.replace('\n', '\r');
+
+        assertThat(ImportOrderer.reorderImports(input, Style.OJF)).isEqualTo("""
+            import java.util.Map; // one
+                                  // two
+
+            class T {}
+            """.replace('\n', '\r'));
+    }
+
     @Test
     void canParse_java9_private_interface_methods() {
         assertThatCode(() -> FORMATTER.formatSourceAndFixImports(""

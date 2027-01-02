@@ -821,6 +821,21 @@ public class GoogleImportStyleTest {
                     "public class Blim {}",
                 },
             },
+            // The column counts characters, so a tab is one, and the lines are indented with spaces afterwards.
+            {
+                {
+                    "import   foo.A; // one", //
+                    "\t".repeat(16) + "// two",
+                    "",
+                    "public class Blim {}",
+                },
+                {
+                    "import foo.A; // one", //
+                    "              // two",
+                    "",
+                    "public class Blim {}",
+                },
+            },
             // A Markdown doc comment on the line of an import goes to a line of its own, with the lines that continue
             // it.
             {

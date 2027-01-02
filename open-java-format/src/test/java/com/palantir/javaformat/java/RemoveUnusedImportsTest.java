@@ -165,6 +165,8 @@ final class RemoveUnusedImportsTest {
             import com.foo.Used;
             import com.foo.Unused2; // the second
                                    // one column to the left
+            import com.foo.Unused3; // the third
+                                     // one column to the right
 
             public class TestBug {
                 Used used;
@@ -175,6 +177,7 @@ final class RemoveUnusedImportsTest {
             // the used one
             import com.foo.Used;
                                    // one column to the left
+                                     // one column to the right
 
             public class TestBug {
                 Used used;
