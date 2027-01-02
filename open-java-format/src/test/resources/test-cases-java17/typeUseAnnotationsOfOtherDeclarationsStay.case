@@ -1,0 +1,37 @@
+# Type-use annotations where there is no type to move to stay as they are (#382): on classes, constructors and enum
+# constants.
+----------
+import org.jspecify.annotations.Nullable;
+
+@Nullable public class Others {
+    @Nullable public Others() {}
+    @Nullable Others(int i) {}
+
+    @Nullable public static class Nested {}
+
+    enum E {
+        @Nullable A,
+        @Nullable B() {}
+    }
+}
+----------
+import org.jspecify.annotations.Nullable;
+
+@Nullable
+public class Others {
+    @Nullable
+    public Others() {}
+
+    @Nullable
+    Others(int i) {}
+
+    @Nullable
+    public static class Nested {}
+
+    enum E {
+        @Nullable
+        A,
+        @Nullable
+        B() {}
+    }
+}

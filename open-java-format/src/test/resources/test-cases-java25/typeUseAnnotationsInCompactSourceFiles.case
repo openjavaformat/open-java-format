@@ -1,0 +1,47 @@
+# A compact source file has methods outside of any class. javac does not accept an annotation after the type parameters
+# of such a method, so there a type-use annotation of a generic method stays before them (#382).
+----------
+import org.jspecify.annotations.Nullable;
+
+@Nullable <T> T first(T t) { return t; }
+@Nullable public static <T> T second(T t) { return t; }
+static @Nullable <T> T third(@Nullable final T t) { return t; }
+
+@Nullable static String field;
+@Nullable String notGeneric() { return null; }
+
+static class Nested {
+    @Nullable public <T> T generic(T t) { return t; }
+}
+
+void main() {}
+----------
+import org.jspecify.annotations.Nullable;
+
+@Nullable
+<T> T first(T t) {
+    return t;
+}
+
+@Nullable
+public static <T> T second(T t) {
+    return t;
+}
+
+static @Nullable <T> T third(final @Nullable T t) {
+    return t;
+}
+
+static @Nullable String field;
+
+@Nullable String notGeneric() {
+    return null;
+}
+
+static class Nested {
+    public <T> @Nullable T generic(T t) {
+        return t;
+    }
+}
+
+void main() {}

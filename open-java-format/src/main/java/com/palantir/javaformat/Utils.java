@@ -18,6 +18,7 @@ package com.palantir.javaformat;
 
 import static java.util.Comparator.comparing;
 
+import com.google.common.collect.DiscreteDomain;
 import com.google.common.collect.Iterators;
 import com.google.common.collect.Range;
 import com.google.common.collect.RangeSet;
@@ -42,6 +43,27 @@ public final class Utils {
                     replacement.getReplacementString());
         }
         return writer.toString();
+    }
+
+    /** {@code characterRanges}, the ranges of a text to format, with each of {@code spans} that one touches added. */
+    public static List<Range<Integer>> withWholeSpans(
+            Collection<Range<Integer>> characterRanges, Collection<Range<Integer>> spans) {
+        var result = new ArrayList<>(characterRanges);
+        for (var span : spans) {
+            if (characterRanges.stream().anyMatch(range -> touches(range, span))) {
+                result.add(span);
+            }
+        }
+        return result;
+    }
+
+    private static boolean touches(Range<Integer> characterRange, Range<Integer> span) {
+        var canonical = characterRange.canonical(DiscreteDomain.integers());
+        // An empty range formats the line under the cursor, see JavaInput.characterRangeToTokenRange.
+        var touched = canonical.isEmpty()
+                ? Range.closedOpen(canonical.lowerEndpoint(), canonical.lowerEndpoint() + 1)
+                : canonical;
+        return touched.isConnected(span) && !touched.intersection(span).isEmpty();
     }
 
     /** Converts zero-indexed, [closed, open) line ranges in the given source file to character ranges. */

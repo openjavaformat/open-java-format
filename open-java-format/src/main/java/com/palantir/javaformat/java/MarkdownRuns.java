@@ -15,10 +15,10 @@
 package com.palantir.javaformat.java;
 
 import com.google.common.base.CharMatcher;
-import com.google.common.collect.DiscreteDomain;
 import com.google.common.collect.Range;
 import com.palantir.javaformat.Input;
 import com.palantir.javaformat.Newlines;
+import com.palantir.javaformat.Utils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -68,23 +68,11 @@ final class MarkdownRuns {
      * the other part.
      */
     static List<Range<Integer>> wholeRuns(JavaInput input, Collection<Range<Integer>> characterRanges) {
-        var result = new ArrayList<Range<Integer>>(characterRanges);
-        for (var run : of(input)) {
-            var span =
-                    Range.closedOpen(run.get(0).start(), run.get(run.size() - 1).end());
-            for (var range : characterRanges) {
-                var canonical = range.canonical(DiscreteDomain.integers());
-                // An empty range formats the line under the cursor, see JavaInput.characterRangeToTokenRange.
-                var touched = canonical.isEmpty()
-                        ? Range.closedOpen(canonical.lowerEndpoint(), canonical.lowerEndpoint() + 1)
-                        : canonical;
-                if (touched.isConnected(span) && !touched.intersection(span).isEmpty()) {
-                    result.add(span);
-                    break;
-                }
-            }
-        }
-        return result;
+        var spans = of(input).stream()
+                .map(run -> Range.closedOpen(
+                        run.get(0).start(), run.get(run.size() - 1).end()))
+                .toList();
+        return Utils.withWholeSpans(characterRanges, spans);
     }
 
     /**

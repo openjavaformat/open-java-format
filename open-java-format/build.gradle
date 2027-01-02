@@ -15,6 +15,7 @@ dependencies {
 
     testImplementation libs.guava.testlib
     testImplementation libs.compileTesting
+    testImplementation libs.eclipse.ecj
     testImplementation libs.assertj
     testImplementation libs.junit.jupiter.migrationsupport
     testImplementation libs.junit.jupiter

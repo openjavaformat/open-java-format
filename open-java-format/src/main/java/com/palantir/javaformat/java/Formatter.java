@@ -402,7 +402,22 @@ public final class Formatter {
     private List<Replacement> getFormatReplacements(
             String input, Collection<Range<Integer>> characterRanges, @Nullable ParsedSource parsed)
             throws FormatterException {
-        JavaInput javaInput = new JavaInput(input);
+        var source = parsed != null && parsed.text().equals(input) ? parsed : new ParsedSource(input, null);
+        if (TypeUseAnnotations.mayOccurIn(input)) {
+            var unit = source.unit() != null ? source.unit() : parse(new Context(), input);
+            var moves = new TypeUseAnnotations(unit, input).movesNextToTheirTypes();
+
+            // Before sorting the modifiers, since those on both sides of an annotation can only be sorted once it is
+            // out of their way. Like sorting them, it keeps the length of the text, so that the replacements fit the
+            // input. Within a move the characters have other positions, so a range that has some of them gets them all.
+            source = moves.isEmpty()
+                    ? new ParsedSource(input, unit)
+                    : new ParsedSource(Utils.applyReplacements(input, moves), null);
+            characterRanges = Utils.withWholeSpans(
+                    characterRanges,
+                    moves.stream().map(Replacement::getReplaceRange).toList());
+        }
+        JavaInput javaInput = new JavaInput(source.text());
 
         // TODO(cushon): this is only safe because the modifier ordering doesn't affect whitespace,
         // and doesn't change the replacements that are output. This is not true in general for
@@ -412,7 +427,7 @@ public final class Formatter {
         JavaCommentsHelper commentsHelper = new JavaCommentsHelper(javaInput, options);
         JavaOutput javaOutput;
         try {
-            javaOutput = format(javaInput, options, commentsHelper, debugMode, visitorVersion, parsed);
+            javaOutput = format(javaInput, options, commentsHelper, debugMode, visitorVersion, source);
         } catch (FormattingError e) {
             throw new FormatterException(e.diagnostics());
         }

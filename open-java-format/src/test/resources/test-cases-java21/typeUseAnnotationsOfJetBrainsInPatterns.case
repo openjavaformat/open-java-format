@@ -1,0 +1,40 @@
+# JetBrains' annotations go next to the type of a pattern variable, or to the `var` in its place (#382). JSpecify's do not
+# apply to a `var`, and newer versions of javac reject them there.
+----------
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+class Patterns {
+    record Box(@Nullable Object value) {}
+
+    int size(Object o) {
+        if (o instanceof Box(@NotNull final String s)) {
+            return s.length();
+        }
+        return switch (o) {
+            case Box(@NotNull final Integer i) -> i;
+            case Box(@Nullable final var v) -> 1;
+            case @NotNull final Integer i -> i;
+            default -> 0;
+        };
+    }
+}
+----------
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+class Patterns {
+    record Box(@Nullable Object value) {}
+
+    int size(Object o) {
+        if (o instanceof Box(final @NotNull String s)) {
+            return s.length();
+        }
+        return switch (o) {
+            case Box(final @NotNull Integer i) -> i;
+            case Box(final @Nullable var v) -> 1;
+            case final @NotNull Integer i -> i;
+            default -> 0;
+        };
+    }
+}

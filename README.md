@@ -88,10 +88,12 @@ arguments too, as in `withPlugin`, and does not break the chain between `project
 
 ## Coming from palantir-java-format
 
-- **Same output, except for bug fixes.** The formatter is the code of palantir-java-format 2.98.0,
-  renamed and rebuilt in the open. Its output is the same except where it fixes a bug, and
-  [Migrate](https://openjavaformat.dev/migrate/) lists those fixes. Any later change to the output
-  comes with a new minor version, see [Versions](#versions).
+- **Same output, with few exceptions.** The formatter is the code of palantir-java-format 2.98.0,
+  renamed and rebuilt in the open. Its output differs where it fixes a bug
+  ([Migrate](https://openjavaformat.dev/migrate/) lists those fixes), and in type-use annotations such
+  as JSpecify's or JetBrains' `@Nullable`, which go next to their type
+  ([ADR-009](docs/decisions/ADR-009-type-use-annotations-next-to-the-type.md)). Any later change to
+  the output comes with a new minor version, see [Versions](#versions).
 - **Identical Java packages.** `com.palantir.javaformat.*` stays, so your code and the SPI keep
   working.
 - **One-line migration.** Change the coordinates below. Nothing else.

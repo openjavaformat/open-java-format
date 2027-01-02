@@ -1,0 +1,11 @@
+# Whitespace and comments can separate the parts of an annotation's qualified name (#382).
+----------
+class Spaces {
+    @org . jspecify.annotations.Nullable public String space;
+    @org./* the library */jspecify.annotations.Nullable public String comment;
+}
+----------
+class Spaces {
+    public @org.jspecify.annotations.Nullable String space;
+    public @org./* the library */ jspecify.annotations.Nullable String comment;
+}

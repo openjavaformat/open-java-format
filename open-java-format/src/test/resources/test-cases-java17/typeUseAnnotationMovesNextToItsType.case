@@ -1,0 +1,76 @@
+# A type-use annotation that modifiers, other annotations or type parameters separate from the type moves next to it
+# (#382).
+----------
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+
+abstract class Moves {
+    @Nullable public String field;
+    @Nullable
+    private static final String CONSTANT = null;
+    @Nullable public String one, two;
+    static @Nullable public String unordered;
+    @NonNull @Deprecated protected Object declarationAnnotation = "";
+
+    @Nullable
+    @Override
+    public String toString() {
+        return null;
+    }
+
+    @Nullable public abstract String[] array();
+
+    @Nullable public <T> T generic() {
+        return null;
+    }
+
+    public @Nullable <T extends Comparable<T>> T boundedGeneric() {
+        return null;
+    }
+
+    void locals(@Nullable final String parameter, @Nullable @Deprecated Integer other) throws Exception {
+        @Nullable final String local = parameter;
+        for (@Nullable final String s : java.util.List.of("a")) {}
+        try (@Nullable final AutoCloseable c = null) {}
+        java.util.function.Function<String, String> f = (@Nullable final String s) -> s;
+    }
+}
+
+record Component(@Nullable @Deprecated String name) {}
+----------
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+
+abstract class Moves {
+    public @Nullable String field;
+    private static final @Nullable String CONSTANT = null;
+    public @Nullable String one, two;
+    public static @Nullable String unordered;
+
+    @Deprecated
+    protected @NonNull Object declarationAnnotation = "";
+
+    @Override
+    public @Nullable String toString() {
+        return null;
+    }
+
+    public abstract @Nullable String[] array();
+
+    public <T> @Nullable T generic() {
+        return null;
+    }
+
+    public <T extends Comparable<T>> @Nullable T boundedGeneric() {
+        return null;
+    }
+
+    void locals(final @Nullable String parameter, @Deprecated @Nullable Integer other) throws Exception {
+        final @Nullable String local = parameter;
+        for (final @Nullable String s : java.util.List.of("a")) {}
+        try (final @Nullable AutoCloseable c = null) {}
+        java.util.function.Function<String, String> f = (final @Nullable String s) -> s;
+    }
+}
+
+record Component(@Deprecated @Nullable String name) {}

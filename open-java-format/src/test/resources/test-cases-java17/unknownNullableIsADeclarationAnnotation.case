@@ -1,0 +1,29 @@
+# JSR 305's @Nullable applies to declarations and not to types: it is formatted as an annotation of the declaration, in a
+# file that has type-use annotations too (#382).
+----------
+import javax.annotation.Nullable;
+import org.jspecify.annotations.NonNull;
+
+class Jsr305 {
+    @Nullable String field;
+    @Nullable public String getField() {
+        return field;
+    }
+    @NonNull @Nullable public String both;
+}
+----------
+import javax.annotation.Nullable;
+import org.jspecify.annotations.NonNull;
+
+class Jsr305 {
+    @Nullable
+    String field;
+
+    @Nullable
+    public String getField() {
+        return field;
+    }
+
+    @Nullable
+    public @NonNull String both;
+}
