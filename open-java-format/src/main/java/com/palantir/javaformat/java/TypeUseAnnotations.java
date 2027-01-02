@@ -36,6 +36,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The annotations of a compilation unit that say something about a type, such as JSpecify's {@code @Nullable}. Some,
@@ -61,6 +62,10 @@ final class TypeUseAnnotations {
             "org.jspecify.annotations.NonNull",
             "org.jspecify.annotations.Nullable");
 
+    /** The part of the name of each known annotation that names its library, such as {@code jspecify}. */
+    private static final Set<String> LIBRARIES =
+            KNOWN.stream().map(name -> name.split("\\.", 3)[1]).collect(Collectors.toUnmodifiableSet());
+
     private static final Pattern WHITESPACE_AND_COMMENTS =
             Pattern.compile("(?:\\s++|//[^\\n\\r]*+[\\n\\r]|/\\*(?s:.*?)\\*/)*+");
 
@@ -76,9 +81,12 @@ final class TypeUseAnnotations {
         this.names = namesIn(unit);
     }
 
-    /** Whether {@code text} may use a known annotation: if not, there is no need to parse it to find them. */
+    /**
+     * Whether {@code text} may use a known annotation: if not, there is no need to parse it to find them. Whitespace and
+     * comments can separate the parts of a qualified name, so only the one that names the library is looked for.
+     */
     static boolean mayOccurIn(String text) {
-        return KNOWN.stream().anyMatch(name -> text.contains(packageName(name)));
+        return LIBRARIES.stream().anyMatch(text::contains);
     }
 
     /** The annotations with only whitespace, or others of them, between them and the type they annotate. */

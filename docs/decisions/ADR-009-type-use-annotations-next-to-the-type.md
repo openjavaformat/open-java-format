@@ -134,7 +134,7 @@ Where the authors of eight projects put the annotation in a declaration that has
 
 - The output departs from palantir-java-format's for these six annotations. A project that uses them sees its
   signatures change once, on the upgrade.
-- The formatter parses a file once more when an annotation in it moves; a file without the packages of the known
-  annotations in its text is not searched for them.
+- The formatter parses a file once more when an annotation in it moves; a file without the name of one of their
+  libraries in its text, such as `jspecify`, is not searched for them.
 - This repository's own sources keep the former layout until its build uses a release with this change.
 - The 17.X.X line keeps the former layout until the change is ported there.

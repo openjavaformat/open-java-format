@@ -237,10 +237,12 @@ final class TypeUseAnnotationsTest {
     }
 
     @Test
-    void mayOccurOnlyWithTheirPackages() {
+    void mayOccurOnlyWithTheirLibraries() {
         assertThat(TypeUseAnnotations.mayOccurIn("import org.jspecify.annotations.*;"))
                 .isTrue();
         assertThat(TypeUseAnnotations.mayOccurIn("@org.checkerframework.checker.nullness.qual.NonNull String a;"))
+                .isTrue();
+        assertThat(TypeUseAnnotations.mayOccurIn("@org . jetbrains . annotations . NotNull String a;"))
                 .isTrue();
         assertThat(TypeUseAnnotations.mayOccurIn("import javax.annotation.Nullable;"))
                 .isFalse();
