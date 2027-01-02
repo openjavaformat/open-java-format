@@ -19,12 +19,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import java.util.spi.ToolProvider;
 import org.eclipse.jdt.core.compiler.batch.BatchCompiler;
 import org.junit.jupiter.api.Test;
@@ -80,6 +83,7 @@ final class TypeUseAnnotationsInEcjTest {
         assertThat(compile(Compiler.ECJ, OF_DECLARATIONS_AND_TYPES, NEXT_TO_TYPE))
                 .isEmpty();
         assertThat(annotationsOfMethod()).isEmpty();
+        assertThat(annotationsOfReturnType()).containsExactly("NotNull");
     }
 
     @ParameterizedTest
@@ -175,10 +179,19 @@ final class TypeUseAnnotationsInEcjTest {
 
     /** The annotations that the compiled method itself has, and not its type. */
     private List<String> annotationsOfMethod() throws IOException, ReflectiveOperationException {
+        return annotationsOf(method -> method);
+    }
+
+    private List<String> annotationsOfReturnType() throws IOException, ReflectiveOperationException {
+        return annotationsOf(Method::getAnnotatedReturnType);
+    }
+
+    private List<String> annotationsOf(Function<Method, AnnotatedElement> element)
+            throws IOException, ReflectiveOperationException {
         try (var compiled = new URLClassLoader(new URL[] {directory.toUri().toURL()}, null)) {
             var method = compiled.loadClass("A").getMethod("a", Object.class);
 
-            return Arrays.stream(method.getAnnotations())
+            return Arrays.stream(element.apply(method).getAnnotations())
                     .map(annotation -> annotation.annotationType().getSimpleName())
                     .toList();
         }
