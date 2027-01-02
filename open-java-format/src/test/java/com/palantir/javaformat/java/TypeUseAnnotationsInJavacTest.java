@@ -79,7 +79,15 @@ final class TypeUseAnnotationsInJavacTest {
         // The keys of the messages, which do not depend on the language of the system.
         ToolProvider.findFirst("javac")
                 .orElseThrow()
-                .run(writer, writer, "-XDrawDiagnostics", "-proc:none", "-d", directory.toString(), main.toString());
+                .run(
+                        writer,
+                        writer,
+                        "-XDrawDiagnostics",
+                        "-nowarn",
+                        "-proc:none",
+                        "-d",
+                        directory.toString(),
+                        main.toString());
         return output.toString();
     }
 }
