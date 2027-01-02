@@ -1,5 +1,5 @@
 # JetBrains' annotations go next to the type of a pattern variable, or to the `var` in its place (#382). JSpecify's do not
-# apply to a `var`: the code does not compile.
+# apply to a `var`, and newer versions of javac reject them there.
 ----------
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
