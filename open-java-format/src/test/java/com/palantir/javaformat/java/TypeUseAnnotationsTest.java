@@ -49,6 +49,7 @@ final class TypeUseAnnotationsTest {
         @Nullable public <T> T a() {}          | public <T> @Nullable T a() {}
         @Nullable public <@NonNull T> T a() {} | public <@NonNull T> @Nullable T a() {}
         @Nullable public <T> @NonNull T a() {} | public <T> @Nullable @NonNull T a() {}
+        public@Nullable <T> T a() {}           | public<T> @Nullable T a() {}
         """)
     void movesNextToTheType(String member, String moved) throws FormatterException {
         assertMoved(IMPORTS + "class A { " + member + " }", IMPORTS + "class A { " + moved + " }");
