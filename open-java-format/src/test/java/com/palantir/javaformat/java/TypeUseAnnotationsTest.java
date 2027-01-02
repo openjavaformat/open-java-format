@@ -115,7 +115,10 @@ final class TypeUseAnnotationsTest {
                 "public@Nullable static String a;",
                 "public@Nullable @NonNull static String a;",
                 "@Nullable@Deprecated String a;",
-                "@Nullable<T> T a() {}"
+                "@Nullable<T> T a() {}",
+                // The letter 𐐀 (U+10400) takes two chars, and neither is part of a word by itself.
+                "@Nullable<T> \uD801\uDC00 a() {}",
+                "@\uD801\uDC00@Nullable static String a;"
             })
     void staysWhereMovingWouldJoinWords(String member) throws FormatterException {
         var source = IMPORTS + "class A { " + member + " }";

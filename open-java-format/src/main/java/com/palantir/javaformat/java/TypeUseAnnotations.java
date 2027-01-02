@@ -146,7 +146,7 @@ final class TypeUseAnnotations {
 
     /** Whether two words become one when {@code pieces} replace the text between {@code start} and {@code end}. */
     private boolean joinsWords(int start, List<String> pieces, int end) {
-        var before = start == 0 ? "" : text.substring(start - 1, start);
+        var before = start == 0 ? "" : text.substring(text.offsetByCodePoints(start, -1), start);
         for (var piece : pieces) {
             if (piece.isEmpty()) {
                 continue;
@@ -156,13 +156,13 @@ final class TypeUseAnnotations {
             }
             before = piece;
         }
-        return joinsWords(before, text.substring(end, end + 1));
+        return joinsWords(before, text.substring(end, text.offsetByCodePoints(end, 1)));
     }
 
     private static boolean joinsWords(String before, String after) {
         return !before.isEmpty()
-                && Character.isJavaIdentifierPart(before.charAt(before.length() - 1))
-                && Character.isJavaIdentifierPart(after.charAt(0));
+                && Character.isJavaIdentifierPart(before.codePointBefore(before.length()))
+                && Character.isJavaIdentifierPart(after.codePointAt(0));
     }
 
     private int skipWhitespace(int position) {
