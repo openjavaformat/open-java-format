@@ -104,7 +104,8 @@ final class TypeUseAnnotations {
      * The replacements that move each annotation that modifiers, other annotations or type parameters separate from its
      * type next to it: {@code @Nullable public String} becomes {@code public @Nullable String}. The whitespace after an
      * annotation moves with it, so that a replacement has the length of what it replaces, and everything outside of the
-     * replacements keeps its position.
+     * replacements keeps its position. A replacement begins with the first modifier, since the move brings those on both
+     * sides of an annotation together, and they are only sorted if all of them are formatted.
      *
      * <p>An annotation with a comment right after it stays where it is, since the comment may be about it, and so does
      * one that the move would join to the word next to it, for want of whitespace.
@@ -133,7 +134,7 @@ final class TypeUseAnnotations {
             return;
         }
 
-        var start = getStartPosition(moving.get(0));
+        var start = declaration.start();
         var pieces = new ArrayList<String>();
         var moved = new StringBuilder();
         var position = start;
@@ -203,8 +204,8 @@ final class TypeUseAnnotations {
         return names.contains(annotation.getAnnotationType().toString());
     }
 
-    /** The annotations among the modifiers of a method or variable, and the position its type starts at. */
-    private record TypedDeclaration(List<? extends AnnotationTree> annotations, int typeStart) {}
+    /** The annotations among the modifiers of a method or variable, and the positions these and its type start at. */
+    private record TypedDeclaration(List<? extends AnnotationTree> annotations, int start, int typeStart) {}
 
     private List<TypedDeclaration> declarations() {
         var declarations = new ArrayList<TypedDeclaration>();
@@ -254,7 +255,8 @@ final class TypeUseAnnotations {
             }
 
             private void add(ModifiersTree modifiers, int typeStart) {
-                declarations.add(new TypedDeclaration(modifiers.getAnnotations(), typeStart));
+                declarations.add(
+                        new TypedDeclaration(modifiers.getAnnotations(), getStartPosition(modifiers), typeStart));
             }
         }.scan(unit, null);
 

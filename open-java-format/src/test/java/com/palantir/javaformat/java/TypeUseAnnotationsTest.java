@@ -115,6 +115,7 @@ final class TypeUseAnnotationsTest {
                 "public@Nullable static String a;",
                 "public@Nullable @NonNull static String a;",
                 "@Nullable@Deprecated String a;",
+                "boolean a = b instanceof@Nullable final String c;",
                 "@Nullable<T> T a() {}",
                 // The letter 𐐀 (U+10400) takes two chars, and neither is part of a word by itself.
                 "@Nullable<T> \uD801\uDC00 a() {}",
@@ -285,6 +286,31 @@ final class TypeUseAnnotationsTest {
             class A {
               @Nullable
               static public String   a;
+            }
+            """;
+        var start = source.indexOf(range);
+
+        assertThat(Formatter.create().formatSource(source, List.of(Range.closedOpen(start, start + range.length()))))
+                .isEqualTo("""
+                    import org.jspecify.annotations.Nullable;
+
+                    class A {
+                      public static @Nullable String a;
+                    }
+                    """);
+    }
+
+    /** The move brings the modifiers on both sides of the annotation together, and they are sorted as one list. */
+    @ParameterizedTest
+    @ValueSource(strings = {"static", "@Nullable", "public"})
+    void sortsTheModifiersOnBothSidesOfWhatMovesInARange(String range) throws FormatterException {
+        var source = """
+            import org.jspecify.annotations.Nullable;
+
+            class A {
+              static
+              @Nullable
+              public String   a;
             }
             """;
         var start = source.indexOf(range);
