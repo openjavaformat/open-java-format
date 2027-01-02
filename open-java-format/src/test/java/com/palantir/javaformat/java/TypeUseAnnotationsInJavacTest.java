@@ -39,8 +39,8 @@ import org.junit.jupiter.params.provider.ValueSource;
  * annotation interface".
  *
  * <p>{@link #javacRejectsAnAnnotationAfterTheTypeParametersOfATopLevelMethod} is here to fail once a newer javac
- * accepts it. Nothing is broken then, and the exception for these methods can go when the JDKs that reject it are out of
- * use (ADR-009, decision 6).
+ * accepts it. Nothing is broken then: limit it to the JDKs before, with {@code max} in {@link EnabledForJreRange}. The
+ * exception for these methods can go when those JDKs are out of use (ADR-009, decision 6).
  */
 @Execution(ExecutionMode.CONCURRENT)
 @EnabledForJreRange(min = JRE.JAVA_25)
