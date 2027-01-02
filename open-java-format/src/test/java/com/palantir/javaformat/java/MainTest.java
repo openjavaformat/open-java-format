@@ -351,6 +351,42 @@ final class MainTest {
         assertThat(out.toString()).isEqualTo(joiner.join(expected));
     }
 
+    // The command line wraps the comment of an unused import before it removes the import: the wrapped part goes too.
+    // It stayed in the column of the comment, and the next run moved it to the start of its line (#392).
+    @Test
+    void unusedImportTakesItsWrappedCommentWithIt() throws Exception {
+        String[] input = {
+            "package com.example;",
+            "",
+            "import java.util.List; // one long incredibly unbroken sentence moving from topic to topic so that no-one"
+                    + " had a chance to interrupt",
+            "import java.util.Map;",
+            "",
+            "class T {",
+            "    Map<String, String> map;",
+            "}",
+            "",
+        };
+        String[] expected = {
+            "package com.example;", //
+            "",
+            "import java.util.Map;",
+            "",
+            "class T {",
+            "    Map<String, String> map;",
+            "}",
+            "",
+        };
+        StringWriter out = new StringWriter();
+        Main main = new Main(
+                new PrintWriter(out, true),
+                new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.err, UTF_8)), true),
+                new ByteArrayInputStream(joiner.join(input).getBytes(UTF_8)));
+
+        assertThat(main.format("-")).isEqualTo(0);
+        assertThat(out.toString()).isEqualTo(joiner.join(expected));
+    }
+
     // An unused import between two blank lines must not leave both of them behind: one run of the command line gives
     // what a second run would, and what the entry point of the Gradle and Spotless step gives (#37, from
     // google/google-java-format#1436).

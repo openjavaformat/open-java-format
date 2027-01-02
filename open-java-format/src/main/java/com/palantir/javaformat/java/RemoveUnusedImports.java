@@ -247,14 +247,12 @@ public class RemoveUnusedImports {
 
     private static final CharMatcher SPACES = CharMatcher.anyOf(" \t\f");
 
-    private static final CharMatcher LINE_TERMINATORS = CharMatcher.anyOf("\r\n");
-
     /**
      * Returns where the comments that trail an import on its own line end, given the end of the import: the block
      * comments there, and a {@code //} comment at the end of the line, which {@link ImportOrderer} keeps with the import
-     * too. Javadoc and a Markdown doc comment ({@code ///}) document what is below, so they end the trailing comments.
-     * The spaces before the next thing on the line are skipped, so the result is where that thing or the line
-     * terminator starts.
+     * too, with the lines below that continue it in its column, as the formatter wraps a long one. Javadoc and a
+     * Markdown doc comment ({@code ///}) document what is below, so they end the trailing comments. The spaces before
+     * the next thing on the line are skipped, so the result is where that thing or the line terminator starts.
      */
     private static int endOfTrailingComments(String contents, int pos) {
         while (true) {
@@ -272,8 +270,7 @@ public class RemoveUnusedImports {
             pos = close + 2;
         }
         if (contents.startsWith("//", pos) && !contents.startsWith("///", pos)) {
-            int lineEnd = LINE_TERMINATORS.indexIn(contents, pos);
-            return lineEnd < 0 ? contents.length() : lineEnd;
+            return JavaInput.endOfLineComment(contents, pos);
         }
         return pos;
     }

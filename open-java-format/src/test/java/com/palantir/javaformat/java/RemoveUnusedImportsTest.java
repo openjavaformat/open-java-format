@@ -123,6 +123,62 @@ final class RemoveUnusedImportsTest {
             """);
     }
 
+    // The lines that continue the comment at the end of an unused import's line in its column, as the formatter wraps a
+    // comment too long for its line, are the same comment to JavaInput, and go with the import too (#392).
+    @Test
+    void linesThatContinueTheCommentOfAnUnusedImportGoWithIt() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; // the first,
+                                    // on three
+                                    // lines
+            import com.foo.Used; // the used one,
+                                 // on two lines
+            import com.foo.Unused2; /* the second */ // on two
+                                                     // lines
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+        var expected = """
+            import com.foo.Used; // the used one,
+                                 // on two lines
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo(expected);
+        assertThat(removeUnusedImports(input.replace("\n", "\r\n"))).isEqualTo(expected.replace("\n", "\r\n"));
+    }
+
+    // A line comment that is not in the column of the one above it is a comment of its own, about what is below it.
+    @Test
+    void lineCommentBelowTheCommentOfAnUnusedImportStays() throws FormatterException {
+        var input = """
+            import com.foo.Unused1; // the first
+            // the used one
+            import com.foo.Used;
+            import com.foo.Unused2; // the second
+                                   // one column to the left
+
+            public class TestBug {
+                Used used;
+            }
+            """;
+
+        assertThat(removeUnusedImports(input)).isEqualTo("""
+            // the used one
+            import com.foo.Used;
+                                   // one column to the left
+
+            public class TestBug {
+                Used used;
+            }
+            """);
+    }
+
     // A doc comment at the end of an unused import's line documents what is below it, and stays.
     @Test
     void javadocOnTheLineOfAnUnusedImportStays() throws FormatterException {
