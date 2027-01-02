@@ -34,8 +34,10 @@ it reads one source file without a classpath.
    `@Nullable public String a` becomes `public @Nullable String a`, `@Nullable @Deprecated String a` has `@Deprecated`
    above `@Nullable String a`, and `@Nullable public <T> T a()` becomes `public <T> @Nullable T a()`. This holds for
    the return types of methods and for the types of fields, parameters, record components and local variables. Moving
-   does not change the meaning: javac writes the same class file for either place. The Eclipse compiler does too, with
-   one exception, see 7.
+   does not change what an annotation applies to. javac writes the same class file for either place, except for the
+   order of the annotations when one moves past another that the class file has too: `@Nullable @Other public String a`
+   becomes `@Other public @Nullable String a`, and reflection then returns `@Other` first. The Eclipse compiler does the
+   same, with one more exception, see 7.
 3. The type-use annotations are a list in `TypeUseAnnotations`: `Nullable` and `NonNull` of JSpecify and of the Checker
    Framework, the list google-java-format has, and JetBrains' `Nullable` and `NotNull`. An annotation is recognized by
    its qualified name or by the imports of the file, those of a whole package included. Only annotations that apply to
